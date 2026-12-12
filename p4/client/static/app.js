@@ -3650,8 +3650,18 @@ async function openAct(kind, fromEl){
       }));
     list = [...extra, ...list];   /* 本地在前：它们是最新浏览的 */
       if (cnt) cnt.textContent = list.length ? list.length + ' 条' : '';
-      body.innerHTML = list.length ? list.map(acCard).join('')
-                                   : '<div class="act-empty">还没有浏览记录</div>';
+      body.innerHTML = (list.length
+        ? '<div class="hist-bar"><span>本地保存最近 ' + list.length + ' 条浏览记录</span>' +
+          '<button id="histWipe" title="只删本机记录，不影响账号云端历史">清空本地</button></div>' +
+          list.map(acCard).join('')
+        : '<div class="act-empty">还没有浏览记录</div>');
+      const wipe = body.querySelector('#histWipe');
+      if (wipe) wipe.onclick = () => {
+        try{ localStorage.removeItem('xhh.hist'); }catch(e){}
+        try{ history = []; }catch(e){}
+        body.innerHTML = '<div class="act-empty">已清空本地浏览记录</div>';
+        if (cnt) cnt.textContent = '';
+      };
       bindCards(body);
       try { watchFavour(); } catch(e){}
     }

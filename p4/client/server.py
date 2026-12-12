@@ -577,9 +577,32 @@ def fast_client():
     return _FAST["c"]
 
 
+_CAPTCHA_UNTIL = [0.0]      # 命中人机验证后的冷却截止时间
+CAPTCHA_COOLDOWN = 180      # 冷却秒数
+
+
+def _captcha_blocked():
+    left = _CAPTCHA_UNTIL[0] - time.time()
+    return int(left) if left > 0 else 0
+
+
+def _mark_captcha():
+    _CAPTCHA_UNTIL[0] = time.time() + CAPTCHA_COOLDOWN
+
+
 def api(c, path, params, ttl=30, method="GET"):
     ck = path + json.dumps(params, sort_keys=True, ensure_ascii=False) + "|" + method
-    return cached(ck, ttl, lambda: c.request(path, params, method=method))
+    # 冷却期内：有旧缓存就用旧的，没有就明确告知在冷却，绝不继续打接口
+    left = _captcha_blocked()
+    if left > 0:
+        if ck in _cache:
+            return _cache[ck][1]
+        return {"status": "show_captcha", "cooldown": left,
+                "msg": "风口冷却中，%d 秒后再试（或去网页过一次验证）" % left}
+    val = cached(ck, ttl, lambda: c.request(path, params, method=method))
+    if isinstance(val, dict) and val.get("status") == "show_captcha":
+        _mark_captcha()
+    return val
 
 
 # 真实发布时间缓存：linkid → create_at（时间不会变，永久缓存）
