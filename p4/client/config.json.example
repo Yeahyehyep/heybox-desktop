@@ -1,0 +1,7 @@
+{
+  "_说明": "把浏览器里 xiaoheihe.cn 的 Cookie 整段粘到 cookie 字段；heybox_id 是你的用户 ID。不填 cookie 也能用推荐/话题/资讯/游戏，但点开帖子会提示需要登录。",
+  "cookie": "",
+  "heybox_id": "",
+  "port": 8765,
+  "host": "127.0.0.1"
+}

@@ -1,0 +1,23 @@
+# ── 凭据：cookie / token 一律不入库 ──
+config.json
+*.log
+qr.log
+steam_bg_cache.json
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ── 抓包与二进制（体积大且含登录态）──
+*.mitm
+*.apk
+*.so
+p4/capture/
+p4/apk/
+p4/dalvik/
+
+# ── 系统 ──
+.DS_Store
+Thumbs.db

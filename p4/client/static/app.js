@@ -1,0 +1,8754 @@
+/* 小黑盒桌面客户端 · 无边框窗口 + 面板式导航
+   交互参考：heybox-lite（图片查看器）、HeyRead（设置/主题）、HeyNote（搜索）、heibox-history（历史）
+*/
+'use strict';
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ── 本地配置 ─────────────────────────────────────── */
+const DEF = { theme:'dark', fontSize:14.5, lineHeight:1.75, noImg:false, history:true, block:'' };
+let cfg = { ...DEF, ...JSON.parse(localStorage.getItem('xhh.cfg') || '{}') };
+const saveCfg = () => localStorage.setItem('xhh.cfg', JSON.stringify(cfg));
+let history = JSON.parse(localStorage.getItem('xhh.hist') || '[]');
+const saveHist = () => localStorage.setItem('xhh.hist', JSON.stringify(history.slice(0, 500)));
+/* 打开帖子时记一条本地历史（云端上报在 renderPost 里另发） */
+function recordHist(lid, L){
+  try{
+    const id = String(lid || '');
+    if (!id) return;
+    const rec = {
+      id: id,
+      title: L.title || '',
+      description: L.description || '',
+      user: L.user || {},
+      thumb: (L.thumb || (L.thumbs||[])[0] || (L.imgs||[])[0] || L.video_thumb || ''),
+      up: L.link_award_num || L.up || 0,
+      comment_num: L.comment_num || 0,
+      topics: L.topics || [],
+      create_at: L.create_at || Math.floor(Date.now()/1000),
+      ts: Date.now()
+    };
+    history = [rec, ...history.filter(h => String(h.id) !== id)].slice(0, 500);
+    saveHist();
+    window.__histCount = history.length;
+    console.log('[hist] recorded', id, 'total', history.length);
+  }catch(e){}
+}
+window.recordHist = recordHist;
+
+/* ── 窗口控制（走 /api/win，不依赖 pywebview 的 js_api 注入）── */
+let isMaxed = false;
+async function winAction(action){
+  try{
+    const r = await fetch('/api/win?action=' + action);
+    return await r.json();
+  }catch(e){ toast('窗口操作失败'); return {ok:false}; }
+}
+function bindWindow(){
+  const on = (sel, act) => { const b = document.querySelector(sel); if (b) b.onclick = () => winAction(act); };
+  on('#winMin', 'min');
+  on('#winClose', 'close');
+  const maxBtn = document.querySelector('#winMax');
+  if (maxBtn) maxBtn.onclick = async () => {
+    const r = await winAction('max');
+    isMaxed = /max|2/i.test(r.state || '');
+    maxBtn.innerHTML = '<svg class="ic"><use href="#i-' + (isMaxed ? 'restore' : 'max') + '"/></svg>';
+  };
+  const tb = document.querySelector('#titlebar');
+  if (tb) tb.addEventListener('dblclick', e => {
+    if (!e.target.closest('.tb-right, .tb-search')) maxBtn.click();
+  });
+}
+
+/* ── 尺寸自适应 ───────────────────────────────────── */
+/* 窗口变宽时把按钮/图标等比放大（--ui 1 ~ 1.26）。
+   不用纯 CSS：calc() 里没法把 100vw 变成无单位系数，
+   媒体查询又要写好几档，交给 JS 算最省事。 */
+let uiRaf = 0;
+function syncScale(){
+  const w = document.documentElement.clientWidth || window.innerWidth || 1360;
+  const ui = Math.min(1.26, Math.max(1, w / 1360));
+  document.documentElement.style.setProperty('--ui', ui.toFixed(3));
+}
+/* 搜索框宽度改由 flex 决定（见 CSS 注释），这里不再计算 */
+function queueScale(){
+  if (uiRaf) return;
+  uiRaf = requestAnimationFrame(() => { uiRaf = 0; syncScale(); });
+}
+window.addEventListener('resize', queueScale);
+syncScale();
+
+/* ── 工具 ─────────────────────────────────────────── */
+/* 前端诊断日志：写进 run.log，WebView2 里没控制台可看 */
+const jsLog = m => { try { fetch('/api/jslog?msg=' + encodeURIComponent(String(m).slice(0, 400))); } catch (e) {} };
+/* 接口字段有时是数组、有时是对象（甚至 null），一律归一成数组再用。
+   曾经踩过 recommend_for_user_topics、top_comment 这种「本该是数组却是对象」
+   的字段，直接 .slice/.forEach 会让整块渲染抛异常、整页空白。 */
+const arr = v => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const imgU = (u, w) => u ? `/img?url=${encodeURIComponent(u)}${w ? '&w=' + w : ''}` : '';
+function ts(t){
+  if(!t) return '';
+  const n=Number(t), d=Date.now()/1000-n;
+  if(d<60) return '刚刚';
+  if(d<3600) return Math.floor(d/60)+' 分钟前';
+  if(d<86400) return Math.floor(d/3600)+' 小时前';
+  /* 超过一天就用具体日期，不再写「23 天前」这种含糊的相对量 */
+  const x=new Date(n*1000);
+  const md = `${x.getMonth()+1}月${x.getDate()}日`;
+  const hm = `${String(x.getHours()).padStart(2,'0')}:${String(x.getMinutes()).padStart(2,'0')}`;
+  if (d < 86400*2) return '昨天 '+hm;
+  if (x.getFullYear() === new Date().getFullYear()) return md;
+  return `${x.getFullYear()}年${md}`;
+}
+function cleanHtml(s){
+  return String(s).replace(/<script[\s\S]*?<\/script>/gi,'')
+    .replace(/\son\w+\s*=\s*"[^"]*"/gi,'').replace(/\son\w+\s*=\s*'[^']*'/gi,'')
+    .replace(/javascript:/gi,'');
+}
+const IMG = u => `<img src="${imgU(u)}" loading="lazy" decoding="async" data-src="${esc(u)}" onerror="imgFallback(this)">`;
+/* 小黑盒表情 [cube_名字] → 官方表情图。
+   官方 /bbs/app/api/emojis/list 一次给出全部表情（code → img），
+   启动时拉一次存进 EMOJI_MAP；没命中再退回第三方包，最后才降级成胶囊。 */
+let EMOJI_MAP = {};
+const EMOJI_FALLBACK = 'https://unpkg.com/@ljxme/walineqaq@1.1.3/heybox_cube/heybox_cube-';
+function emojiText(h){
+  if(!h) return h;
+  return h.replace(/\[(cube|heygirl)_([^\]\[]+)\]/g, function(m, kind, name){
+    const n = name.trim();
+    let src = EMOJI_MAP[n] || EMOJI_MAP[kind + '_' + n] || '';
+    if (!src) src = EMOJI_FALLBACK + encodeURIComponent(n) + '.png';
+    return '<img class="cb-emoji" src="' + imgU(src) + '" alt="' + n + '" loading="lazy"' +
+           ' onerror="var s=document.createElement(\'span\');s.className=\'cbe\';s.textContent=this.alt;this.replaceWith(s)">';
+  });
+}
+async function loadEmojiMap(){
+  try{
+    const d = await get('/api/emojis');
+    if (d && d.map) EMOJI_MAP = d.map;
+  }catch(e){ /* 拿不到就用第三方兜底 */ }
+}
+function richText(t){
+  if(!t) return '';
+  let arr=null;
+  for(let i=0;i<2;i++){ try{ const p=JSON.parse(t); if(Array.isArray(p)){arr=p;break;} t=p; }catch(e){ break; } }
+  const fix = h => cleanHtml(h).replace(/<img([^>]*?)>/gi,(m,a)=>{
+    const u=(a.match(/data-original="([^"]+)"/i)||[])[1]||(a.match(/data-src="([^"]+)"/i)||[])[1]||(a.match(/src="([^"]+)"/i)||[])[1]||'';
+    return u?IMG(u):'';
+  });
+  /* 帖主的段落靠 \n 分隔 —— 原文里这些换行被 HTML 直接吞掉，
+     整篇会压成一坨。这里按行拆开包 <p>，恢复原本的排版；
+     空行保留成一个空段落，避免段间距被吃掉。 */
+  const paragraphs = txt => {
+    const html = fix(txt);
+    if (!/\n/.test(html)) return html;
+    return html.split(/\n/).map(line => {
+      const t2 = line.trim();
+      return t2 ? '<p>' + t2 + '</p>' : '<p class="post-hr"></p>';
+    }).join('');
+  };
+  if(!arr) return emojiText(paragraphs(t));
+  /* 数组里常见这种结构：
+       [0] type=html  正文 HTML 里已经内嵌了图片
+       [1..] type=img 同样的图又单独列了一遍
+     两边 URL 形式还不一样（一个是 .../xxx/thumb.jpeg，
+     另一个是 ...format/jpg/thumbnail/850x1450），
+     但路径里那段 32 位 hash 是同一个。
+     所以按 hash 判断「这张图是不是已经出现过了」，出现过就跳过。 */
+  const imgKey = (u) => {
+    const m = String(u || '').match(/[0-9a-f]{16,}/i);
+    return m ? m[0].toLowerCase() : String(u || '');
+  };
+  const seen = new Set();
+  const out = [];
+  arr.forEach(x => {
+    if (x && x.type === 'img' && x.url){
+      const k = imgKey(x.url);
+      if (seen.has(k)) return;          /* 正文里已经有了，别再插一张 */
+      seen.add(k);
+      out.push(IMG(x.url));
+      return;
+    }
+    const seg = paragraphs((x && x.text) || '');
+    /* 把这一段里出现的图也记进 seen */
+    (seg.match(/data-src="([^"]+)"/gi) || []).forEach(m => {
+      const u2 = (m.match(/data-src="([^"]+)"/i) || [])[1];
+      if (u2) seen.add(imgKey(u2));
+    });
+    out.push(seg);
+  });
+  return emojiText(out.join(''));
+}
+/* 统一 GET：带超时。
+   原来直接 await fetch(u)，接口卡住时请求永远挂着，
+   loading 状态解不开（系统测试发现）。
+   默认 30s 上限，个别慢接口可传更长。中断后抛可识别的错误。 */
+async function get(u, ms){
+  const limit = ms || 30000;
+  const ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch(e){} }, limit) : 0;
+  try{
+    const r = await fetch(u, ctl ? { signal: ctl.signal } : undefined);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  }catch(e){
+    if (e && (e.name === 'AbortError' || String(e).includes('abort'))) throw new Error('请求超时');
+    throw e;
+  }finally{
+    if (timer) clearTimeout(timer);
+  }
+}
+function toast(msg){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'), 1900);
+}
+function blocked(it){
+  const w=cfg.block.split('\n').map(x=>x.trim().toLowerCase()).filter(Boolean);
+  if(!w.length) return false;
+  const hay=((it.title||'')+' '+((it.user||{}).username||'')+' '+(it.description||'')).toLowerCase();
+  return w.some(x=>hay.includes(x));
+}
+function markRead(id, L){
+  if(!cfg.history||!id) return;
+  const link = (typeof L === 'string') ? { title: L } : (L || {});
+  /* 详情接口的 link 对象里没有 thumb 字段，缩略图从正文里捞第一张 */
+  let thumb = link.thumb || link.pic || link.share_pic || arr(link.imgs)[0] || '';
+  if (!thumb) {
+    const hit = String(link.text || '').match(/https?:\/\/[^"'\\\s?#]+\.(?:jpg|jpeg|png|webp|gif)/i);
+    if (hit) thumb = hit[0];
+  }
+  history = history.filter(h => h.id !== id);
+  history.unshift({
+    id,
+    title: link.title || '',
+    ts: Date.now(),
+    user: link.user || null,
+    description: link.description || '',
+    thumb,
+    up: link.link_award_num || 0,
+    comment_num: link.comment_num || 0,
+    topics: link.topics || null,
+    create_at: link.create_at || 0,
+  });
+  if (history.length > 80) history.length = 80;
+  saveHist();
+}
+
+/* 分区名 → 图标，供帖子里的分区标签使用（topics 本身不带 pic） */
+let TOPIC_ICONS = {};
+async function loadTopicIcons(){
+  try{
+    /* 复用 loadAllTopics 的结果（它有内存缓存）。
+       以前这里单独再请求一次 /api/subtopics，首屏会看到两次同样的请求。 */
+    let list = null;
+    if (typeof loadAllTopics === 'function') {
+      try { list = await loadAllTopics(); } catch(e) { list = null; }
+    }
+    if (Array.isArray(list) && list.length){
+      list.forEach(t => { const u = t && (t.pic || t.pic_url || t.small_pic_url); if (t && t.name && u) TOPIC_ICONS[t.name] = u; });
+      return;
+    }
+    const d = await get('/api/subtopics');
+    arr(d.topics).forEach(t => { const u = t && (t.pic || t.pic_url || t.small_pic_url); if (t && t.name && u) TOPIC_ICONS[t.name] = u; });
+  }catch(e){ /* 拿不到就不显示图标 */ }
+}
+
+/* ── 状态 ─────────────────────────────────────────── */
+let state={tab:'feeds',offset:0,loading:false,done:false,order:'',buf:[],meta:null,communityId:null,communityName:'',lastval:null,sort:'',followUserId:null,followUserName:'',followUserAvatar:''};
+let topicCount=new Map();
+const MAX_ITEMS = 200;
+let me={logged:false,uid:'',name:''};
+
+/* ── 主题 / 设置 ──────────────────────────────────── */
+/* 深色 logo 换用重裁过的高清版：
+   原来 app-icon-22.png 是「深色圆角底 + 小白旋涡」，
+   底色融进深色顶栏后只剩中间那一小块图形，视觉上比浅色模式小一半。
+   app-icon-mark.png 是从 40px 版里把旋涡本体裁出来（64x64），
+   两种主题下的图形观感一致。 */
+const LOGO_DARK = '/static/icon/app-icon-mark.png';
+const LOGO_LIGHT = '/static/icon/logo-on-light.png';
+let lastThemeSent = '';
+function syncThemeToShell(dark){
+  const mode = dark ? 'dark' : 'light';
+  if (mode === lastThemeSent) return;
+  lastThemeSent = mode;
+  fetch('/api/theme?mode=' + mode).catch(() => {});
+  const img = document.querySelector('.brand .mark img');
+  if (img) img.src = dark ? LOGO_DARK : LOGO_LIGHT;
+}
+function applyCfg(){
+  // 支持 ?theme=light 强制主题（调试/截图用）
+  try{
+    const q = new URLSearchParams(location.search).get('theme');
+    if (q === 'light' || q === 'dark') cfg.theme = q;
+  }catch(e){}
+  const dark = cfg.theme==='light' ? false : cfg.theme==='auto'
+    ? !window.matchMedia('(prefers-color-scheme: light)').matches : true;
+  document.documentElement.dataset.theme = dark ? 'dark':'light';
+  document.documentElement.style.setProperty('--fs', cfg.fontSize+'px');
+  document.documentElement.style.setProperty('--lh', cfg.lineHeight);
+  document.body.classList.toggle('noimg', cfg.noImg);
+  syncThemeToShell(dark);
+  $$('#segTheme button').forEach(b=>b.classList.toggle('on', b.dataset.v===cfg.theme));
+  syncThemeThumb();
+}
+/* 主题分段开关的滑块：按当前选中项的位置和宽度摆过去 */
+function syncThemeThumb(){
+  const seg = document.getElementById('segTheme');
+  const thumb = document.getElementById('segThumb');
+  if (!seg || !thumb) return;
+  const btn = seg.querySelector('button.on');
+  if (!btn || !btn.offsetWidth){ thumb.style.opacity = '0'; return; }
+  thumb.style.opacity = '1';
+  thumb.style.width = btn.offsetWidth + 'px';
+  thumb.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+}
+
+/* ── 卡片 ─────────────────────────────────────────── */
+/* 原图地址：小黑盒的图片挂在腾讯云数据万象后面，
+   URL 上的 ?imageMogr2/.../format/jpg 会把动图转成静态 jpg、还会压缩。
+   去掉整个 query 就是原始文件（gif 能动、webp 不转 jpg）。 */
+function originImg(u){
+  const s = String(u || '');
+  const i = s.indexOf('?');
+  return i > 0 ? s.slice(0, i) : s;
+}
+
+/* 视频源站回的是 application/octet-stream，浏览器不认这个类型播不了。
+   走本地 /video 代理，由后端强制 Content-Type: video/mp4 并透传 Range。
+   直链带 auth/sign 会过期，所以优先传 link_id，让后端每次现取。 */
+/* ── 视频进度记忆 ───────────────────────────────────────
+   列表页和帖子详情页用的是同一个 /video?link_id=… 地址，
+   所以按 link_id 记进度就能跨页面同步：
+     在详情页看到 0:20 退出来，列表页再点开从 0:20 接着播。 */
+window.__vProg = window.__vProg || {};
+
+function vKeyOf(url){
+  const m = /[?&]link_id=(\d+)/.exec(url || '');
+  return m ? m[1] : (url || '');
+}
+function vSaveProgress(v, url){
+  try{
+    if (!v || !v.duration || !isFinite(v.duration) || v.duration < 3) return;
+    const k = vKeyOf(url || v.currentSrc || v.src);
+    if (!k) return;
+    /* 快看完了就别记了，下次从头看 */
+    if (v.currentTime / v.duration > 0.97){ delete window.__vProg[k]; return; }
+    if (v.currentTime < 1) return;
+    window.__vProg[k] = v.currentTime;
+  }catch(e){}
+}
+function vApplyProgress(v, url){
+  try{
+    const k = vKeyOf(url || v.currentSrc || v.src);
+    const t = k && window.__vProg[k];
+    if (!t) return;
+    const seek = () => { try{ v.currentTime = t; }catch(e){} };
+    if (v.readyState >= 1) seek();
+    else v.addEventListener('loadedmetadata', seek, { once: true });
+  }catch(e){}
+}
+
+const vidU = (u, lid) => lid
+  ? '/video?link_id=' + encodeURIComponent(String(lid))
+  : '/video?url=' + encodeURIComponent(String(u || ''));
+
+/* 点击反馈动画：加个类，动画结束自动摘掉（下次点击才能重新触发） */
+function playPop(el){
+  if (!el) return;
+  el.classList.remove('anim');
+  /* 强制回流，保证连续点击也能重播 */
+  void el.offsetWidth;
+  el.classList.add('anim');
+  setTimeout(() => el.classList.remove('anim'), 420);
+}
+window.playPop = playPop;
+
+/* 图片加载失败兜底：缩略图 → 原图 → 标记失效（CSS 显示占位）
+   有些老帖子的 thumbs 是不完整的 /web/bbs/... 地址，源站 404。 */
+/* 我关注的人的 uid 集合：缓存一份，用来把关注按钮初始化成「已关注」 */
+let __followingSet = null;
+async function loadFollowingSet(){
+  if (__followingSet) return __followingSet;
+  __followingSet = new Set();
+  try{
+    const st = await get('/api/status', 8000);
+    const uid = st && st.heybox_id;
+    if (!uid) return __followingSet;
+    const d = await get('/api/userfollow?userid=' + encodeURIComponent(String(uid)), 12000);
+    arr(d.users).forEach(x => {
+      const u = x.user || x;
+      const id = u && (u.userid || u.user_id);
+      if (id) __followingSet.add(String(id));
+    });
+  }catch(e){}
+  return __followingSet;
+}
+window.loadFollowingSet = loadFollowingSet;
+
+function imgFallback(el){
+  if (!el || el.dataset.failed) return;
+  /* 先把它藏起来：浏览器在 src 失效时会画一个破图标，
+     在重试成功之前那一下很难看。重试链路走完之前保持透明。 */
+  try { el.style.opacity = '0'; } catch(e){}
+  const step = Number(el.dataset.try || 0);
+  const full = el.dataset.full || '';
+  const src  = el.dataset.src  || '';
+  /* 依次尝试的候选地址，去重后按顺序试。
+     注意 data-full 和 data-src 经常是同一个地址，
+     所以不能只靠「两者不同」来决定要不要重试。 */
+  const cands = [];
+  const push = (u) => { if (u && !cands.includes(u)) cands.push(u); };
+  push(src);
+  push(full);
+  /* 老帖子的 /web/bbs/... 是缺 /thumb.jpeg 的不完整地址，试一下去掉 /web */
+  [src, full].forEach(u => {
+    if (!u) return;
+    const alt = u.replace('/web/bbs/', '/bbs/');
+    if (alt !== u) push(alt);
+    /* 再兜一层：给没有后缀的地址补 /thumb.jpeg */
+    if (!/\.[a-z]{2,5}(\?|$)/i.test(u)) push(u.replace(/\/+$/, '') + '/thumb.jpeg');
+  });
+  const next = step + 1;
+  if (next < cands.length){
+    el.dataset.try = String(next);
+    /* 换地址重试；onload 会把 opacity 还原 */
+    el.onload = () => { try { el.style.opacity = ''; } catch(e){} };
+    el.src = imgU(cands[next]);
+    return;
+  }
+  /* 候选地址都试过了，但失败很可能是瞬时的（代理抖动、上游限流）。
+     先别判死刑：等 1.2 秒用原地址再试一次，还不行才标记失效。
+     这样偶发失败能自愈，用户不用重新打开面板。 */
+  if (!el.dataset.retried){
+    el.dataset.retried = '1';
+    setTimeout(() => {
+      if (!el.isConnected || el.dataset.failed === '1') return;
+      el.dataset.try = '0';
+      el.onload = () => { try { el.style.opacity = ''; } catch(e){} };
+      const first = cands[0] || '';
+      if (first) el.src = imgU(first) + (first.includes('?') ? '&' : '?') + '_r=' + Date.now();
+    }, 1200);
+    return;
+  }
+  el.dataset.failed = '1';
+  el.classList.add('img-broken');
+  el.removeAttribute('src');
+  try { el.style.opacity = ''; } catch(e){}
+  /* 分区选择面板里的图标：真拿不到图时，用分区名的首字占位，
+     否则只剩一个空圈，看不出是哪个分区。 */
+  const ring = el.closest && el.closest('.chorus-opt .ring, .chorus-item .ring');
+  if (ring && !ring.querySelector('.ph-char')){
+    const opt = ring.closest('.chorus-opt, .chorus-item');
+    const nm = opt ? (opt.querySelector('.nm, .name') || {}).textContent : '';
+    const ch = String(nm || '·').trim().slice(0, 1) || '·';
+    ring.innerHTML = '<span class="ph-char">' + esc(ch) + '</span>';
+  }
+}
+window.imgFallback = imgFallback;
+
+function mediaHtml(it){
+  const thumbs = arr(it.thumbs);
+  const fulls = arr(it.imgs);
+  const list = (thumbs.length ? thumbs : fulls).slice(0,9);
+
+  /* 视频帖：列表里直接给封面 + 播放键，点了就地换成 <video>，不用进详情 */
+  const videoUrl = it.video_url || (it.video_info && it.video_info.url) || '';
+  if (Number(it.has_video) === 1 && videoUrl){
+    const cover = it.video_thumb || list[0] || '';
+    /* 用视频真实宽高定比例。原来容器只有 min-height:180px，
+       420 宽的列被压成 2.33:1，16:9 的视频两侧就留黑边、竖屏的更惨。
+       video_info 里横竖都有 width/height（1920x1080、682x1244 都见过）。 */
+    const vi = it.video_info || {};
+    const vw = Number(vi.width) || 0;
+    const vh = Number(vi.height) || 0;
+    let ratioAttr = '';
+    if (vw > 0 && vh > 0){
+      let r = vw / vh;
+      if (r > 2.4) r = 2.4;      /* 超宽收一下，别把卡片撑爆 */
+      if (r < 0.5) r = 0.5;      /* 超高同理 */
+      ratioAttr = ' style="aspect-ratio:' + r.toFixed(4) + '"';
+    }
+    const portrait = vw > 0 && vh > vw;
+    return '<div class="pc-media one"><div class="pc-video' + (portrait ? ' portrait' : '') + '" data-vurl="' + esc(vidU(videoUrl, it.linkid || it.link_id)) + '"' +
+      ' data-vposter="' + esc(cover) + '"' + ratioAttr + '>' +
+      (cover ? '<img src="' + imgU(cover) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+      '<span class="pc-play"></span>' +
+      (it.duration ? '<span class="pc-dur">' + esc(String(it.duration)) + '</span>' : '') +
+      '</div></div>';
+  }
+
+  if(!list.length) return '';
+
+  /* positions 是服务端算好的排版坐标：{imgs:[{top,left,width,height}], img_cnt}。
+     两个用途：
+       ① 多图时拿到真实列数（服务端按 left 递增排列，宽度相同就是等分列）；
+       ② 单图/多图都能拿到宽高比，提前写进 aspect-ratio，
+          图片下载完不会把下面的内容顶开（消除布局抖动）。 */
+  const pos = it.positions || {};
+  const posImgs = arr(pos.imgs);
+  const posCnt = Number(pos.img_cnt) || posImgs.length || 0;
+  /* 列数按张数定，保证最后一行不留孤位：
+       2 张 → 2 列   3 张 → 3 列   4 张 → 2 列(2x2)
+       5 张以上 → 3 列（3x2 / 3x3 都排得满） */
+  const n = list.length;
+  let cols = 0;
+  if (n === 2) cols = 2;
+  else if (n === 3) cols = 3;
+  else if (n === 4) cols = 2;
+  else if (n >= 5) cols = 3;
+  const ratioOf = (i) => {
+    const p = posImgs[i];
+    if (!p || !p.width || !p.height) return '';
+    const r = (p.width / p.height).toFixed(4);
+    /* 只接受合理区间，避免服务端给异常值把卡片撑坏 */
+    if (!(r > 0.2 && r < 5)) return '';
+    return r;
+  };
+
+  /* data-src 管列表显示、data-full 管查看器。 */
+  return `<div class="pc-media${list.length===1?' one':''}"${cols ? ` data-cols="${cols}"` : ''}>${
+    list.map((u,i)=>{
+      const full = originImg(fulls[i] || u);
+      const animated = /\.gif$/i.test(full);
+      /* 性能：gif 在列表里不再直接上原图。
+         以前为了看到动效让 showSrc 指向原图，实测单个大 gif 能到 5MB+，
+         一屏几张就吃掉好几 MB。现在列表用缩略图（静态首帧），
+         原图地址留在 data-full，点开查看器或悬停时再换。 */
+      const showSrc = u;
+      const ar = list.length === 1 ? ratioOf(0) : '';
+      /* onerror 兜底：缩略图挂掉先换原图，原图也挂就标记为失效。
+         实测有些老帖子的 thumbs 给的是 /web/bbs/xxx 这种缺 /thumb.jpeg
+         后缀的不完整地址，源站直接 404。 */
+      return `<img src="${imgU(showSrc)}" loading="lazy" decoding="async" data-src="${esc(showSrc)}" data-full="${esc(full)}"${animated?' data-anim="1"':''}${ar?` style="aspect-ratio:${ar}"`:''} data-try="0" onerror="imgFallback(this)" alt="">`;
+    }).join('')}</div>`;
+}
+/* 搜索结果的标题/摘要带服务端高亮标记 <em>…</em>，
+   esc() 之后会把它们转成 &lt;em&gt; 显示成字面量，这里再还原成真标签 */
+function hlText(s){
+  return esc(s || '')
+    .replace(/&lt;em&gt;/gi, '<em>')
+    .replace(/&lt;\/em&gt;/gi, '</em>');
+}
+
+/* ══ 给「只给了 userid」的条目补作者信息 ══════════════
+   分区热点（/api/community_news）这类接口只返回 userid，
+   没有 user 对象，卡片就渲染不出头像/昵称/等级/徽章。
+   这里按 userid 去 /api/user 取 account_detail 补上，带内存缓存。 */
+const __uInfoCache = new Map();
+
+function uInfoFromDetail(ad){
+  if (!ad) return null;
+  return {
+    userid: ad.userid,
+    username: ad.username || '',
+    avatar: ad.avatar || '',
+    signature: ad.signature || '',
+    level_info: ad.level_info || null,
+    medals: arr(ad.medals),
+    medal: arr(ad.medal)
+  };
+}
+
+async function fetchUserInfo(uid){
+  const key = String(uid || '');
+  if (!key) return null;
+  if (__uInfoCache.has(key)) return __uInfoCache.get(key);
+  let info = null;
+  try{
+    const d = await get('/api/user?userid=' + encodeURIComponent(key), 12000);
+    const r = (d && d.result) || {};
+    info = uInfoFromDetail(r.account_detail || r.detail || r);
+  }catch(e){ info = null; }
+  __uInfoCache.set(key, info);
+  return info;
+}
+
+/* 并发 6 路补全，缺失的用户信息写回 item.user */
+async function hydrateUsers(items){
+  const need = [];
+  arr(items).forEach(it => {
+    if (!it) return;
+    const u = it.user;
+    if (u && (u.username || u.avatar)) return;      // 已经有作者信息
+    const uid = it.userid || (u && u.userid);
+    if (uid) need.push({ it, uid: String(uid) });
+  });
+  if (!need.length) return items;
+  const uniq = [...new Set(need.map(x => x.uid))];
+  const CONC = 6;
+  for (let i = 0; i < uniq.length; i += CONC){
+    await Promise.all(uniq.slice(i, i + CONC).map(uid => fetchUserInfo(uid)));
+  }
+  need.forEach(({ it, uid }) => {
+    const info = __uInfoCache.get(uid);
+    if (info) it.user = Object.assign({}, info, it.user && it.user.userid ? it.user : {});
+  });
+  return items;
+}
+
+function card(it, idx=0){
+  const u=it.user||{};
+  /* 发布时间/更新时间：不同接口字段名不一致，这里统一兜底 */
+  const cAt = it.create_at || it.create_time || it.publish_time || it.timestamp || 0;
+  const mAt = it.modify_at || it.update_time || it.modified_at || 0;
+  const topics=arr(it.topics).slice(0,3);
+  arr(it.topics).forEach(t=>{
+    const id=t.topic_id||t.id||t.name; if(!id) return;
+    const c=topicCount.get(id)||{id,name:t.name||'',n:0}; c.n++; topicCount.set(id,c);
+  });
+  return `<article class="post-card" data-id="${it.linkid}" data-t="${cAt||0}" data-m="${mAt||0}" data-like="${it.link_award_num||0}" data-cmt="${it.comment_num||0}" style="animation-delay:${Math.min(idx,8)*28}ms">
+    <div class="pc-head">
+      ${u.avatar?`<img class="pc-avatar" src="${imgU(u.avatar)}" loading="lazy" decoding="async" onerror="imgFallback(this)">`:'<div class="pc-avatar"></div>'}
+      <span class="pc-author" data-user="${u.userid||it.userid||''}">${esc(u.username||'')}</span>${(() => {
+        /* 等级牌：level_info.level */
+        const lv = (u.level_info && u.level_info.level) || u.level || 0;
+        const lvHtml = lv ? (levelBadge(lv) || '') : '';
+        /* 认证 / 勋章：medals 里 achieved=1 的才算真拿到。
+           不做类型过滤，优先展示「个人认证」（medal_id=31），
+           没有就取第一个已获得的勋章。 */
+        const got = arr(u.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
+        const badge = got.find(m => Number(m.medal_id) === 31) || got[0];
+        const bHtml = badge
+          ? '<img class="pc-cert" src="' + imgU(badge.img_url) + '" loading="lazy" alt="" title="' +
+            esc(String(badge.name || '认证')) + '" onerror="imgFallback(this)">'
+          : '';
+        /* 顺序：认证徽章在前，等级牌在后 */
+        return (lvHtml || bHtml) ? '<span class="pc-author-tags">' + bHtml + lvHtml + '</span>' : '';
+      })()}
+      <span class="pc-time">发布于 ${ts(cAt)}</span>
+      ${mAt && mAt > cAt
+        ? `<span class="pc-edited" title="最后更新">更新于 ${ts(mAt)}</span>` : ''}
+      ${it.ip_location?`<span class="pc-ip">${esc(it.ip_location)}</span>`:''}
+      ${it.has_video?'<span class="pc-kind video">视频</span>':(Number(it.link_tag)===11||Number(it.is_article)===1?'<span class="pc-kind art">文章</span>':'')}
+    </div>
+    <h2 class="pc-title">${emojiText(hlText(it.title||it.description||'无标题'))}</h2>
+    ${it.title&&it.description?`<div class="pc-desc">${emojiText(hlText(it.description))}</div>`:''}
+    ${mediaHtml(it)}
+    ${topics.length?`<div class="pc-topics">${topics.map(t=>{
+      const pic = t.pic || t.pic_url || t.small_pic_url || TOPIC_ICONS[t.name] || '';
+      return `<span class="pc-topic" data-topic="${t.topic_id||''}" data-tname="${esc(t.name)}">` +
+        (pic
+          ? `<img src="${imgU(pic)}" loading="lazy" alt="" onerror="imgFallback(this)">`
+          : `<i class="pc-topic-ph">${esc((t.name || '·').slice(0, 1))}</i>`) +
+        esc(t.name) + `</span>`;
+    }).join('')}</div>`:''}
+    <div class="pc-foot">
+      <span class="pc-like" data-like="${esc(String(it.linkid||it.link_id||''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${it.link_award_num||0}</b></span><span class="pc-fav" data-fav="${esc(String(it.linkid||it.link_id||''))}" data-n="${Number(it.favour_count)||0}"><i class="hbi hbi-star">&#xE9F2;</i> <b>${it.favour_count||0}</b></span><span class="pc-stat"><i class="hbi hbi-comment">&#xE970;</i> ${it.comment_num||0}</span>${it.share_url?`<span class="pc-share" data-share="${esc(it.share_url)}" title="复制分享链接"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>`:''}
+    </div>
+  </article>`;
+}
+
+/* ── 社区分区（推荐 + 已选分区，按点击频率排序）──── */
+let allTopics = [];                       // 全量分区缓存
+let chorusReady = false;
+let freq = {};                            // {topicId: 点击次数}
+try { freq = JSON.parse(localStorage.getItem('xhh.freq') || '{}'); } catch(e){ freq = {}; }
+/* 分区在条上的顺序 = 加入顺序。之前按点击次数排，会导致加一个分区它跳到中间去，
+   和「只在末尾增删」的交互冲突。 */
+let topicOrder = [];
+try { topicOrder = JSON.parse(localStorage.getItem('xhh.order') || '[]'); } catch(e){ topicOrder = []; }
+if (!Array.isArray(topicOrder)) topicOrder = [];
+const saveFreq = () => {
+  localStorage.setItem('xhh.freq', JSON.stringify(freq));
+  localStorage.setItem('xhh.order', JSON.stringify(topicOrder));
+};
+/* 老数据没有 order 的，按现有 key 补一份，保证不丢分区 */
+(function migrateOrder(){
+  let changed = false;
+  Object.keys(freq).forEach(id => {
+    if (!topicOrder.includes(String(id))) { topicOrder.push(String(id)); changed = true; }
+  });
+  topicOrder = topicOrder.filter(id => freq[id]);
+  if (changed) saveFreq();
+})();
+
+function addTopicOrder(id){
+  id = String(id);
+  if (!freq[id]) { freq[id] = 1; topicOrder.push(id); }
+  else freq[id]++;
+  saveFreq();
+}
+function removeTopicOrder(id){
+  id = String(id);
+  delete freq[id];
+  topicOrder = topicOrder.filter(x => x !== id);
+  saveFreq();
+}
+
+async function loadAllTopics(){
+  if (allTopics.length) return allTopics;
+  try{
+    /* 优先用「我订阅的分区」，它带 small_pic_url 图标，而且顺序就是用户自己的 */
+    let subs = [];
+    try {
+      const sd = await get('/api/subtopics');
+      subs = arr(sd.topics).filter(t => t && t.id);
+    } catch (e) { subs = []; }
+    if (subs.length){
+      allTopics = subs.map(t => ({ id: String(t.id), name: String(t.name || ''), pic: t.pic || t.pic_url || t.small_pic_url || '' }));
+      chorusReady = true;
+      return allTopics;
+    }
+    const d = await get('/api/topics'); const r = d.result || {};
+    const obj = v => v && typeof v === 'object';
+    let list = [];
+    arr(r.categories).forEach(c => { if (obj(c)) arr(c.topics || c.list).forEach(t => obj(t) && list.push(t)); });
+    if (!list.length){
+      const hot = r.latest_hot_topics;
+      if (Array.isArray(hot)) list = hot.filter(obj);
+      else if (obj(hot)) list = arr(hot.children).filter(obj);
+    }
+    const push = v => { if (Array.isArray(v)) v.forEach(t => obj(t) && list.push(t));
+      else if (obj(v)) arr(v.children || v.list).forEach(t => obj(t) && list.push(t)); };
+    push(r.recommend_for_user_topics);
+    const seen = new Set();
+    allTopics = list.filter(t => {
+      if (!obj(t)) return false;
+      const id = t.topic_id || t.id;
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return { id: String(id), name: String(t.name || t.topic_name || ''),
+               pic: t.pic_url || t.small_pic_url || t.icon || '' } && true;
+    }).map(t => ({
+      id: String(t.topic_id || t.id),
+      name: String(t.name || t.topic_name || ''),
+      pic: t.pic_url || t.small_pic_url || t.icon || ''
+    }));
+    chorusReady = true;
+  }catch(e){ console.warn('分区加载失败', e); }
+  return allTopics;
+}
+
+function pickedTopics(){
+  /* 严格按加入顺序返回，增删只会发生在末尾 */
+  const ids = topicOrder.filter(id => freq[id]);
+  Object.keys(freq).forEach(id => { if (!ids.includes(String(id))) ids.push(String(id)); });
+  return ids.map(id => allTopics.find(t => t.id === String(id))).filter(Boolean);
+}
+
+/* 推荐流快照：进分区时存，返回时贴回，避免重新请求 */
+let feedsSnap = null;
+
+function showBackFeeds(on){
+  const b = $('#backFeeds');
+  if (b) b.hidden = !on;
+}
+
+/* 分区返回：栈里有上一级分区就退回去，否则回推荐流 */
+function navBackCommunity(){
+  const stack = window.__navStack || [];
+  const prev = stack.pop();
+  if (prev && prev.type === 'community' && prev.id){
+    window.__restoring = true;
+    openCommunity(prev.id, prev.name || '', null, false)
+      .then(() => {
+        if (prev.scroll){
+          const sc = document.querySelector('.scroller') || document.scrollingElement;
+          if (sc) sc.scrollTop = prev.scroll;
+        }
+      })
+      .catch(()=>{})
+      .finally(() => { window.__restoring = false; });
+    return;
+  }
+  if (prev) stack.push(prev);
+  backToFeeds();
+}
+
+function backToFeeds(){
+  const stageEl = $('#stage');
+  const snap = feedsSnap;
+  feedsSnap = null;
+  showBackFeeds(false);
+  setChorusActive(null);
+  const cw = $('#chorusWrap');
+  if (cw) cw.hidden = false;
+  $('#headTabs').innerHTML = '';
+  if (snap && stageEl){
+    state = { tab:'feeds', offset: snap.offset || 0, loading:false, done:false,
+              communityId:null, communityName:'', lastval: snap.lastval || null, sort:'' };
+    $('#feedTitle').textContent = '推荐';
+    $('#feedSub').textContent = snap.sub || '';
+    stageEl.innerHTML = snap.html;
+    stageEl.style.opacity = '1';
+    stageEl.style.transform = 'none';
+    /* 回到离开时的滚动位置（滚动发生在 .scroller 上，不是 window）。
+       这里要瞬移，不能走 .scroller 的 scroll-behavior:smooth。 */
+    const sc = document.querySelector('.scroller') || document.scrollingElement;
+    if (sc){
+      const prev = sc.style.scrollBehavior;
+      sc.style.scrollBehavior = 'auto';
+      sc.scrollTop = snap.scrollTop || 0;
+      requestAnimationFrame(() => { sc.style.scrollBehavior = prev || ''; });
+    }
+  } else {
+    switchTab('feeds');
+  }
+}
+
+/* 收藏数懒加载：列表接口不返回 favour_count，只能逐条问。
+   用 IntersectionObserver 在卡片快进视口时才取，带缓存 + 并发上限 2，
+   避免一屏 10 条同时打 10 个详情请求。 */
+/* 收藏时间本地账本：/bbs/web/profile/favours 只给 create_at/modify_at，
+   没有「收藏时间」，而且列表是按 modify_at 排的。
+   所以在这里记下「我什么时候收藏的」，收藏页排序时优先用它 ——
+   在本应用里刚收藏的会立刻排到最前面。 */
+const FAVTIME_KEY = 'xhh.favTime';
+function favTimeMap(){
+  try { return JSON.parse(localStorage.getItem(FAVTIME_KEY) || '{}') || {}; }
+  catch(e){ return {}; }
+}
+function favTimeSet(id, on){
+  const m = favTimeMap();
+  if (on) m[String(id)] = Date.now();
+  else delete m[String(id)];
+  try { localStorage.setItem(FAVTIME_KEY, JSON.stringify(m)); } catch(e){}
+}
+
+const favCache = new Map();
+const favQueue = [];
+let favRunning = 0;
+let favObs = null;
+
+function favPaint(el, id){
+  if (!el || !el.isConnected) return;
+  const v = favCache.get(id);
+  if (v == null) return;
+  const count = (typeof v === 'object') ? v.count : v;
+  const faved = (typeof v === 'object') && v.faved;
+  el.innerHTML = '<i class="hbi hbi-star">&#xE9F2;</i><span>' + count + '</span>';
+  /* 用接口的 is_favour 恢复已收藏状态，刷新后不会丢 */
+  el.classList.toggle('on', !!faved);
+  /* 顺手把「文章」标识贴到标题行（列表接口没有 is_article，只能借详情）。
+     已经有「视频」标识的就不再贴文章 —— 视频优先。 */
+  const isArticle = (typeof v === 'object') && v.article;
+  const card = el.closest('.post-card, .ac');   /* 动态/收藏/历史用的是 .ac */
+  /* 历史接口的作者/摘要/封面常为空，用详情里的值补上（只补空缺） */
+  if (card && typeof v === 'object' && card.classList.contains('ac')){
+    if (v.name){
+      const nm = card.querySelector('.ac-name');
+      if (nm && !nm.textContent.trim()) nm.textContent = v.name;
+    }
+    if (v.avatar){
+      const av = card.querySelector('.ac-av');
+      if (av && av.tagName !== 'IMG'){
+        const im = document.createElement('img');
+        im.className = 'ac-av';
+        im.loading = 'lazy';
+        im.src = imgU(v.avatar);
+        im.alt = '';
+        av.replaceWith(im);
+      }
+    }
+    if (v.desc){
+      const main = card.querySelector('.ac-main');
+      if (main && !main.querySelector('p')){
+        const pEl = document.createElement('p');
+        pEl.innerHTML = emojiText(esc(String(v.desc).slice(0, 90)));
+        main.appendChild(pEl);
+      }
+    }
+    /* 历史接口 topics 为空，分区标签从详情补 */
+    if (v.topic){
+      const foot = card.querySelector('.ac-foot');
+      if (foot && !foot.querySelector('.ac-tag')){
+        const sp = document.createElement('span');
+        sp.className = 'ac-tag';
+        sp.innerHTML = (v.topicPic
+          ? '<img src="' + imgU(v.topicPic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+          esc(v.topic);
+        foot.appendChild(sp);
+      }
+    }
+    if (v.thumb){
+      const bodyEl = card.querySelector('.ac-body');
+      if (bodyEl && !bodyEl.querySelector('.ac-thumb')){
+        const im = document.createElement('img');
+        im.className = 'ac-thumb';
+        im.loading = 'lazy';
+        im.src = imgU(v.thumb);
+        im.alt = '';
+        bodyEl.appendChild(im);
+      }
+    }
+  }
+  /* 历史/收藏接口的点赞评论常是 0，用详情里的真实值补上 */
+  if (card && typeof v === 'object'){
+    const stats = card.querySelectorAll('.ac-stat');
+    if (stats.length >= 2){
+      const fix = (el2, val) => {
+        const b = el2 && el2.querySelector('b');
+        if (b && val > 0 && b.textContent.trim() === '0') b.textContent = String(val);
+      };
+      fix(stats[0], v.up);
+      fix(stats[1], v.comment);
+    }
+  }
+  /* 用详情里的真实时间覆盖列表时间 —— 分区列表的 create_at 是活跃时间 */
+  if (card && typeof v === 'object' && v.created > 0){
+    /* .ac 卡片的时间在 .ac-time，帖子卡片在 .pc-time */
+    const timeEl = card.querySelector('.pc-time') || card.querySelector('.ac-time');
+    if (timeEl){
+      timeEl.textContent = '发布于 ' + ts(v.created) +
+        (v.modified && v.modified > v.created ? ' · 更新于 ' + ts(v.modified) : '');
+    }
+    /* 更新时间已经拼进 .pc-time，这里只清理旧版遗留的独立 .pc-edited 元素 */
+    const stale = card.querySelector('.pc-edited');
+    if (stale) stale.remove();
+  }
+  if (isArticle && card && !card.querySelector('.pc-kind')){
+    const head = card.querySelector('.pc-head');
+    if (head){
+      const sp = document.createElement('span');
+      sp.className = 'pc-kind';
+      sp.textContent = '文章';
+      sp.title = '长文，点开看完整排版';
+      head.appendChild(sp);
+    }
+  }
+}
+
+function favPump(){
+  while (favRunning < 3 && favQueue.length){
+    const job = favQueue.shift();
+    const id = job.id;
+    if (favCache.has(id)){ favPaint(job.el, id); continue; }
+    favRunning++;
+    get('/api/favcount?link_id=' + encodeURIComponent(id))
+      .then(d => {
+        favCache.set(id, {
+        count: Number((d && d.count) || 0),
+        faved: Number((d && d.faved) || 0),   /* 已收藏状态，刷新后靠它恢复 .on */
+        article: Number((d && d.article) || 0),
+        created: Number((d && d.created) || 0),
+        modified: Number((d && d.modified) || 0),
+        up: Number((d && d.up) || 0),
+        comment: Number((d && d.comment) || 0),
+        avatar: (d && d.avatar) || '',
+        name: (d && d.name) || '',
+        desc: (d && d.desc) || '',
+        thumb: (d && d.thumb) || '',
+        topic: (d && d.topic) || '',
+        topicPic: (d && d.topic_pic) || ''
+      });
+        favPaint(job.el, id);
+      })
+      .catch(() => {
+        /* 失败也要落地一个值并重绘，否则这条卡片会一直停在「只有星标没有数字」 */
+        if (!favCache.has(id)) favCache.set(id, { count: 0, article: 0 });
+        favPaint(job.el, id);
+      })
+      .finally(() => { favRunning--; favPump(); });
+  }
+}
+
+/* 登录/退出后：收藏数和文章标识都依赖登录态，
+   必须清缓存 + 清掉 data-watched 标记，让已渲染的卡片重新取一次 */
+function resetFavour(){
+  favCache.clear();
+  favQueue.length = 0;
+  favRunning = 0;
+  document.querySelectorAll('.pc-fav[data-fav]').forEach(el => {
+    delete el.dataset.watched;
+    const card = el.closest('.post-card');
+    if (card) card.querySelectorAll('.pc-kind').forEach(k => k.remove());
+  });
+  try { watchFavour(); } catch(e){}
+}
+window.resetFavour = resetFavour;
+
+/* 列表卡片的收藏星标：点它应该是收藏/取消收藏，
+   而不是因为冒泡到 .post-card 而打开帖子。
+   用一次性全局委托处理，避免每次渲染重复绑。 */
+let favClickBound = false;
+function bindFavClick(){
+  if (favClickBound) return;
+  favClickBound = true;
+  document.addEventListener('click', async (e) => {
+    const el = e.target.closest && e.target.closest('.pc-fav[data-fav]');
+    if (!el) return;
+    e.stopPropagation();          /* 关键：别让卡片跳转 */
+    e.preventDefault();
+    const id = el.dataset.fav;
+    if (!id || el.dataset.busy === '1') return;
+    el.dataset.busy = '1';
+    const on = !el.classList.contains('on');
+    /* 先播动画再等接口：点下去立刻有反馈，不用等网络 */
+    el.classList.toggle('on', on);
+    if (typeof playPop === 'function') playPop(el);
+    try{
+      const r = await get('/api/favour?linkid=' + encodeURIComponent(id) + '&ftype=' + (on ? '1' : '2'));
+      if (r && (r.status === 'ok' || r.result)){
+        el.classList.toggle('on', on);
+        const bEl = el.querySelector('b') || el.querySelector('span');
+        if (bEl){
+          const n = Number(String(bEl.textContent).replace(/[^\d]/g, '')) || 0;
+          bEl.textContent = String(Math.max(0, n + (on ? 1 : -1)));
+        }
+        if (typeof window.toast === 'function') toast(on ? '已收藏' : '已取消收藏');
+        favTimeSet(id, on);
+        if (favCache) favCache.delete(id);
+      } else {
+        el.classList.toggle('on', !on);   /* 回滚 */
+        if (typeof window.toast === 'function') toast('收藏失败');
+      }
+    }catch(err){
+      el.classList.toggle('on', !on);     /* 回滚 */
+      if (typeof window.toast === 'function') toast('收藏失败');
+    }finally{
+      delete el.dataset.busy;
+    }
+  }, true);   /* 捕获阶段，抢在卡片委托之前 */
+}
+
+function watchFavour(){
+  try { bindFavClick(); } catch(e){}
+  if (!favObs){
+    favObs = new IntersectionObserver(es => {
+      es.forEach(en => {
+        if (!en.isIntersecting) return;
+        const el = en.target;
+        favObs.unobserve(el);
+        const id = el.dataset.fav;
+        if (!id) return;
+        if (favCache.has(id)){ favPaint(el, id); return; }
+        /* 队列里已有同一个 link 就不重复排（watchFavour 会被多次调用） */
+        if (favQueue.some(j => j.id === id)){ return; }
+        favQueue.push({ el, id });
+        favPump();
+      });
+    }, { rootMargin: '900px 0px' });   /* 提前 900px 预取，滚到时数据已就绪 */
+  }
+  /* 首批卡片直接入队，不等 IntersectionObserver */
+  [...document.querySelectorAll('.pc-fav[data-fav]:not([data-watched])')].slice(0, 6).forEach(el => {
+    el.dataset.watched = '1';
+    const id = el.dataset.fav;
+    if (!id || favQueue.some(j => j.id === id)) return;
+    favQueue.push({ el, id });
+  });
+  favPump();
+  document.querySelectorAll('.pc-fav[data-fav]:not([data-watched])').forEach(el => {
+    el.dataset.watched = '1';
+    if (favCache.has(el.dataset.fav)) favPaint(el, el.dataset.fav);
+    else favObs.observe(el);
+  });
+}
+
+/* 分区格子 / 更多按钮的点击绑定（增量更新时复用） */
+function bindChorusItem(el){
+  const box = document.querySelector('#chorus');
+  if (!box || el.dataset.bound) return;
+  el.dataset.bound = '1';
+  el.onclick = () => {
+    box.querySelectorAll('.chorus-item').forEach(x => x.classList.remove('on'));
+    const mb = box.querySelector('#chorusMore');
+    if (mb) mb.classList.remove('on');
+    el.classList.add('on');
+    if (el.dataset.all){
+      /* 有快照就贴回原样（不重新请求、不丢滚动位置），没有才真正切页 */
+      if (feedsSnap) { backToFeeds(); }
+      else { switchTab('feeds'); }
+      return;
+    }
+    const id = el.dataset.cid;
+    if (!id) return;
+    addTopicOrder(id);
+    openCommunity(id, el.dataset.cname);
+  };
+}
+
+function bindChorusMore(btn){
+  if (!btn || btn.dataset.bound) return;
+  btn.dataset.bound = '1';
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    const box = document.querySelector('#chorus');
+    if (box) box.querySelectorAll('.chorus-item').forEach(x => x.classList.remove('on'));
+    btn.classList.add('on');
+    openChorusPicker();
+  };
+}
+
+function chorusItemEl(t){
+  const el = document.createElement('div');
+  el.className = 'chorus-item';
+  el.dataset.cid = String(t.id);
+  el.dataset.cname = t.name || '';
+  el.title = t.name || '';
+  /* 插入 DOM 之前就把起始态写死：width 0 + 无外边距 + 透明，
+     否则第一帧会以完整宽度闪一下，再缩回去展开。 */
+  el.style.width = '0px';
+  el.style.marginRight = '0px';
+  el.style.opacity = '0';
+  el.style.overflow = 'hidden';
+  const pic = t.pic || t.pic_url || t.small_pic_url || '';
+  el.innerHTML = '<span class="ring">' +
+    (pic ? '<img src="' + imgU(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc((t.name || '').slice(0, 1))) +
+    '</span><span class="name">' + esc(t.name || '') + '</span>';
+  return el;
+}
+
+/* 展开：width 0→70、margin 0→16 一起过渡，和 .leaving 完全对称 */
+function growChorusItem(el){
+  requestAnimationFrame(() => {
+    el.style.transition = 'width .28s var(--ease-out),margin .28s var(--ease-out),opacity .2s var(--ease-out)';
+    el.style.width = '64px';
+    el.style.marginRight = '12px';
+    el.style.opacity = '';
+    el.style.overflow = '';
+  });
+}
+
+/* 分区栏能放几个：一格 64 + 间距 12，推荐和「更多」各占一格。
+   宽度直接读 .chorus 自己的 clientWidth（布局后的真实宽度）。
+   注意：分区栏隐藏时 clientWidth 是 0，这时要退回外层宽度估算，
+   否则容量会被算成很小的值（之前 fallback 到 9，直接卡成只能放 7 个）。 */
+function chorusCapacity(){
+  const box = document.querySelector('#chorus');
+  const wrap = box ? box.parentElement : null;
+  const ITEM = 64, GAP = 12;
+  let w = box ? box.clientWidth - 14 : 0;
+  if (w <= 0 && wrap) w = wrap.clientWidth - 24;
+  if (w <= 0) w = Math.min(window.innerWidth || 1200, 1560) - 140;
+  if (w <= 200) return 9;
+  const total = Math.floor((w + GAP) / (ITEM + GAP));
+  return Math.max(1, total - 2);
+}
+
+async function renderChorus(){
+  const box = document.querySelector('#chorus');
+  if (!box) return;
+  /* 首次渲染前先摆骨架，否则分区数据没回来时这里只剩一条空边（很难看） */
+  if (!box.querySelector('.chorus-item')){
+    box.innerHTML = Array.from({ length: 8 }, () =>
+      '<div class="chorus-skel"><span class="r"></span><span class="n"></span></div>').join('');
+  }
+  await loadAllTopics();
+  box.querySelectorAll('.chorus-skel').forEach(el => el.remove());
+
+  const MAX_SHOWN = chorusCapacity();
+
+  const all = pickedTopics();
+  const picked = all.slice(0, MAX_SHOWN);
+  const wantIds = picked.map(t => String(t.id));
+
+  /* 保证「推荐」和「更多」两个锚点一直在 */
+  if (!box.querySelector('.chorus-item[data-all]')){
+    const rec = document.createElement('div');
+    rec.className = 'chorus-item on';
+    rec.dataset.all = '1';
+    /* 小火花：四角星 + 两个散点，比原来的字体图标更轻盈 */
+    const SPARK = '<svg viewBox="0 0 24 24" fill="none" class="spark-ic">' +
+      '<path d="M11 3.2c.32-.9 1.68-.9 2 0l1.46 4.12a4 4 0 0 0 2.42 2.42L21 11.2c.9.32.9 1.68 0 2l-4.12 1.46a4 4 0 0 0-2.42 2.42L13 21.2c-.32.9-1.68.9-2 0l-1.46-4.12a4 4 0 0 0-2.42-2.42L3 13.2c-.9-.32-.9-1.68 0-2l4.12-1.46a4 4 0 0 0 2.42-2.42L11 3.2Z" fill="url(#sparkGrad)"/>' +
+      '<circle cx="19.4" cy="4.2" r="1.15" fill="#8ac6ff" opacity=".9"/>' +
+      '<circle cx="5" cy="18.6" r=".85" fill="#8ac6ff" opacity=".7"/>' +
+      '</svg>';
+    rec.innerHTML = '<span class="ring">' + SPARK + '</span>' +
+                    '<span class="name">推荐</span>';
+    box.insertBefore(rec, box.firstChild);
+    bindChorusItem(rec);
+  }
+  let moreBtn = box.querySelector('#chorusMore');
+  if (!moreBtn){
+    moreBtn = document.createElement('button');
+    moreBtn.className = 'chorus-more';
+    moreBtn.id = 'chorusMore';
+    moreBtn.title = '更多分区';
+    moreBtn.innerHTML = '<span class="mglyph"><svg class="ic"><use href="#i-grid"/></svg></span><span>更多</span>';
+    box.appendChild(moreBtn);
+  }
+  bindChorusMore(moreBtn);
+
+  /* FLIP 起点：把每一格现在的横向位置记在 dataset 上 */
+  box.querySelectorAll('.chorus-item, .chorus-more').forEach(el => {
+    el.dataset.px = el.getBoundingClientRect().left;
+  });
+
+  /* 1) 不再需要的分区：滑出（宽度收到 0 + 缩淡），动画结束再移除 */
+  const cur = new Map();
+  box.querySelectorAll('.chorus-item[data-cid]').forEach(el => cur.set(el.dataset.cid, el));
+  cur.forEach((el, cid) => {
+    if (wantIds.includes(cid)) return;
+    if (el.classList.contains('leaving')) return;
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 280);
+  });
+
+  /* 2) 只处理新增：已存在的分区一律不动。
+     之前对每个 picked 都 insertBefore，等于把整条重新插一遍，
+     元素被反复移出再插入 —— 这就是增删时其他分区"闪一下"的原因。 */
+  picked.forEach(t => {
+    const cid = String(t.id);
+    if (cur.has(cid)) return;
+    const el = chorusItemEl(t);
+    box.insertBefore(el, moreBtn);
+    bindChorusItem(el);
+    growChorusItem(el);
+  });
+  /* 「更多」只在它不在末尾时才挪，避免无谓的重排 */
+  if (box.lastElementChild !== moreBtn) box.appendChild(moreBtn);
+  /* 增删都靠 width 过渡推开邻居，不再跑 FLIP —— 那会强制同步布局，
+     和 width 动画抢同一帧，表现就是一顿一顿的。 */
+}
+
+/* FLIP 第二段：老格子从旧位置滑到新位置 */
+function layoutChorus(){
+  const box = document.querySelector('#chorus');
+  if (!box) return;
+  box.querySelectorAll('.chorus-item, .chorus-more').forEach(el => {
+    if (el.classList.contains('entering') || el.classList.contains('leaving')) return;
+    if (!el.dataset.px) return;
+    const prev = Number(el.dataset.px);
+    const now = el.getBoundingClientRect().left;
+    const dx = prev - now;
+    if (Math.abs(dx) < 1) return;
+    el.style.animation = 'none';
+    el.style.transform = 'translateX(' + dx + 'px)';
+    void el.offsetWidth;
+    el.style.transition = 'transform .3s var(--ease-out)';
+    el.style.transform = '';
+  });
+}
+
+function setChorusActive(cid){
+  const box = document.querySelector('#chorus');
+  if (!box) return;
+  box.querySelectorAll('.chorus-item').forEach(x => {
+    x.classList.toggle('on', cid ? x.dataset.cid === String(cid) : !!x.dataset.all);
+  });
+}
+
+/* ── 分区选择面板 ─────────────────────────────────── */
+async function openChorusPicker(){
+  $('#chorusModal').classList.add('show');
+  const body = $('#chorusBody');
+  body.innerHTML = '<div class="spinner"></div>';
+  await loadAllTopics();
+  const sorted = [...allTopics].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  if (!sorted.length){ body.innerHTML = '<div class="empty">没有拿到分区列表</div>'; return; }
+
+  const cap = chorusCapacity();
+  const tip = $('#chorusHint');
+
+  const qEl = $('#chorusQuery');
+  const qClear = $('#chorusQueryClear');
+  let searchResults = null;      /* null = 显示全部；数组 = 显示搜索结果 */
+
+  const draw = () => {
+    const used = pickedTopics().length;
+    if (tip){
+      tip.textContent = searchResults
+        ? '搜索结果 ' + searchResults.length + ' 个（点击即可添加/移除）'
+        : '分区栏最多显示 ' + cap + ' 个（当前 ' + used + '/' + cap + '）';
+      tip.classList.toggle('full', !searchResults && used >= cap);
+    }
+    /* 搜索结果和全量列表共用同一套格子渲染 */
+    const source = searchResults || sorted;
+    body.innerHTML = source.map(t => {
+      const on = !!freq[t.id];
+      /* 已经满了：未选中的项置灰，点了给提示 */
+      const blocked = !on && used >= cap;
+      return '<div class="chorus-opt' + (on ? ' on' : '') + (blocked ? ' blocked' : '') +
+        '" data-cid="' + t.id + '" title="' + esc(t.name) + '">' +
+        '<span class="ring">' + ((t.pic||t.pic_url||t.small_pic_url) ? '<img src="' + imgU(t.pic||t.pic_url||t.small_pic_url) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc(t.name.slice(0,1))) + '</span>' +
+        '<span class="nm">' + esc(t.name) + '</span></div>';
+    }).join('');
+    body.querySelectorAll('.chorus-opt').forEach(el => el.onclick = () => {
+      const id = el.dataset.cid;
+      if (freq[id]){
+        removeTopicOrder(id);
+      } else {
+        if (pickedTopics().length >= cap){
+          toast('分区栏最多显示 ' + cap + ' 个，先删掉一个再加');
+          return;
+        }
+        /* 搜索出来的分区可能不在 allTopics 里，
+           不补进去的话 pickedTopics() 按 id 找不到它，加了也不显示。 */
+        if (!allTopics.find(t => String(t.id) === String(id))){
+          const hit = (searchResults || []).find(t => String(t.id) === String(id));
+          if (hit) allTopics.push({ id: String(hit.id), name: hit.name || '', pic: hit.pic || hit.pic_url || '' });
+        }
+        addTopicOrder(id);
+      }
+      renderChorus();
+      draw();
+    });
+  };
+  draw();
+
+  /* ── 搜索分区 ───────────────────────────────────── */
+  if (qEl){
+    let timer = 0;
+    let seq = 0;
+    const runSearch = async (q) => {
+      const kw = String(q || '').trim();
+      if (qClear) qClear.hidden = !kw;
+      if (!kw){ searchResults = null; draw(); return; }
+      const my = ++seq;
+      try{
+        const d = await get('/api/topicsearch?limit=30&q=' + encodeURIComponent(kw), 15000);
+        if (my !== seq) return;                 /* 有更新的请求了，丢弃这次结果 */
+        if (d && d.status && d.status !== 'ok'){
+          searchResults = [];
+        } else {
+          const list = arr(d.topics).map(t => ({
+            id: String(t.topic_id || t.id || ''),
+            name: t.name || '',
+            pic: t.pic || t.pic_url || t.small_pic_url || ''
+          })).filter(t => t.id && t.name);
+          /* 去重：接口偶尔会返同名同 id 的多条 */
+          const seen = new Set();
+          searchResults = list.filter(t => (seen.has(t.id) ? false : (seen.add(t.id), true)));
+        }
+        draw();
+        if (!searchResults.length){
+          body.innerHTML = '<div class="empty" style="grid-column:1/-1;padding:30px 0">没有找到「' + esc(kw) + '」相关的分区</div>';
+        }
+      }catch(e){
+        if (my !== seq) return;
+        searchResults = [];
+        body.innerHTML = '<div class="empty" style="grid-column:1/-1;padding:30px 0">搜索失败：' + esc(String((e && e.message) || e)) + '</div>';
+      }
+    };
+    qEl.oninput = () => {
+      if (qClear) qClear.hidden = !qEl.value.trim();
+      clearTimeout(timer);
+      timer = setTimeout(() => runSearch(qEl.value), 260);
+    };
+    qEl.onkeydown = (e) => {
+      if (e.key === 'Enter'){ e.preventDefault(); clearTimeout(timer); runSearch(qEl.value); }
+      if (e.key === 'Escape'){ qEl.value = ''; runSearch(''); }
+    };
+    if (qClear) qClear.onclick = () => { qEl.value = ''; qEl.focus(); runSearch(''); };
+  }
+}
+function closeChorusPicker(){ $('#chorusModal').classList.remove('show'); }
+
+
+async function openCommunity(cid,cname,node,fromTag){
+  /* 分区之间互相跳转也要能退回去：
+     当前已在某个分区、且要进的是另一个分区 → 把当前分区压栈 */
+  if (!window.__restoring && state.tab === 'community' && state.communityId && String(state.communityId) !== String(cid)){
+    const sc = document.querySelector('.scroller') || document.scrollingElement;
+    window.__navStack = window.__navStack || [];
+    window.__navStack.push({
+      type: 'community',
+      id: String(state.communityId),
+      name: state.communityName || '',
+      scroll: sc ? sc.scrollTop : 0
+    });
+  }
+  setChorusActive(cid);
+  /* 分区页也要留着分区栏 —— 不然进来就切不到别的分区了 */
+  const cw = $('#chorusWrap');
+  if (cw) cw.hidden = false;
+  /* 第一次进分区前，把推荐流的 DOM 原样存下来，返回时直接贴回去，
+     不重新请求、不丢滚动位置和已加载的帖子 */
+  const stageEl = $('#stage');
+  const sc = document.querySelector('.scroller') || document.scrollingElement;
+  if (state.tab === 'feeds' && stageEl && stageEl.children.length && !feedsSnap){
+    feedsSnap = {
+      html: stageEl.innerHTML,
+      offset: state.offset,
+      lastval: state.lastval,
+      sub: $('#feedSub').textContent,
+      scrollTop: sc ? sc.scrollTop : 0
+    };
+  }
+  state={tab:'community',offset:0,loading:false,done:false,communityId:cid,communityName:cname,lastval:null,sort:'',order:'',buf:[],meta:new Map()};
+  /* 返回键的显示条件：
+       - 从帖子里的分区标签进来（要能回到帖子）
+       - 栈里还有上一级分区（要能回到那个分区）
+       - 存有推荐流快照（要能回到推荐页）——从推荐页点进分区也必须有返回键 */
+  showBackFeeds(!!fromTag || !!feedsSnap || (window.__navStack || []).length > 0);
+  $('#feedTitle').textContent=cname||'社区';
+  /* 「综合」走分区信息流；「热点」走分区热榜（/api/community_news，和头条同源）。
+     右边并排三个排序按钮：最新 / 最热 / 最多评论。
+     上游 sort 参数实测无效（同参数两次内容完全不同，是随机推荐流），
+     所以排序在客户端对已加载的帖子重排。 */
+  $('#headTabs').innerHTML =
+    '<button class="ht-tab on" data-sort="">综合</button>' +
+    '<button class="ht-tab" data-sort="news">热点</button>' +
+    '<span class="ht-sep"></span>' +
+    '<button class="ht-sort" data-order="time">最新发布</button>' +
+    '<button class="ht-sort" data-order="hot">最多点赞</button>' +
+    '<button class="ht-sort" data-order="cmt">最多评论</button>' +
+    '<button class="ht-sort" data-order="fav">最多收藏</button>';
+
+  $$('#headTabs .ht-tab').forEach(b=>b.onclick=()=>{
+    $$('#headTabs .ht-tab').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    state.sort=b.dataset.sort; state.offset=0; state.done=false; state.lastval=null;
+    state.buf = []; state.meta = new Map();   /* 换数据源，清掉已加载缓存 */
+    switchStage((box)=>loadMore(box));
+  });
+
+  $$('#headTabs .ht-sort').forEach(b=>b.onclick=()=>{
+    const on = b.classList.contains('on');
+    /* 再点一次同一个 = 取消排序，回到上游原序 */
+    $$('#headTabs .ht-sort').forEach(x=>x.classList.remove('on'));
+    if (!on) b.classList.add('on');
+    state.order = on ? '' : b.dataset.order;
+    sortCommunityStage($('#stage'));
+  });
+  switchStage((box)=>loadMore(box));
+}
+
+/* 内容切换过渡 */
+/* 页面切换。每次渲染都用一个专属容器，旧的切走时容器已被移除，
+   所以还在跑的那次 render 即使晚醒，也只会写进一个脱离文档的节点，
+   不会覆盖新页面的内容（来回快速点 tab 时最明显）。 */
+async function switchStage(render){
+  const stage=$('#stage');
+  stage.style.transition='opacity .14s ease, transform .14s ease';
+  stage.style.opacity='0'; stage.style.transform='translateY(6px)';
+  await sleep(140);
+  stage.innerHTML='';
+  const box = document.createElement('div');
+  box.className = 'stage-slot';
+  stage.appendChild(box);
+  await render(box);
+  if (!box.isConnected) return;          // 期间已被切走
+  stage.style.transition='opacity .24s var(--ease-out), transform .24s var(--ease-out)';
+  stage.style.opacity='1'; stage.style.transform='none';
+}
+
+/* ── 列表加载 ─────────────────────────────────────── */
+/* ══ 分区页：客户端排序 ═══════════════════════════════
+   上游 sort 参数实测无效（同一参数两次内容完全不同，是随机推荐流），
+   所以排序只对「已加载的帖子」重排：用 flex order 挪位置，
+   不重新渲染卡片 —— card() 里有 topicCount 累加等副作用，重渲染会污染数据。 */
+/* ══ 真实发布时间缓存 ═════════════════════════════════
+   列表接口（/api/community_feeds）的 create_at 实际就是「最后更新时间」，
+   和 modify_at 完全相等；真正的发布时间只有详情接口 /api/post 才给。
+   实测 id=198360900：列表 create=12-04 01:36（=更新），详情 create=12-02 17:00。
+   所以「最新」排序需要按需补拉详情，结果缓存在这里。 */
+const __ctCache = new Map();
+const __favCache = new Map();   /* 收藏数：列表接口不给，只有详情有 */
+
+async function enrichCreateTimes(ids){
+  /* 走服务端批量接口 /api/linktime：一次请求拿一批，
+     服务端内部并发拉 /bbs/app/link/tree 并永久缓存（发布时间不会变）。
+     之前是前端逐条打 /api/post（单条 ~1.9s），一页十几条会明显顿住。 */
+  const todo = [...new Set(ids.map(String))].filter(id => id && !__ctCache.has(id)).slice(0, 24);
+  if (!todo.length) return __ctCache;
+  try{
+    const d = await get('/api/linktime?ids=' + encodeURIComponent(todo.join(',')), 25000);
+    const times = (d && d.times) || {};
+    const favs = (d && d.favs) || {};
+    todo.forEach(id => {
+      __ctCache.set(id, Number(times[id] || 0) || 0);
+      __favCache.set(id, Number(favs[id] || 0) || 0);
+    });
+  }catch(e){
+    todo.forEach(id => {
+      if (!__ctCache.has(id)) __ctCache.set(id, 0);
+      if (!__favCache.has(id)) __favCache.set(id, 0);
+    });
+  }
+  return __ctCache;
+}
+
+/* ══ 排序切换的过渡动画（FLIP） ═══════════════════════
+   1. 先把每张卡片当前位置记下来（First）
+   2. 改 flex order（Last）
+   3. 用位差做反向位移，再动画归零（Invert / Play）
+   这样卡片是「滑」到新位置，而不是瞬间跳。
+   用 Web Animations API：WebView2 下比 transition 稳，也不影响 style 里的过渡。 */
+function applyCardOrder(cards){
+  const first = new Map();
+  cards.forEach(el => first.set(el, el.getBoundingClientRect().top));
+  cards.forEach((el, i) => { el.style.order = String(i); });
+  cards.forEach(el => {
+    const before = first.get(el);
+    if (before == null) return;
+    const after = el.getBoundingClientRect().top;
+    const dy = before - after;
+    if (Math.abs(dy) < 1) return;
+    try{
+      el.animate(
+        [{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }],
+        { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' }
+      );
+    }catch(e){}
+  });
+}
+
+function sortCommunityStage(stage){
+  if (!stage) return;
+  const list = stage.querySelector('.post-list');
+  if (!list) return;
+  const order = state.order || '';
+  const cards = [...list.querySelectorAll(':scope > .post-card')];
+  if (!order || !cards.length){
+    /* 取消排序也要平滑归位 */
+    const first = new Map();
+    cards.forEach(el => first.set(el, el.getBoundingClientRect().top));
+    cards.forEach(el => { el.style.order = ''; });
+    cards.forEach(el => {
+      const dy = (first.get(el) || 0) - el.getBoundingClientRect().top;
+      if (Math.abs(dy) < 1) return;
+      try{ el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }],
+                     { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' }); }catch(e){}
+    });
+    return;
+  }
+  /* 排序字段直接读 card() 渲进元素的那份（data-t / data-like / data-cmt），
+     保证「排序依据」和「卡片上显示的发布时间」一定同源。 */
+  if (order === 'time'){
+    /* 用详情接口拿到的真实发布时间排序；还没补拉的先用列表时间占位 */
+    const tOf = (el) => {
+      const real = __ctCache.get(String(el.dataset.id || ''));
+      return Number(real || el.dataset.t || 0);
+    };
+    cards.sort((a, b) => tOf(b) - tOf(a));
+    applyCardOrder(cards);
+    /* 补拉完成后重排一次，并把卡片上的「发布于」改成真实时间 */
+    const ids = cards.map(el => el.dataset.id).filter(Boolean);
+    if (ids.some(id => !__ctCache.has(String(id)))){
+      enrichCreateTimes(ids).then(() => {
+        if (state.order !== 'time') return;
+        cards.forEach(el => {
+          const real = __ctCache.get(String(el.dataset.id || ''));
+          if (!real) return;
+          const mAt = Number(el.dataset.m || 0);
+          const t = el.querySelector('.pc-time');
+          if (t) t.textContent = '发布于 ' + ts(real);
+          /* 列表数据里 create_at 恒等于 modify_at，所以模板里
+             「mAt > cAt 才显示更新于」永远不成立 —— 拿到真实发布时间后
+             这里补上「更新于」，否则改过时间的帖子看不出更新过。 */
+          let ed = el.querySelector('.pc-edited');
+          if (mAt && mAt > real){
+            if (!ed && t){
+              ed = document.createElement('span');
+              ed.className = 'pc-edited';
+              ed.title = '最后更新';
+              t.insertAdjacentElement('afterend', ed);
+            }
+            if (ed) ed.textContent = '更新于 ' + ts(mAt);
+          } else if (ed){
+            ed.remove();
+          }
+        });
+        cards.sort((a, b) => tOf(b) - tOf(a));
+        applyCardOrder(cards);
+      }).catch(()=>{});
+    }
+    return;
+  }
+  if (order === 'fav'){
+    /* 列表接口没有 favour_count，只有详情有 —— 和「最新」一样按需补拉。
+       补拉完成前先按已知值（多为 0）排，回来后重排并把收藏数写到卡片上。 */
+    const fOf = (el) => Number(__favCache.get(String(el.dataset.id || '')) || 0);
+    cards.sort((a, b) => fOf(b) - fOf(a));
+    applyCardOrder(cards);
+    const ids = cards.map(el => el.dataset.id).filter(Boolean);
+    if (ids.some(id => !__favCache.has(String(id)))){
+      enrichCreateTimes(ids).then(() => {
+        if (state.order !== 'fav') return;
+        cards.forEach(el => {
+          const fav = Number(__favCache.get(String(el.dataset.id || '')) || 0);
+          const box = el.querySelector('.pc-fav');
+          if (!box) return;
+          box.dataset.n = String(fav);
+          const b = box.querySelector('b');
+          if (b) b.textContent = String(fav);
+        });
+        cards.sort((a, b) => fOf(b) - fOf(a));
+        applyCardOrder(cards);
+      }).catch(()=>{});
+    }
+    return;
+  }
+  const key = order === 'hot' ? 'like' : 'cmt';
+  cards.sort((a, b) => Number(b.dataset[key] || 0) - Number(a.dataset[key] || 0));
+  applyCardOrder(cards);
+}
+
+async function loadMore(box){
+  if(state.loading||state.done) return;
+  state.loading=true;
+  const stage=box||$('#stage');
+  const spin=el('div','spinner'); stage.appendChild(spin);
+  try{
+    let items=[], url=null;
+    if(state.tab==='feeds') url=`/api/feeds?offset=${state.offset}` + (state.forceRefresh ? '&refresh=1' : '');
+    else if(state.tab==='news') url = state.offset === 0 ? '/api/hotnews?limit=30' : `/api/news?offset=${state.offset}`;
+    else if(state.tab==='topics'&&state.communityId) url=`/api/topic?id=${state.communityId}&offset=${state.offset}`;
+    else if(state.tab==='community'){
+      url = state.sort==='news'
+        ? `/api/community_news?id=${state.communityId}&limit=10${state.lastval?`&lastval=${state.lastval}`:''}`
+        : `/api/community_feeds?id=${state.communityId}&offset=${state.offset}&limit=10${state.lastval?`&lastval=${state.lastval}`:''}`;
+    }
+    if(url){
+      const d=await get(url);
+      items=arr(d.links).filter(x=>!blocked(x));
+      if(d.lastval) state.lastval=d.lastval;
+      /* 有的接口（如分区热点）只给 userid，这里统一补作者信息，
+         否则卡片头像/昵称/等级/徽章全是空的 */
+      try { await hydrateUsers(items); } catch(e){}
+    }
+    spin.remove();
+    if(!items.length){
+      state.done=true;
+      if(state.offset===0) stage.innerHTML='<div class="empty">这里还没有内容</div>';
+      else stage.insertAdjacentHTML('beforeend','<div class="end-tip">— 到底了 —</div>');
+      return;
+    }
+    let list=stage.querySelector('.post-list');
+    if(!list){ list=el('div','post-list'); stage.appendChild(list); }
+    list.insertAdjacentHTML('beforeend', items.map((it,i)=>card(it, state.offset?0:i)).join(''));
+    if (state.tab === 'community') sortCommunityStage(stage);
+    state.offset+=items.length;
+    state.forceRefresh = false;   /* 只在刷新那一次生效 */
+    if(items.length<10) state.done=true;
+    if(state.offset>=MAX_ITEMS){
+      state.done=true;
+      stage.insertAdjacentHTML('beforeend',
+        '<div class="end-tip" id="endTip">已加载 ' + state.offset +
+        ' 条，已达上限 —— 点右下角的刷新按钮重新加载</div>');
+      const rb = document.getElementById('feedRefresh');
+      if (rb) rb.classList.add('show', 'hint');
+    }
+    /* 推荐页不显示「已加载 N 条」，只有分区/话题页才需要这个计数 */
+    /* 推荐页和搜索结果页都不显示「已加载 N 条」，只在分区/话题页保留 */
+    if (state.tab !== 'feeds' && state.tab !== 'scontent' && state.tab !== 'community') $('#feedSub').textContent = `已加载 ${state.offset} 条`;
+    watchFavour();
+    bindVideos(stage);
+    renderRight();
+  }catch(e){
+    spin.remove();
+    stage.innerHTML=`<div class="notice">加载失败：${esc(e.message)}</div>`;
+    state.done=true;
+  }finally{ state.loading=false; }
+}
+
+/* 右栏已按需求移除，保留空实现 */
+function renderRight(){}
+
+/* ── 详情面板 ─────────────────────────────────────── */
+/* 消息未读角标：/api/messages 返回 unread，有未读就在消息图标上点个红点。
+   之前消息按钮完全没有提示，进来才知道有新消息。 */
+async function refreshUnreadBadge(){
+  const btn = document.querySelector('.tb-act[data-act="msg"]');
+  if (!btn) return;
+  let n = 0;
+  /* unread 可能有两种形态：数字，或 {award:0, comment:0} 这样的对象。
+     之前直接 Number(d.unread)，遇到对象就是 NaN，红点永远出不来。 */
+  const pickUnread = (v) => {
+    if (v == null) return 0;
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string') return Number(v) || 0;
+    if (typeof v === 'object'){
+      return Object.values(v).reduce((a, b) => a + (Number(b) || 0), 0);
+    }
+    return 0;
+  };
+  try{
+    /* 优先用未读汇总接口：一次就给出全部 13 个分类
+       （comment/award/follow/at/game_discount/heychat…），
+       比按分类拉列表便宜，而且 total 是现成的。 */
+    const d = await get('/api/unreadnum', 8000);
+    const r = (d && d.result) || {};
+    if (r && Object.keys(r).length){
+      window.__unread = r;
+      n = Number(r.total) || Object.keys(r).reduce((a, k) => a + (Number(r[k]) || 0), 0);
+    } else {
+      throw new Error('empty');
+    }
+  }catch(e){
+    /* 兜底：老路子，只拿到一个总数 */
+    try{
+      const d = await get('/api/messages?kind=social&ltype=0', 8000);
+      n = pickUnread(d && d.unread);
+    }catch(e2){ n = 0; }
+  }
+  let badge = btn.querySelector('.tb-badge');
+  if (!n){
+    if (badge) badge.remove();
+    btn.classList.remove('has-unread');
+    return;
+  }
+  if (!badge){
+    badge = document.createElement('i');
+    badge.className = 'tb-badge';
+    btn.appendChild(badge);
+  }
+  badge.textContent = n > 99 ? '99+' : String(n);
+  btn.classList.add('has-unread');
+}
+window.refreshUnreadBadge = refreshUnreadBadge;
+
+/* ══ 新消息轮询 ════════════════════════════════════════
+   /bbs/app/api/notify/alert 和 follow/alert 只回一个 timestamp，
+   轻量、适合轮询：时间戳变了说明有新通知/新关注，再去刷新未读角标。
+   不直接拉列表，省流量也不打扰。 */
+const __alertSeen = { notify: 0, follow: 0 };
+let __alertTimer = 0;
+async function pollAlertsOnce(){
+  let changed = false;
+  for (const [k, path] of [['notify', '/api/x?k=notifyalert'], ['follow', '/api/x?k=followalert']]){
+    try{
+      const d = await get(path, 8000);
+      const ts = Number(((d && (d.result || d)) || {}).timestamp || 0);
+      if (!ts) continue;
+      if (__alertSeen[k] && ts > __alertSeen[k]) changed = true;
+      __alertSeen[k] = ts;
+    }catch(e){}
+  }
+  if (changed) { try{ await refreshUnreadBadge(); }catch(e){} }
+}
+function startAlertPoll(){
+  if (__alertTimer) return;
+  pollAlertsOnce();
+  __alertTimer = setInterval(pollAlertsOnce, 60000);   /* 一分钟一次足够 */
+}
+window.startAlertPoll = startAlertPoll;
+
+/* 统一导航栈：记录用户浏览的层级，帖子详情与个人资料都入栈。
+   元素形如 { type:'post'|'user', id, scroll }
+   —— 关闭当前页时弹出上一项并按 type 恢复对应面板，
+      这样「列表→帖子A→资料页B→帖子C」能依次退回 B、A、列表。 */
+window.__navStack = window.__navStack || [];
+window.__curView = null;          /* { type, id } */
+
+/* 把当前视图压栈（由 openPost / openUser 在打开新页前调用） */
+function navPushCurrent(){
+  if (window.__restoring) return;
+  const v = window.__curView;
+  if (!v || !v.id) return;
+  const sc = v.type === 'post'
+    ? document.querySelector('.post-main-scroll')
+    : document.querySelector('#userPanelInner');
+  window.__navStack.push({ type: v.type, id: v.id, scroll: sc ? sc.scrollTop : 0 });
+}
+
+/* 详情页里的 <video id="postVideo"> 也在同一套进度记忆里 */
+function bindPostVideoProgress(retry){
+  const v = document.querySelector('#postVideo');
+  if (!v){
+    /* 帖子内容是异步渲染的，DOM 还没出来就稍后再试几次 */
+    if ((retry || 0) < 12) setTimeout(() => bindPostVideoProgress((retry || 0) + 1), 150);
+    return;
+  }
+  if (v.dataset.progBound) return;
+  v.dataset.progBound = '1';
+  vApplyProgress(v, v.currentSrc || v.src);
+  const save = () => vSaveProgress(v, v.currentSrc || v.src);
+  v.addEventListener('timeupdate', save);
+  v.addEventListener('pause', save);
+  v.addEventListener('ended', save);
+}
+
+async function openPost(id, fromEl){
+  const panel=$('#postPanel'), bd=$('#postBackdrop'), inner=$('#postPanelInner');
+  const cur = window.__curView;
+  /* 从别处进入帖子：把当前视图压栈（同一帖子重复打开则不压） */
+  if (!(cur && cur.type === 'post' && String(cur.id) === String(id))){
+    navPushCurrent();
+  }
+  window.__curView = { type: 'post', id: String(id) };
+  window.__curPostId = String(id);
+  /* 转场起点：让放大动画从被点击的那张卡片位置长出来（小红书那种观感） */
+  if (fromEl && fromEl.getBoundingClientRect){
+    const r = fromEl.getBoundingClientRect();
+    panel.style.transformOrigin =
+      (r.left + r.width / 2) + 'px ' + (r.top + r.height / 2) + 'px';
+  } else {
+    panel.style.transformOrigin = '50% 50%';
+  }
+  /* 进详情页前，把列表区里正在播的视频停掉 —— 否则两层同时出声 */
+  pauseVideosIn(document.querySelector('#stage') || document.body);
+
+  /* 打开帖子时把它抬到最上层，并把其它面板压到遮罩之下。
+     帖子面板比资料页矮，只靠 z-index 抬高层级的话，资料页会从上下
+     露出边缘，看着像"帖子被压在资料页后面"。 */
+  panel.style.setProperty('z-index', '90', 'important');
+  if (bd) bd.style.setProperty('z-index', '89', 'important');
+  /* 只保留「最新的帖子详情 + 个人资料」两层面板：
+     消息/动态/收藏/历史这类列表面板打开帖子时直接关掉，不再叠在下面；
+     个人资料页保留（用户可能要从帖子返回到它），但压到遮罩之下。 */
+  const act = document.querySelector('#actPanel');
+  if (act && act.classList.contains('show')){
+    try { closeAct(); } catch(e){ act.classList.remove('show'); }
+  }
+  const up = document.querySelector('#userPanel');
+  if (up && up.classList.contains('show')){
+    up.dataset.prevZ = up.style.getPropertyValue('z-index') || '';
+    up.style.setProperty('z-index', '78', 'important');   /* 压到遮罩 89 之下 */
+  }
+  bd.classList.add('show'); panel.classList.add('show');
+  inner.innerHTML='<div class="post-shell"><div class="post-main"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div class="spinner"></div></div></div>';
+  try{
+    const d=await get(`/api/post?link_id=${id}&limit=20&pages=2`);
+    if(d.need_login||d.status==='show_captcha'){
+      inner.innerHTML=`<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+        <div class="notice"><b>触发了人机验证</b><br>
+        小黑盒对短时间内的密集请求会要求验证。处理方式：<br>
+        1. 用浏览器打开 <code>www.xiaoheihe.cn</code> 任意帖子页，完成一次滑块/点选验证；<br>
+        2. 或等 5~10 分钟冷却后再试；<br>
+        3. 如果之后一直如此，重新扫码登录一次刷新 Cookie。</div></div>`;
+      return;
+    }
+    /* 接口返回空数据（帖子被删/不存在/id 非法）时给明确提示，
+       否则会渲染出一个「发布于 / 关注 / （无正文）」的空骨架 */
+    if (!d || !d.link || (!d.link.linkid && !d.link.link_id)){
+      inner.innerHTML = '<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div class="notice">帖子不存在或已被删除。</div></div>';
+      return;
+    }
+    const L=d.link||{}, floors=d.floors||[], meta=d.meta||{}, u=L.user||{}, games=arr(d.games);
+  /* 打开帖子就记一次：上报云端（云端历史才有记录）+ 写本地兜底
+     云端对浏览时长有阈值要求，先按 12 秒上报，离开时若停留更久再补一次 */
+  try{
+    const lid0 = String(L.linkid || L.link_id || id || '');
+    if (lid0){
+      const t0 = Date.now();
+      recordHist(lid0, L);
+      get('/api/viewreport?link_id=' + encodeURIComponent(lid0) + '&ms=12000').catch(()=>{});
+      /* 关闭帖子时，如果真实停留超过 12 秒，再报一次真实时长 */
+      window.__viewT0 = { lid: lid0, t: t0 };
+    }
+  }catch(e){}
+    markRead(id, L);
+  bindPostVideoProgress();
+
+    /* 帖子分两种排法：
+       - 文章（长文 + 正文里嵌图）：图片留在正文原位，不抽出来，保持原作者的图文节奏
+       - 个人动态（短文字 + 配图）：文字在上、图片在下面的大图区
+       判断依据：正文里有没有内嵌图 + 纯文本长度。 */
+    const bodyHtml = richText(L.text) || '<p>' + esc(L.description||'（无正文）') + '</p>';
+    const gallery = [];
+    const inlineImgs = (bodyHtml.match(/<img([^>]*)>/gi) || []).filter(m => !/cb-emoji/i.test(m));
+    const plainLen = bodyHtml.replace(/<[^>]+>/g, '').replace(/\s/g, '').length;
+    /* 优先用接口给的 is_article（最准），拿不到再用「有内嵌图 + 够长」兜底。
+       视频帖优先按视频处理，不再当文章排。 */
+    const videoUrl = L.video_url || (L.video_info && L.video_info.url) || '';
+    const hasVideo = Number(L.has_video) === 1 && !!videoUrl;
+    const isArticle = !hasVideo && (Number(L.is_article) === 1
+      || (inlineImgs.length > 0 && plainLen > 150));
+
+    let textOnly = bodyHtml;
+    if (isArticle){
+      /* 文章：图片原样留在正文里，gallery 只做查看器的图集索引 */
+      inlineImgs.forEach(m => {
+        const src = (m.match(/src=["']([^"']+)["']/i) || [])[1];
+        if (src) gallery.push(src);
+      });
+    } else {
+      /* 动态：把正文里的图抽出来，正文只留文字 */
+      textOnly = bodyHtml.replace(/<img([^>]*)>/gi, function(m, attrs){
+        if (/cb-emoji/.test(attrs)) return m;
+        const src = (attrs.match(/src=["']([^"']+)["']/i) || [])[1];
+        if (src) gallery.push(src);
+        return '';
+      });
+      /* 正文没图就用帖子自带的配图 */
+      if (!gallery.length){
+        arr(L.imgs && L.imgs.length ? L.imgs : L.thumbs).forEach(u => gallery.push(u));
+      }
+    }
+    const topics = arr(L.topics).slice(0, 5);
+    const totalCm = meta.total_floor_num || floors.length || 0;
+    /* 排序档位由接口给（热门 / 正序 / 倒序），不要写死 */
+    const cmSorts = arr(meta.sort_filter);
+    const sortsHtml = cmSorts.length
+      ? '<span class="cm-sorts">' + cmSorts.map((s, i) =>
+          '<button class="' + (i === 0 ? 'on' : '') + '" data-sort="' + esc(s.key || '') + '">' +
+            esc(s.text || '') + '</button>').join('') + '</span>'
+      : '';
+    /* richText 出来的 img src 可能已经是 /img?url=… 代理地址，别再包一层 */
+    const toSrc = u => /^\/img\?/.test(u) ? u : imgU(u);
+
+    const mediaHtml = gallery.length
+      ? '<div class="pg-img">' +
+          '<div class="pg-blur" id="pgBlur" style="background-image:url(' + toSrc(gallery[0]) + ')"></div>' +
+          '<img id="pgImg" src="' + toSrc(gallery[0]) + '" alt="">' +
+        (gallery.length > 1
+          ? '<button class="pg-nav prev" data-step="-1">‹</button>' +
+            '<button class="pg-nav next" data-step="1">›</button>' +
+            '<div class="pg-dots">' + gallery.map((_, i) =>
+              '<i' + (i === 0 ? ' class="on"' : '') + '></i>').join('') + '</div>' +
+            '<span class="pg-count">1/' + gallery.length + '</span>'
+          : '') +
+        '</div>'
+      : '<div class="pg-empty">这篇没有配图</div>';
+
+    inner.innerHTML = `
+      <div class="post-shell">
+        <section class="post-main">
+          <div class="post-main-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+            ${me.uid && String(u.userid) === String(me.uid)
+              ? '<button class="btn-del" data-lid="' + esc(String(L.linkid||L.link_id||'')) + '">删除</button>' : ''}
+          </div>
+          <div class="post-main-scroll">
+            <h1 class="post-title">${emojiText(esc(L.title||''))}</h1>
+      <div class="post-byline">
+              ${u.avatar ? '<img class="pa-av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="pa-av"></span>'}
+              <span class="pa-name" data-user="${u.userid||''}">${esc(u.username||'')}</span>${(() => {
+                /* 和卡片作者区保持一致：徽章在前、等级在后 */
+                const lv = (u.level_info && u.level_info.level) || u.level || 0;
+                const lvHtml = lv ? (levelBadge(lv) || '') : '';
+                const got = arr(u.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
+                const bd = got.find(m => Number(m.medal_id) === 31) || got[0];
+                const bHtml = bd
+                  ? '<img class="pc-cert" src="' + imgU(bd.img_url) + '" loading="lazy" alt="" title="' +
+                    esc(String(bd.name || '认证')) + '" onerror="imgFallback(this)">'
+                  : '';
+                return (lvHtml || bHtml) ? '<span class="pa-tags">' + bHtml + lvHtml + '</span>' : '';
+              })()}
+              <span class="pa-meta"><span class="pa-time">发布于 ${ts(L.create_at)}</span>${L.modify_at && L.modify_at > (L.create_at||0)
+                ? `<span class="pa-time pa-edited">更新于 ${ts(L.modify_at)}</span>` : ''}${L.ip_location ? `<span class="pa-time pa-ip">${esc(L.ip_location)}</span>` : ''}</span>
+              ${me.uid && String(u.userid) !== String(me.uid)
+                ? '<button class="btn-follow" data-uid="' + esc(u.userid||'') + '">关注</button>' : ''}
+            </div>
+            ${hasVideo ? '<div class="post-video"><video id="postVideo" src="' + esc(vidU(videoUrl, L.linkid || L.link_id)) + '"'
+                + ' poster="' + esc(toSrc(L.video_thumb || (arr(L.thumbs)[0] || ''))) + '"'
+                + ' controls playsinline preload="metadata"></video></div>' : ''}
+            ${textOnly.trim() ? '<div class="post-text">' + textOnly + '</div>' : ''}
+            ${topics.length ? '<div class="post-tags">' + topics.map(t =>
+              '<span data-topic="' + esc(t.topic_id||t.id||t.name||'') + '" data-tname="' + esc(t.name||'') + '">' +
+                ((t.pic || t.pic_url || TOPIC_ICONS[t.name]) ? '<img src="' + imgU(t.pic || t.pic_url || TOPIC_ICONS[t.name]) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+                esc(t.name||'') + '</span>').join('') + '</div>' : ''}
+            ${!isArticle && gallery.length ? '<div class="post-gallery post-media">' + mediaHtml + '</div>' : ''}
+          </div>
+        </section>
+
+        <aside class="post-side">
+          <div class="cm-head">
+            ${sortsHtml}
+            <div class="post-foot">
+              <button class="pf-btn pf-like" data-lid="${esc(String(L.linkid||L.link_id||''))}"><i class="hbi hbi-like">&#xE995;</i><span>${L.link_award_num||0}</span></button><button class="pf-btn pf-fav" data-lid="${esc(String(L.linkid||L.link_id||''))}"><i class="hbi hbi-star">&#xE9F2;</i><span>${L.favour_count||0}</span></button><span class="pf-btn pf-static"><i class="hbi hbi-comment">&#xE970;</i><span>${L.comment_num||totalCm}</span></span><button class="pf-btn pf-share" data-share="${esc(String(L.share_url||''))}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+            </div>
+          </div>
+          <div class="post-side-scroll" id="floorList">${floors.map((f,i)=>floorHTML(f,i)).join('')||'<div class="empty">还没有评论</div>'}
+            ${(meta.has_more_floors && floors.length < Number(meta.total_floor_num || 0))
+              ? '<div class="floor-more-tip" id="floorMoreTip">上滑加载更多评论</div>' : ''}
+          </div>
+          <div class="cm-box">
+            <input id="cmInput" placeholder="说点什么…" autocomplete="off">
+            <button class="cm-ico" id="cmEmoji" title="表情">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0M9 9.5h.01M15 9.5h.01" stroke-linecap="round"/></svg>
+            </button>
+            <button class="cm-ico" id="cmImage" title="插入图片">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 0 1 2.2 0L15 16" stroke-linecap="round"/></svg>
+            </button>
+            <button class="cm-cy" id="cmCy" title="插入词条">Cy</button>
+            <button id="cmSend">发送</button>
+          </div>
+        </aside>
+      </div>`;
+
+    /* 滚动加载更多评论：滚到接近底部自动翻页，去重后追加 */
+    (function(){
+      const box = inner.querySelector('#floorList');
+      const tip = inner.querySelector('#floorMoreTip');
+      if (!box || !tip) return;
+      const lid = String(L.linkid || L.link_id || '');
+      let page = Number(d.pages_loaded || 1) + 1;
+      const total = Number(d.total_page || 1);
+      const totalNum = Number(meta.total_floor_num || 0);
+      let busy = false, done = false;
+      const seen = new Set();
+      box.querySelectorAll('.floor').forEach(f => {
+        const cid = f.dataset.cid;
+        if (cid) seen.add(String(cid));
+      });
+
+      const finish = () => {
+        done = true;
+        tip.textContent = totalNum ? '没有更多评论了（共 ' + totalNum + ' 层）' : '没有更多评论了';
+        tip.classList.add('end');
+      };
+
+      const loadMore = async () => {
+        if (busy || done) return;
+        busy = true;
+        tip.textContent = '加载中…';
+        tip.classList.add('loading');
+        try{
+          const dd = await get('/api/post?link_id=' + encodeURIComponent(lid) +
+                               '&limit=20&page=' + page + '&pages=2');
+          const fresh = arr(dd.floors).filter(f => {
+            const cid = String(f.commentid || f.floor_num || '');
+            if (!cid || seen.has(cid)) return false;
+            seen.add(cid);
+            return true;
+          });
+          if (fresh.length){
+            const tmp = document.createElement('div');
+            tmp.innerHTML = fresh.map((f, i) => floorHTML(f, i)).join('');
+            [...tmp.children].forEach(node => box.insertBefore(node, tip));
+            bindFloors(box);
+            bindFloorLikes(box);
+          }
+          page += Number(dd.pages_loaded || 1);
+          busy = false;
+          tip.classList.remove('loading');
+          if (!fresh.length && page > total){ finish(); return; }
+          const n = box.querySelectorAll('.floor').length;
+          tip.textContent = '上滑加载更多评论（已 ' + n + ' / ' + totalNum + '）';
+          /* 内容还没填满一屏时继续加载 */
+          if (box.scrollHeight <= box.clientHeight + 40) loadMore();
+        } catch (e){
+          busy = false;
+          tip.classList.remove('loading');
+          tip.textContent = '加载失败，上滑重试';
+        }
+      };
+
+      box.addEventListener('scroll', () => {
+        if (busy || done) return;
+        if (box.scrollTop + box.clientHeight >= box.scrollHeight - 240) loadMore();
+      }, { passive: true });
+
+      /* 首屏内容不足一屏时自动补一页 */
+      if (box.scrollHeight <= box.clientHeight + 40) loadMore();
+    })();
+
+    /* 空闲预取收藏：让「收藏」面板打开即出内容，不用现场等 1.5 秒 */
+    setTimeout(() => { get('/api/favours').catch(() => {}); }, 2500);
+
+    /* 回到顶部：评论列表滚过一屏后出现 */
+    (function(){
+      const side = inner.querySelector('.post-side');
+      const sc = inner.querySelector('.post-side-scroll');
+      if (!side || !sc) return;
+      const btn = document.createElement('button');
+      btn.id = 'backTopBtn';
+      btn.className = 'to-top back-top';   /* 与主页共用同一套外观，位置由 .back-top 覆盖 */
+      btn.title = '回到顶部';
+      btn.innerHTML = '<svg class="tri" viewBox="0 0 24 24" width="16" height="16" ' +
+        'fill="none" stroke="currentColor" stroke-width="2.6" ' +
+        'stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M5 15l7-7 7 7"/></svg>';   /* 和主页同一个 chevron */
+      side.appendChild(btn);
+      btn.onclick = () => {
+        sc.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      sc.addEventListener('scroll', () => {
+        btn.classList.toggle('show', sc.scrollTop > 240);
+      }, { passive: true });
+    })();
+
+    /* 图片全部加载失败时把容器收起来，避免留一块空白 */
+  (function(){
+    const box = inner.querySelector('.post-gallery');
+    if (!box) return;
+    const imgs = [...box.querySelectorAll('img')];
+    if (!imgs.length){ box.remove(); return; }
+    let bad = 0;
+    imgs.forEach(im => {
+      if (im.complete && im.naturalWidth === 0) bad++;
+      im.addEventListener('error', () => {
+        im.style.display = 'none';
+        bad++;
+        if (bad >= imgs.length) box.remove();
+      }, { once: true });
+    });
+  })();
+
+  /* 滚动时关闭按钮变淡，停下 700ms 恢复；用 rAF 自己做补间，
+     不走 CSS transition（这台 WebView2 的 transition 会卡在起始值） */
+  (function(){
+    const sc = inner.querySelector('.post-main-scroll');
+    const bar = inner.querySelector('.panel-bar') || inner.querySelector('.post-main-bar');
+    if (!sc || !bar) return;
+    let cur = 1, target = 1, raf = 0, idle = 0;
+    const tick = () => {
+      cur += (target - cur) * 0.22;
+      if (Math.abs(target - cur) < 0.01){ cur = target; raf = 0; }
+      bar.style.opacity = String(cur);
+      if (raf) raf = requestAnimationFrame(tick);
+    };
+    const setTarget = (v) => {
+      target = v;
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    sc.addEventListener('scroll', () => {
+      setTarget(0.45);
+      clearTimeout(idle);
+      idle = setTimeout(() => setTarget(1), 700);
+    }, { passive: true });
+    bar.style.opacity = '1';
+  })();
+
+  /* 图片轮播（文章模式不渲染 .post-media，这里要确认节点存在） */
+    if (gallery.length > 1 && inner.querySelector('.post-media')){
+      const wrap = inner.querySelector('.post-media');
+      const img = inner.querySelector('#pgImg');
+      const blur = inner.querySelector('#pgBlur');
+      const dots = arr(inner.querySelectorAll('.pg-dots i'));
+      const cnt = inner.querySelector('.pg-count');
+      let cur = 0;
+      const go = (i) => {
+        cur = (i + gallery.length) % gallery.length;
+        const src = toSrc(gallery[cur]);
+        img.src = src;
+        if (blur) blur.style.backgroundImage = 'url(' + src + ')';
+        dots.forEach((d, k) => d.classList.toggle('on', k === cur));
+        if (cnt) cnt.textContent = (cur + 1) + '/' + gallery.length;
+      };
+      inner.querySelectorAll('.pg-nav').forEach(b => b.onclick = () => go(cur + Number(b.dataset.step)));
+      const mEl = inner.querySelector('.post-media');
+      mEl.classList.add('has-nav');
+      /* 图片比可视区高时贴顶显示（长图从头看起），否则居中 */
+      const markScroll = () => mEl.classList.toggle('scrollable',
+        mEl.scrollHeight > mEl.clientHeight + 2);
+      if (img.complete) markScroll(); else img.onload = markScroll;
+      const goWrap = go;
+      inner.querySelectorAll('.pg-nav').forEach(b => {
+        const old = b.onclick;
+        b.onclick = () => { old(); requestAnimationFrame(markScroll); };
+      });
+      /* 点大图看原图 */
+      img.onclick = () => openViewer(toSrc(gallery[cur]), gallery.map(toSrc));
+      if (dots[0]) dots.forEach((d, k) => d.onclick = () => go(k));
+    } else if (inner.querySelector('#pgImg')) {
+      const one = inner.querySelector('#pgImg');
+      const only = toSrc(gallery[0]);
+      one.onclick = () => openViewer(only, [only]);
+    }
+    /* 删帖：第一次点变「确认删除」，3 秒内再点才真删 */
+    const delBtn = inner.querySelector('.btn-del');
+    if (delBtn) delBtn.onclick = async () => {
+      const lid = delBtn.dataset.lid;
+      if (!lid) return toast('拿不到帖子 id');
+      if (!delBtn.dataset.armed) {
+        delBtn.dataset.armed = '1';
+        delBtn.textContent = '确认删除';
+        delBtn.classList.add('armed');
+        setTimeout(() => {
+          if (delBtn.isConnected) {
+            delete delBtn.dataset.armed;
+            delBtn.textContent = '删除';
+            delBtn.classList.remove('armed');
+          }
+        }, 3000);
+        return;
+      }
+      delBtn.disabled = true;
+      delBtn.textContent = '删除中…';
+      try {
+        const r = await get('/api/delpost?link_id=' + encodeURIComponent(lid));
+        if (r.ok) { toast('已删除'); closePost(); switchTab(state.tab); }
+        else { toast(r.msg || '删除失败'); delBtn.disabled = false; delBtn.textContent = '删除'; }
+      } catch (e) { toast('删除失败'); delBtn.disabled = false; delBtn.textContent = '删除'; }
+    };
+    try{ bindFloors(inner); }catch(e){ console.warn('bindFloors', e); }
+    try{ bindViewer(inner); }catch(e){ console.warn('bindViewer', e); }
+    /* 底部工具条：统一挂在 cm-box 上做委托，单个按钮出问题也不影响整体 */
+    (function(){
+      const box = inner.querySelector('.cm-box');
+      const inp = inner.querySelector('#cmInput');
+      if (!box || !inp) return;
+      let pending = [];             // 已上传待发送的图片 URL
+      const pickImage = async () => {
+        /* 图片上传依赖 /api/upload，该路由需要移动端签名的 hkey，尚未实现。
+           直接提示，避免用户选完图才看到失败。 */
+        toast('图片上传暂未接通（需要移动端签名）');
+        return;
+        /* eslint-disable no-unreachable */
+        const fi = document.createElement('input');
+        fi.type = 'file';
+        fi.accept = 'image/*';
+        fi.onchange = async () => {
+          const f = fi.files && fi.files[0];
+          if (!f) return;
+          toast('图片上传中…');
+          const b64 = await new Promise(res => {
+            const r = new FileReader();
+            r.onload = () => res(String(r.result).split(',')[1] || '');
+            r.readAsDataURL(f);
+          });
+          try{
+            const r = await fetch('/api/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: f.name, mime: f.type, data: b64 })
+            }).then(x => x.json());
+            if (r.ok && r.url){
+              pending.push(r.url);
+              toast('已插入 ' + pending.length + ' 张图片');
+            } else toast(r.msg || '上传失败');
+          }catch(e){ toast('上传失败'); }
+        };
+        fi.click();
+      };
+      window.__cmPending = () => pending;
+      box.addEventListener('click', (ev) => {
+        const btn = ev.target.closest && ev.target.closest('button');
+        if (!btn) return;
+        if (btn.id === 'cmCy'){
+          ev.preventDefault();
+          toast('Cy 词条需要移动端签名，暂未接通');
+        } else if (btn.id === 'cmImage'){
+          ev.preventDefault();
+          pickImage();
+        }
+      });
+    })();
+
+    try{ bindEmojiPicker(inner); }catch(e){ console.warn('bindEmojiPicker', e); }
+    /* 游戏卡：点一下关详情、开搜索面板、按游戏名搜内容 */
+    inner.querySelectorAll('.pg-game').forEach(g => {
+      g.onclick = () => {
+        const n = g.dataset.gname;
+        if (!n) return;
+        const inp = $('#topSearch');
+        if (inp) inp.value = n;
+        closePost();
+        openSearch();
+        doSearch(n);
+      };
+    });
+    /* 收藏 / 取消收藏 */
+    const favBtn = inner.querySelector('.pf-fav');
+    if (favBtn) favBtn.onclick = async () => {
+      const lid = favBtn.dataset.lid;
+      if (!lid) return toast('拿不到帖子 id');
+      const on = favBtn.classList.toggle('on');
+      if (typeof playPop === 'function') playPop(favBtn);
+      favBtn.disabled = true;
+      try {
+        const r = await get('/api/favour?linkid=' + encodeURIComponent(lid) + '&ftype=' + (on ? '1' : '2'));
+        if (r.ok) {
+          const sp = favBtn.querySelector('span');
+          if (sp) {
+            const n = Number(sp.textContent) || 0;
+            sp.textContent = Math.max(0, n + (on ? 1 : -1));
+          }
+          favTimeSet(lid, on);
+          toast(on ? '已收藏' : '已取消收藏');
+        } else {
+          favBtn.classList.toggle('on', !on);
+          toast(r.msg || '操作失败');
+        }
+      } catch (e) { favBtn.classList.toggle('on', !on); toast('操作失败'); }
+      favBtn.disabled = false;
+    };
+    /* 点赞帖子 */
+    const likeBtn = inner.querySelector('.pf-like');
+    if (likeBtn) likeBtn.onclick = async () => {
+      const lid = likeBtn.dataset.lid;
+      if (!lid) return toast('拿不到帖子 id');
+      if (likeBtn.classList.contains('on')) return toast('已经点过啦');
+      /* 点下去就先播动画，别等接口 —— 之前放在 r.ok 分支里，
+         网络慢或返回异常时用户完全看不到反馈。 */
+      if (typeof playPop === 'function') playPop(likeBtn);
+      likeBtn.disabled = true;
+      try {
+        const r = await get('/api/award?linkid=' + encodeURIComponent(lid) + '&atype=1');
+        if (r.ok) {
+          likeBtn.classList.add('on');
+          const sp = likeBtn.querySelector('span');
+          if (sp) sp.textContent = (Number(sp.textContent) || 0) + 1;
+          toast('已点赞');
+        } else toast(r.msg || '点赞失败');
+      } catch (e) { toast('点赞失败'); }
+      likeBtn.disabled = false;
+    };
+    /* 发评论 */
+    const cmInput = inner.querySelector('#cmInput');
+    const cmSend = inner.querySelector('#cmSend');
+    if (cmSend) cmSend.onclick = async () => {
+      const text = (cmInput.value || '').trim();
+      const lid = likeBtn ? likeBtn.dataset.lid : '';
+      if (!text) return toast('写点什么');
+      if (!lid) return toast('拿不到帖子 id');
+      cmSend.disabled = true;
+      cmSend.textContent = '发送中…';
+      try {
+        const imgs = (window.__cmPending && window.__cmPending()) || [];
+        let cu = '/api/comment?linkid=' + encodeURIComponent(lid) +
+                 '&text=' + encodeURIComponent(text);
+        if (imgs.length) cu += '&imgs=' + encodeURIComponent(imgs.join(';'));
+        const r = await get(cu);
+        if (r.ok) {
+          toast('已发送');
+          cmInput.value = '';
+          if (window.__cmPending) window.__cmPending().length = 0;
+          openPost(lid, fromEl);          /* 重新拉一遍，让新评论出现 */
+        } else toast(r.msg || '发送失败');
+      } catch (e) { toast('发送失败'); }
+      cmSend.disabled = false;
+      cmSend.textContent = '发送';
+    };
+    /* 评论点赞（切换默认/热门后要重新绑，抽成函数） */
+    function bindFloorLikes(root){
+      root.querySelectorAll('.floor-top .like').forEach(el => {
+        el.style.cursor = 'pointer';
+        el.onclick = async (e) => {
+          e.stopPropagation();
+          const cid = el.dataset.cid;
+          if (!cid) return;
+          if (el.classList.contains('on')) return toast('已经赞过');
+          /* 点下去立刻播动画，别等接口（接口慢或失败时用户也要有反馈） */
+          if (typeof playPop === 'function') playPop(el);
+          try {
+            const r = await get('/api/support?commentid=' + encodeURIComponent(cid) + '&stype=1');
+            if (r.ok) {
+              el.classList.add('on');
+              const n = Number((el.textContent || '').replace(/\D/g, '')) || 0;
+              el.innerHTML = '<i class="hbi hbi-like hbi-star-on">&#xE995;</i> ' + (n + 1);
+              toast('已赞');
+            } else toast(r.msg || '点赞失败');
+          } catch (e) { toast('点赞失败'); }
+        };
+      });
+    }
+    bindFloorLikes(inner);
+
+    /* 评论排序：热门走 comment/hot/comments（另一套数据），
+       正序/倒序用 link/tree 的同一页由后端按 create_at 排 */
+    const sortBox = inner.querySelector('.cm-sorts');
+    if (sortBox) sortBox.querySelectorAll('button').forEach(btn => {
+      btn.onclick = async () => {
+        if (btn.classList.contains('on')) return;
+        sortBox.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+        const listEl = inner.querySelector('#floorList');
+        if (!listEl) return;
+        listEl.innerHTML = '<div class="spinner"></div>';
+        const lid = String(L.linkid || L.link_id || '');
+        const key = btn.dataset.sort || '';
+        try {
+          let fs = [];
+          if (key === 'hot') {
+            const d = await get('/api/hotcmt?link_id=' + encodeURIComponent(lid));
+            fs = arr(d.floors);
+            const num = inner.querySelector('.cm-num');
+            if (num && d.num) num.textContent = d.num;
+          } else {
+            const d = await get('/api/floors?link_id=' + encodeURIComponent(lid) +
+                                '&limit=50&sort=' + encodeURIComponent(key));
+            fs = arr(d.floors);
+          }
+          listEl.innerHTML = fs.length
+            ? fs.map((f, i) => floorHTML(f, i)).join('')
+            : '<div class="empty">还没有评论</div>';
+          bindFloors(listEl);
+          bindFloorLikes(listEl);
+          listEl.scrollTop = 0;
+        } catch (e) {
+          listEl.innerHTML = '<div class="notice">切换失败：' + esc(e.message) + '</div>';
+        }
+      };
+    });
+    const fb = inner.querySelector('.btn-follow');
+    /* 已经关注过的人，按钮要直接显示「已关注」，别还挂着「关注」 */
+    if (fb){
+      loadFollowingSet().then(set => {
+        if (set && set.has(String(fb.dataset.uid))){
+          fb.textContent = '已关注';
+          fb.classList.add('done');
+          /* 不要 disabled —— 再点一次要能取消关注 */
+        }
+      }).catch(()=>{});
+    }
+    if (fb) fb.onclick = async () => {
+      if (fb.dataset.busy === '1') return;
+      fb.dataset.busy = '1';
+      fb.disabled = true;
+      const wasDone = fb.classList.contains('done');
+      const old = fb.textContent;
+      fb.textContent = wasDone ? '取消中…' : '关注中…';
+      const uid = String(fb.dataset.uid || '');
+      try {
+        const r = wasDone
+          ? await get('/api/unfollow?userid=' + encodeURIComponent(uid))
+          : await get('/api/follow?userid=' + encodeURIComponent(uid));
+        if (r.ok){
+          if (wasDone){
+            fb.textContent = '关注';
+            fb.classList.remove('done');
+            if (__followingSet) __followingSet.delete(uid);
+            toast('已取消关注');
+          } else {
+            fb.textContent = '已关注';
+            fb.classList.add('done');
+            if (__followingSet) __followingSet.add(uid);
+            toast('已关注');
+          }
+        } else {
+          fb.textContent = old;
+          toast(r.msg || (wasDone ? '取消关注失败' : '关注失败'));
+        }
+      } catch (e) {
+        fb.textContent = old;
+        toast(wasDone ? '取消关注失败' : '关注失败');
+      }
+      delete fb.dataset.busy;
+      fb.disabled = false;
+    };
+  }catch(e){
+    inner.innerHTML=`<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="notice">加载失败：${esc(e.message)}</div></div>`;
+  }
+}
+/* 小黑盒等级徽章：APK 里按等级区间分的金色渐变条，501x30 */
+/* [起, 止, 素材文件名] —— 11~21 级没有独立素材，复用 10 级的色条 */
+const LV_RANGES = [[8,8,'8_8'],[9,9,'9_9'],[10,10,'10_10'],[11,21,'10_10'],
+                   [22,23,'22_23'],[24,25,'24_25'],[26,29,'26_29'],[30,31,'30_31'],
+                   [32,33,'32_33'],[34,35,'34_35'],[36,37,'36_37'],[38,39,'38_39'],
+                   [40,41,'40_41'],[42,43,'42_43'],[44,45,'44_45'],[46,47,'46_47'],
+                   [48,49,'48_49'],[50,51,'50_51']];
+/* 高等级的光晕素材（正方形），叠加到色条上做旋转呼吸 */
+const LV_GLOW = {28:'user_level_28_29_bg.png',36:'user_level_36_37.png',38:'user_level_38_39.png',
+  40:'user_level_40_41.png',42:'user_level_42_43.png',44:'user_level_44_45.png',
+  48:'user_level_48_49.png'};
+function levelBadge(lv){
+  const n = Number(lv) || 0;
+  if (n < 8) return '';
+  let pick = null;
+  for (const r of LV_RANGES){ if (n >= r[0] && n <= r[1]) { pick = r; break; } }
+  if (!pick) return '';
+  const url = '/static/icon/level/lv_' + pick[2] + '.png';
+  /* 素材尺寸不统一：多数是 501x30 宽条带，36~48 这档是 72~96 的方形完整徽章。
+     方形不能再 repeat-x 平铺，否则被压成 16px 小方块反复拼贴。 */
+  const LV_SQUARE = { '36_37':1, '38_39':1, '40_41':1, '42_43':1, '44_45':1, '48_49':1 };
+  const isSquare = !!LV_SQUARE[pick[2]];
+  /* 等级越高：流动越快、光效越强 —— 让不同等级一眼看出区别 */
+  let tier = 'low', speed = '7s';
+  if (n >= 40)      { tier = 'mythic'; speed = '2.6s'; }
+  else if (n >= 30) { tier = 'epic';   speed = '3.4s'; }
+  else if (n >= 22) { tier = 'rare';   speed = '4.6s'; }
+  else              { tier = 'low';    speed = '7s'; }
+  const glowKey = Object.keys(LV_GLOW).map(Number).filter(k => k <= n).pop();
+  const glow = (n >= 28 && glowKey)
+    ? '<i class="lv-glow" style="background-image:url(/static/level/' + LV_GLOW[glowKey] + ')"></i>'
+    : '';
+  return '<span class="lv-bar lv-anim lv-' + tier + (isSquare ? ' lv-sq' : '') + '" ' +
+         'style="background-image:url(' + url + ');--lv-speed:' + speed + '">' +
+         glow + '<b>Lv.' + n + '</b></span>';
+}
+/* 关注数之类的大数字压成「16.4万」 */
+function fmtNum(n){
+  n = Number(n) || 0;
+  if (n >= 10000) return (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '万';
+  return String(n);
+}
+function floorHTML(f,i=0){
+  const u=f.user||{}, subs=arr(f.top_comment).slice(0,3);
+  const total = f.child_num || subs.length;
+  /* 等级 ≥ 25 的头像加一圈官方成就环渐变（token: --paint-achievement-completion-ring） */
+  const uLv = (u.level_info && u.level_info.level) || u.level || 0;
+  const ring = uLv >= 25 ? ' ring' : '';
+  return `<div class="floor" data-cid="${esc(String(f.commentid || f.floor_num || ''))}" style="animation-delay:${Math.min(i,8)*22}ms">
+    <span class="avw${ring}">${u.avatar?`<img class="av" src="${imgU(u.avatar)}" loading="lazy" decoding="async" onerror="imgFallback(this)">`:'<span class="av"></span>'}</span>
+    <div class="floor-main">
+      <div class="floor-top">
+        <span class="name" data-user="${u.userid||''}">${esc(u.username||'')}</span>
+        ${f.is_link_owner?'<span class="me">楼主</span>':''}
+        ${(()=>{/* 认证徽章：和卡片/详情页同一套判断，achieved=1 且优先 medal_id=31 */
+          const got = arr(u.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
+          const bd = got.find(m => Number(m.medal_id) === 31) || got[0];
+          return bd ? '<img class="fl-cert" src="' + imgU(bd.img_url) + '" loading="lazy" alt="" title="' +
+            esc(String(bd.name || '认证')) + '" onerror="imgFallback(this)">' : '';
+        })()}
+        ${(()=>{const lv=(u.level_info&&u.level_info.level)||u.level||0;return lv?(levelBadge(lv)||`<span class="lv-bar lv-anim lv-low" style="background-image:url(/static/icon/level/lv_10_10.png);--lv-speed:7s"><b>Lv.${esc(String(lv))}</b></span>`):''})()}
+        <span class="pos">${ts(f.create_at)}${f.ip_location?' '+esc(f.ip_location):''}</span>
+        <span class="like" data-cid="${esc(String(f.commentid || ''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${f.up||0}</b></span>
+      </div>
+      <div class="floor-text">${richText(f.text)||esc(f.text||'')}</div>
+      ${cmImgs(f.imgs)}
+      ${subs.length || total ? `<div class="sub-wrap">
+        ${subs.map(subHTML).join('')}
+        ${(total>subs.length||f.has_more)?`<button class="more-reply" data-sub="${f.commentid}" data-total="${total}">展开全部 ${total} 条回复</button>`:''}
+      </div>` : ''}
+    </div>
+  </div>`;
+}
+/* 评论里的图片（小黑盒评论支持配图，imgs[] 带 url/thumb/宽高） */
+function cmImgs(imgs){
+  const list = arr(imgs).filter(x => x && (x.url || x.thumb));
+  if (!list.length) return '';
+  /* 固定尺寸：1 张时单格大图，多张时三列方形网格 */
+  const cls = list.length === 1 ? 'cm-imgs one' : 'cm-imgs';
+  return '<div class="' + cls + '">' + list.map(x => {
+    const url = x.url || x.thumb;
+    return '<img class="cm-img" src="' + imgU(x.thumb || url) + '" data-full="' + esc(url) + '"' +
+      ' loading="lazy" alt="" onerror="imgFallback(this)">';
+  }).join('') + '</div>';
+}
+
+/* 绑定评论图片点击放大 */
+function bindCmImgs(root){
+  root.querySelectorAll('.cm-img').forEach(im => {
+    im.onclick = () => {
+      const all = [...root.querySelectorAll('.cm-img')].map(x => x.dataset.full).filter(Boolean);
+      const cur = im.dataset.full;
+      if (typeof openViewer === 'function' && cur) openViewer(cur, all.length ? all : [cur]);
+    };
+  });
+}
+
+function subHTML(s){
+  const u=s.user||{}, ru=s.replyuser||{};
+  return `<div class="sub-row" data-scid="${esc(String(s.commentid || ''))}">` +
+    `<span class="sub-main">` +
+      `<span class="who" data-user="${u.userid||''}">${esc(u.username||'')}</span>` +
+      (s.is_link_owner ? '<span class="sub-me">楼主</span>' : '') +
+      (ru.username ? `<span class="rt">回复 <b data-user="${ru.userid||''}">${esc(ru.username)}</b></span>` : '') +
+      `<span class="st">：${richText(s.text)||esc(s.text||'')}</span>` +
+    `</span>` +
+    cmImgs(s.imgs) +
+    `<span class="stm">${ts(s.create_at)}${s.ip_location?' '+esc(s.ip_location):''}</span></div>`;
+}
+function bindFloors(root){
+  bindCmImgs(root);
+  root.querySelectorAll('[data-sub]').forEach(b=>{
+    let expanded = false, box = null;
+    const total = Number(b.dataset.total || 0);
+    b.onclick = async () => {
+      if (expanded && box){
+        /* 收起：移除展开出来的那批，恢复按钮文案 */
+        box.remove(); box = null; expanded = false;
+        b.textContent = '展开全部 ' + total + ' 条回复';
+        b.classList.remove('open');
+        return;
+      }
+      b.disabled = true;
+      const old = b.textContent;
+      b.textContent = '加载中…';
+      try{
+        const d = await get(`/api/sub?root_id=${b.dataset.sub}&limit=20`);
+        /* 楼层里已经显示过的那几条不能再渲染一遍（否则展开后出现重复） */
+        const shown = new Set();
+        const wrap = b.closest('.sub-wrap') || b.parentNode;
+        wrap.querySelectorAll('.sub-row[data-scid]').forEach(x => {
+          const id = x.dataset.scid;
+          if (id) shown.add(String(id));
+        });
+        const rest = arr(d.comments).filter(x => !shown.has(String(x.commentid || '')));
+        box = el('div','sub-list more');
+        box.innerHTML = rest.map(subHTML).join('') ||
+          '<div class="sub-row">没有更多回复了</div>';
+        b.parentNode.insertBefore(box, b);
+        expanded = true;
+        b.textContent = '收起回复';
+        b.classList.add('open');
+        b.disabled = false;
+        bindCmImgs(box);
+      }catch(e){ b.textContent = old; b.disabled = false; toast('加载失败'); }
+    };
+  });
+}
+/* 表情面板：果女 59 个（U+E001–U+E03B），字形来自官方 CBDT 彩色位图字体。
+   插入的是字符本身，不是 [cube_xxx] 语法 —— 这是和 cube 表情包完全不同的一套。
+   渲染靠 CSS 里给文本容器挂的 "HB Fruity" fallback。
+   注意：网页版和 App 没有这个字体，那边会显示成方块。 */
+function bindEmojiPicker(root){
+  const btn = root.querySelector('#cmEmoji');
+  const box = root.querySelector('.cm-box');
+  const inp = root.querySelector('#cmInput');
+  if (!btn || !box || !inp) return;
+  let pop = null;
+  const parts = [];
+  for (let cp = 0xE001; cp <= 0xE03B; cp++) {
+    const hex = cp.toString(16).toUpperCase();
+    parts.push('<button class="em" data-cp="' + cp + '" title="U+' + hex + '">&#x' + hex + ';</button>');
+  }
+  const build = () => {
+    pop = el('div', 'emj-pop');
+    pop.hidden = true;
+    /* cube 表情：小黑盒通用语法是 [cube_名字]，服务端原样保存，前端渲染成图 */
+    /* 接口里每个表情有两个键（流口水 / cube_流口水）指向同一张图，
+       直接遍历会每个表情出现两次；而且带 cube_ 的键拼出来会变成
+       [cube_cube_xxx]。这里按图片地址去重，并优先用不带前缀的名字。 */
+    const seenUrl = new Set();
+    const cubes = [];
+    const keys = Object.keys(EMOJI_MAP || {}).filter(k => !/^heygirl_/i.test(k));
+    /* 先过一遍不带前缀的，保证名字干净 */
+    const ordered = keys.filter(k => !k.startsWith('cube_')).concat(keys.filter(k => k.startsWith('cube_')));
+    for (const k of ordered){
+      const url = EMOJI_MAP[k];
+      if (!url || seenUrl.has(url)) continue;
+      seenUrl.add(url);
+      cubes.push(k.startsWith('cube_') ? k.slice(5) : k);
+      if (cubes.length >= 120) break;
+    }
+    pop.innerHTML = '<div class="emj-sec">表情 · ' + cubes.length + '</div>' +
+      cubes.map(k => '<button class="em cube" data-code="[cube_' + esc(k) + ']" title="' + esc(k) + '">' +
+        '<img src="' + imgU(EMOJI_MAP[k]) + '" alt="' + esc(k) + '" loading="lazy" onerror="imgFallback(this)"></button>').join('');
+    box.appendChild(pop);
+    pop.querySelectorAll('.em.cube').forEach(b => {
+      b.onclick = (ev) => {
+        ev.preventDefault();
+        const ch = b.dataset.code;
+        const s = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+        const e = inp.selectionEnd == null ? s : inp.selectionEnd;
+        inp.value = inp.value.slice(0, s) + ch + inp.value.slice(e);
+        inp.focus();
+        try { inp.selectionStart = inp.selectionEnd = s + ch.length; } catch (e2) {}
+      };
+    });
+  };
+  btn.onclick = (ev) => {
+    ev.stopPropagation();
+    if (!pop) build();
+    pop.hidden = !pop.hidden;
+    btn.classList.toggle('on', !pop.hidden);
+  };
+  document.addEventListener('click', (ev) => {
+    if (pop && !pop.hidden && !pop.contains(ev.target) && ev.target !== btn) {
+      pop.hidden = true;
+      btn.classList.remove('on');
+    }
+  });
+}
+
+/* 关面板/切层时把里面的视频都停掉 —— 否则声音会在看不见的地方继续播 */
+/* 详情页退出后，把它的进度同步回列表页里同一个视频 */
+function syncProgressToList(lid){
+  if (!lid) return;
+  const t = (window.__vProg || {})[String(lid)];
+  if (!t) return;
+  document.querySelectorAll('.pc-video[data-vurl]').forEach(el => {
+    if (!String(el.dataset.vurl || '').includes(String(lid))) return;
+    const v = el.querySelector('video');
+    if (!v) return;
+    if (v.readyState >= 1) { try { v.currentTime = t; } catch(e){} }
+    else v.addEventListener('loadedmetadata', () => { try { v.currentTime = t; } catch(e){} }, { once: true });
+  });
+}
+
+function pauseVideosIn(scope){
+  const root = scope || document;
+  root.querySelectorAll('video').forEach(v => {
+    try{
+      if (!v.paused) v.pause();
+      delete v.dataset.autoPaused;   /* 清掉「被滚走暂停」标记，下次打开正常起播 */
+    }catch(e){}
+  });
+}
+
+/* 只隐藏面板本身，不做上报/清理 —— 供导航栈切换上下层时用 */
+function hidePostOnly(){
+  const p = document.querySelector('#postPanel'), b = document.querySelector('#postBackdrop');
+  if (p){ pauseVideosIn(p); p.classList.remove('show'); p.style.removeProperty('z-index'); }
+  if (b){ b.classList.remove('show'); b.style.removeProperty('z-index'); }
+}
+function hideUserOnly(){
+  const p = document.querySelector('#userPanel'), b = document.querySelector('#userBackdrop');
+  if (p){ pauseVideosIn(p); p.classList.remove('show'); p.style.removeProperty('z-index'); }
+  if (b){ b.classList.remove('show'); b.style.removeProperty('z-index'); }
+}
+
+/* 统一返回：弹出栈顶并按 type 恢复；栈空才真正关闭面板 */
+function navBackFrom(kind){
+  const stack = window.__navStack || [];
+  /* 正在恢复上一页时再点关闭：这次点击直接吞掉，别让它落到 closeXxxPanel */
+  if (window.__restoring) return true;
+  const prev = stack.pop();
+  window.__restoring = true;
+  const fin = () => { window.__restoring = false; };
+  if (prev && prev.id){
+    /* 要恢复的和当前不是同一类 → 先把当前这层收起来，
+       否则会出现「资料页和帖子同时显示」的双层残影 */
+    if (prev.type !== kind){
+      if (kind === 'post') hidePostOnly();
+      else hideUserOnly();
+    }
+    if (prev.type === 'user'){
+      openUser(prev.id).then(() => {
+        if (prev.scroll){
+          const el = document.querySelector('#userPanelInner');
+          if (el) el.scrollTop = prev.scroll;
+        }
+      }).catch(()=>{}).finally(fin);
+    } else {
+      openPost(prev.id, null).then(() => {
+        if (prev.scroll){
+          const el = document.querySelector('.post-main-scroll');
+          if (el) el.scrollTop = prev.scroll;
+        }
+      }).catch(()=>{}).finally(fin);
+    }
+    return true;
+  }
+  /* 栈空：关掉这一类面板，并清空栈（下次打开从零开始） */
+  window.__navStack = [];
+  window.__curView = null;
+  if (kind === 'post'){ closePostPanel(); }
+  else { closeUserPanel(); }
+  fin();
+  return true;
+}
+
+/* 关闭帖子：栈里有上一页就退回去，栈空才真正关掉面板 */
+function closePost(){
+  if (navBackFrom('post')) return;
+  closePostPanel();
+}
+
+function closePostPanel(){
+  const _dv = document.querySelector('#postVideo');
+  if (_dv) vSaveProgress(_dv, _dv.currentSrc || _dv.src);
+  const _dlid = _dv ? vKeyOf(_dv.currentSrc || _dv.src) : null;
+  pauseVideosIn(document.querySelector('#postPanel'));
+  syncProgressToList(_dlid);
+  window.__curPostId = null;
+  const v = window.__viewT0;
+  if (v && v.lid){
+    const ms = Date.now() - v.t;
+    if (ms > 12000 && ms < 3600000){
+      get('/api/viewreport?link_id=' + encodeURIComponent(v.lid) + '&ms=' + ms).catch(()=>{});
+    }
+    window.__viewT0 = null;
+  }
+  const _pp = $('#postPanel'), _bd = $('#postBackdrop');
+  if (_pp) { _pp.classList.remove('show'); _pp.style.removeProperty('z-index'); }
+  if (_bd) { _bd.classList.remove('show'); _bd.style.removeProperty('z-index'); }
+  /* 恢复被压下的其它面板层级 */
+  ['#userPanel', '#actPanel'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    el.style.removeProperty('z-index');
+    const pz = el.dataset.prevZ;
+    if (pz) el.style.setProperty('z-index', pz, 'important');
+    delete el.dataset.prevZ;
+  });
+}
+
+/* ── 用户面板 ─────────────────────────────────────── */
+async function openUser(uid){
+  if(!uid) return;
+  const panel=$('#userPanel'), bd=$('#userBackdrop'), inner=$('#userPanelInner');
+  const _cur = window.__curView;
+  if (!(_cur && _cur.type === 'user' && String(_cur.id) === String(uid))){
+    navPushCurrent();
+  }
+  window.__curView = { type: 'user', id: String(uid) };
+  /* 从帖子详情里点用户名进来时，资料页要盖在详情页上面；
+     从列表直接点则保持默认层级（资料页在下、详情页在上）。 */
+  const pp = $('#postPanel');
+  /* 「最近打开的在上」：
+     从帖子详情点用户名 → 资料页要盖在帖子之上；
+     资料页里再点帖子   → openPost 会反过来把资料页压到遮罩下。
+     所以这里不仅要把资料页抬到 86，还要把帖子压到遮罩（85）之下，
+     否则帖子会从资料页边缘露出来。 */
+  panel.style.setProperty('z-index', '86', 'important');
+  if (bd) bd.style.setProperty('z-index', '85', 'important');
+  if (pp && pp.classList.contains('show')){
+    pauseVideosIn(pp);   /* 帖子被压到下面看不见了，声音别继续 */
+    pp.dataset.prevZ = pp.style.getPropertyValue('z-index') || '';
+    pp.style.setProperty('z-index', '84', 'important');   /* 压到资料页遮罩 85 之下 */
+    const pbd = $('#postBackdrop');
+    if (pbd) pbd.style.setProperty('z-index', '83', 'important');
+  }
+  bd.classList.add('show'); panel.classList.add('show');
+  inner.innerHTML='<div class="panel-bar"><button class="btn-back icon-only" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div class="spinner"></div>';
+  try{
+    /* follow_cnt 才是这个账号的真实关注/粉丝数；
+       account_detail.bbs_info 里的 follow_num/inter_follow_num 是「我」跟他的关系，常为 0 */
+    const [u, fav, cntRes] = await Promise.all([
+      get(`/api/userfull?userid=${uid}`),
+      get('/api/favfolders').catch(()=>({result:{}})),
+      get(`/api/userfollow?userid=${uid}`).catch(()=>({}))
+    ]);
+    const fcnt = (cntRes && cntRes.cnt) || {};
+    /* 用户资料在 result.account_detail 里，不是 account（之前读错了所以一直"未知用户"） */
+    const R = (u && u.result) || {};
+    const a = R.account_detail || (u && u.account) || {};
+    const bi = a.bbs_info || {};
+    const lv = (a.level_info && a.level_info.level) || a.level || 0;
+    const medal = (arr(a.medal)[0]) || (arr(a.medals)[0]) || null;
+    inner.innerHTML=`<div class="panel-bar"><button class="btn-back icon-only" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="user-hero">
+        ${a.avatar?`<img class="avatar" src="${imgU(a.avatar)}">`:'<img class="avatar">'}
+        <div class="uh-main">
+          <div class="uh-info">
+            <h2>${esc(a.username||'未知用户')}${lv?(levelBadge(lv)||''):''}</h2>
+            <p>${a.signature?esc(a.signature):'这个人很懒，什么都没写'}${a.ip_location?' · '+esc(String(a.ip_location).replace(/^IP[:：]\s*/,'')):''}</p>
+            ${medal?`<p class="umd">${medal.img_url?`<img src="${imgU(medal.img_url)}" alt="">`:''}${esc(medal.name||'')}${medal.description?' · '+esc(medal.description):''}</p>`:''}
+            <div class="user-stats">
+              <div data-ulist="follow" data-uid="${esc(String(a.userid||uid))}" class="clk"><b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b>关注</div>
+              <div data-ulist="fans" data-uid="${esc(String(a.userid||uid))}" class="clk"><b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b>粉丝</div>
+            </div>
+          </div>
+          ${me.uid && String(a.userid||uid) !== String(me.uid)
+            ? '<button class="btn-follow u-follow" id="userFollowBtn" data-uid="' + esc(String(a.userid||uid)) + '">关注</button>'
+            : ''}
+        </div>
+      </div>
+      <div class="sec-head u-tabs" id="userPostsHead">
+        <div class="u-tabbar" id="uTabbar">
+          <button class="u-tab on" data-utab="posts">帖子</button>
+          <button class="u-tab" data-utab="follow">关注</button>
+          <button class="u-tab" data-utab="fans">粉丝</button>
+          <button class="u-tab" data-utab="games">游戏</button>
+        </div>
+        <span id="upCnt"></span>
+      </div>
+      <div id="userPosts"><div class="spinner"></div></div>`;
+
+/* 资料页页签切换的动效：内容进场 + 计数弹一下 */
+function uTabFx(hostEl, cntEl){
+  if (hostEl){
+    hostEl.classList.remove('u-tab-in');
+    void hostEl.offsetWidth;          /* 强制回流，连续切换也能重播 */
+    hostEl.classList.add('u-tab-in');
+    setTimeout(() => { try { hostEl.classList.remove('u-tab-in'); } catch(e){} }, 320);
+  }
+}
+
+    /* 帖子 / 关注 / 粉丝 三个页签：同一块区域切换，不再用返回键 */
+    const tabPostsHtml = { v: '' };   /* 帖子列表渲染后再填进来，切回来时还原 */
+    const tabBar = inner.querySelector('#uTabbar');
+    const hostEl = inner.querySelector('#userPosts');
+
+    const switchUserTab = async (kind) => {
+      if (tabBar) tabBar.querySelectorAll('.u-tab').forEach(b => b.classList.toggle('on', b.dataset.utab === kind));
+      const tid = String(a.userid || uid || '');
+      if (!hostEl) return;
+
+      hostEl.classList.add('u-tab-out');
+      if (kind === 'posts'){
+        hostEl.classList.remove('u-tab-out');
+        hostEl.innerHTML = tabPostsHtml.v || '<div class="empty" style="padding:30px 0">TA 这里暂时没有公开的帖子</div>';
+        const c = $('#upCnt');
+        if (c) c.textContent = tabPostsHtml.n || '';
+        try { bindViewer(inner); bindVideos(inner); } catch(e){}
+        try { watchFavour(); } catch(e){}
+        uTabFx(hostEl, document.querySelector('#upCnt'));
+        return;
+      }
+
+      /* 游戏页签：竖排卡片，两周时长用进度条，滚动自动加载，点卡片看详情 */
+      if (kind === 'games'){
+        const c0 = $('#upCnt');
+        hostEl.classList.remove('u-tab-out');
+        /* 在线人数可能是 "97万" 这类字符串 */
+        const cnNum = (v) => {
+          if (v == null) return 0;
+          if (typeof v === 'number') return Math.round(v);
+          const t = String(v).trim();
+          if (!t) return 0;
+          let mult = 1, body = t;
+          if (t.endsWith('万')) { mult = 10000; body = t.slice(0, -1); }
+          else if (t.endsWith('亿')) { mult = 100000000; body = t.slice(0, -1); }
+          const n = parseFloat(body);
+          return isFinite(n) ? Math.round(n * mult) : 0;
+        };
+        const fmtOnline = (v) => fmtPlayers(v);
+        const fmtH = (sec) => {
+          const h = Number(sec) || 0;
+          if (!h) return '';
+          if (h < 3600) return Math.round(h / 60) + ' 分钟';
+          return (h / 3600).toFixed(h < 36000 ? 1 : 0) + ' 小时';
+        };
+        /* 一张卡片 = 一行：左侧竖封面，右侧名称 / 总时长 / 两周进度条 */
+        /* 最后运行时间：今天 / 昨天 / 具体月日 */
+        const lastRunTxt = (t) => {
+          const n = Number(t) || 0;
+          if (!n) return '';
+          const d = new Date(n * 1000);
+          const now = new Date();
+          const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+          const dd = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+          const diff = Math.round((d0 - dd) / 86400000);
+          if (diff <= 0) return '最后运行 今天';
+          if (diff === 1) return '最后运行 昨天';
+          if (diff < 30) return '最后运行 ' + diff + ' 天前';
+          return '最后运行 ' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+        };
+
+        const ugRow = (g) => {
+          const cover = g.vertical_head_image || g.image || g.icon || '';
+          const totalSec = Number(g.playtime_forever_seconds) || 0;
+          const twoSec = Number(g.playtime_2weeks_seconds) || 0;
+          const total = fmtH(totalSec);
+          const two = fmtH(twoSec);
+          const onTxt = fmtOnline(g.online_player);
+          const lastTxt = lastRunTxt(g.last_playtime || g.last_play_time || g.own_time);
+          /* 进度条改成「成就进度」，宽度由 achPaint 拿到 achieved/total 后回填 */
+          const pct = 0;
+          return '<div class="ug-row" data-appid="' + esc(String(g.appid || '')) +
+            '" data-name="' + esc(String(g.name || '')) + '"' +
+            ' data-online="' + esc(String(g.online_player == null ? '' : g.online_player)) + '">' +
+            '<div class="ug-thumb">' +
+              (cover ? '<img src="' + imgU(cover) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+            '</div>' +
+            '<div class="ug-info">' +
+              '<div class="ug-title"><span class="ug-name">' + esc(String(g.name || '')) + '</span></div>' +
+              '<div class="ug-line">' +
+                '<span class="ug-two">最近两周 ' + (two || '0 小时') + '</span>' +
+                (total ? '<span class="ug-total">累计 ' + total + '</span>'
+                       : '<span class="ug-total ug-zero">没有游玩记录</span>') +
+                (onTxt ? '<span class="ug-on">' + esc(onTxt) + ' 在线</span>' : '') +
+                (lastTxt ? '<span class="ug-last">' + esc(lastTxt) + '</span>' : '') +
+                '<span class="ug-ach" data-ach="' + esc(String(g.appid || '')) + '"></span>' +
+              '</div>' +
+              '<div class="ug-bar-bg"><i class="ug-bar-fill" style="width:' + pct + '%"></i></div>' +
+            '</div>' +
+          '</div>';
+        };
+
+        let offset = 0, total = 0, loading = false, done = false;
+        const paint = (list) => {
+          const box = hostEl.querySelector('.ug-list') || (() => {
+            hostEl.innerHTML = '<div class="ug-bar"><span class="ug-tab on">全部</span></div>' +
+                               '<div class="ug-list"></div>';
+            return hostEl.querySelector('.ug-list');
+          })();
+          box.insertAdjacentHTML('beforeend', list.map(ugRow).join(''));
+          watchAchievements(box, tid);
+          box.querySelectorAll('.ug-row[data-appid]:not([data-bound])').forEach(el => {
+            el.dataset.bound = '1';
+            el.onclick = () => openGame(el.dataset.appid, el.dataset.name, el.dataset.online, false, tid, 'stats');
+          });
+          return box;
+        };
+        const loadPage = async () => {
+          if (loading || done) return;
+          loading = true;
+          try{
+            const d = await get('/api/usergames?userid=' + encodeURIComponent(tid) +
+                                '&offset=' + offset + '&limit=24', 15000);
+            const gs = arr(d.games);
+            total = Number(d.game_count) || total;
+            if (c0) c0.textContent = total ? total + ' 款' : '';
+            if (!gs.length){
+              done = true;
+              if (!offset){
+                hostEl.innerHTML = '<div class="empty" style="padding:30px 0">TA 还没有公开的游戏记录</div>';
+                if (c0) c0.textContent = '';
+              }
+              return;
+            }
+            offset += gs.length;
+            if (offset >= total) done = true;
+            paint(gs);
+            uTabFx(hostEl, c0);
+          }catch(err){
+            done = true;
+            if (!offset) hostEl.innerHTML = '<div class="notice">加载失败：' + esc(String((err && err.message) || err)) + '</div>';
+          }finally{
+            loading = false;
+          }
+        };
+
+        /* 滚动到底部自动续拉（不用「加载更多」按钮） */
+        const sc = document.querySelector('.scroller') || document.scrollingElement;
+        const onScroll = () => {
+          if (!document.body.contains(hostEl) || kind !== 'games') {
+            sc.removeEventListener('scroll', onScroll);
+            return;
+          }
+          const panel = hostEl.closest('.panel-inner');
+          const box = panel || sc;
+          const rest = box.scrollHeight - box.scrollTop - box.clientHeight;
+          if (rest < 240) loadPage();
+        };
+        hostEl.__ugScroll = onScroll;
+        await loadPage();
+        sc.addEventListener('scroll', onScroll, { passive: true });
+        const pn = hostEl.closest('.panel-inner');
+        if (pn) pn.addEventListener('scroll', onScroll, { passive: true });
+        return;
+      }
+
+      const isFollow = kind === 'follow';
+      const ck = kind + ':' + tid;
+      window.__ulistCache = window.__ulistCache || {};
+      /* 有缓存就直接铺，不闪加载态 */
+      if (!window.__ulistCache[ck]){
+        hostEl.style.transition = 'opacity .12s';
+        hostEl.style.opacity = '.45';
+        hostEl.style.pointerEvents = 'none';
+      }
+      try{
+        let r = window.__ulistCache[ck];
+        if (!r){
+          r = await get('/api/' + (isFollow ? 'userfollow' : 'userfans') + '?userid=' + encodeURIComponent(tid));
+          window.__ulistCache[ck] = r;
+        }
+        const list = arr(r.users);
+        hostEl.style.opacity = '';
+        hostEl.style.pointerEvents = '';
+        hostEl.classList.remove('u-tab-out');
+        const c = $('#upCnt');
+        if (c) c.textContent = list.length ? list.length + ' 人' : '';
+        hostEl.innerHTML = list.length
+          ? '<div class="u-list">' + list.map(u => {
+              const uu = u.user || u;
+              const id = uu.userid || uu.user_id || '';
+              const lv = (uu.level_info && uu.level_info.level) || uu.level || 0;
+              return '<div class="u-row" data-uid="' + esc(String(id)) + '">' +
+                ((uu.avatar || uu.avartar) ? '<img class="av" src="' + imgU(uu.avatar || uu.avartar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="av"></span>') +
+                '<span class="meta"><span class="nm">' + esc(uu.username || '') + (lv ? (levelBadge(lv) || '') : '') + '</span>' +
+                '<span class="sub">' + esc(uu.signature || '') + '</span></span></div>';
+            }).join('') + '</div>'
+          : '<div class="empty" style="padding:30px 0">还没有' + (isFollow ? '关注' : '粉丝') + '</div>';
+        hostEl.querySelectorAll('.u-row[data-uid]').forEach(x => x.onclick = () => openUser(x.dataset.uid));
+        uTabFx(hostEl, c);
+      }catch(err){
+        hostEl.style.opacity = '';
+        hostEl.style.pointerEvents = '';
+        hostEl.innerHTML = '<div class="notice">加载失败：' + esc(String((err && err.message) || err)) + '</div>';
+      }
+    };
+
+    if (tabBar) tabBar.querySelectorAll('.u-tab').forEach(b => {
+      b.onclick = (e) => { e.stopPropagation(); switchUserTab(b.dataset.utab); };
+    });
+    /* 头像下面那两个数字也指向同样的页签，行为保持一致 */
+    inner.querySelectorAll('[data-ulist]').forEach(el => el.onclick = (e) => {
+      e.stopPropagation();
+      switchUserTab(el.dataset.ulist === 'follow' ? 'follow' : 'fans');
+    });
+    window.__switchUserTab = switchUserTab;
+
+    /* 资料页的关注按钮：初始状态按关注列表判断，点了可关注/取消关注 */
+    const ufb = inner.querySelector('#userFollowBtn');
+    if (ufb){
+      const fu = String(ufb.dataset.uid || '');
+      loadFollowingSet().then(set => {
+        if (set && set.has(fu)){ ufb.textContent = '已关注'; ufb.classList.add('done'); }
+      }).catch(()=>{});
+      ufb.onclick = async (e) => {
+        e.stopPropagation();
+        if (ufb.dataset.busy === '1') return;
+        ufb.dataset.busy = '1';
+        ufb.disabled = true;
+        const wasDone = ufb.classList.contains('done');
+        const old = ufb.textContent;
+        ufb.textContent = wasDone ? '取消中…' : '关注中…';
+        if (typeof playPop === 'function') playPop(ufb);
+        try{
+          const r = wasDone
+            ? await get('/api/unfollow?userid=' + encodeURIComponent(fu))
+            : await get('/api/follow?userid=' + encodeURIComponent(fu));
+          if (r.ok){
+            ufb.textContent = wasDone ? '关注' : '已关注';
+            ufb.classList.toggle('done', !wasDone);
+            if (__followingSet){ wasDone ? __followingSet.delete(fu) : __followingSet.add(fu); }
+            /* 顺带把「关注」那个数字 ±1，别让它和按钮状态对不上 */
+            const numEl = inner.querySelector('[data-ulist="follow"] b');
+            if (numEl){
+              const n = Number(numEl.textContent) || 0;
+              numEl.textContent = String(Math.max(0, n + (wasDone ? -1 : 1)));
+            }
+            if (typeof toast === 'function') toast(wasDone ? '已取消关注' : '已关注');
+          } else {
+            ufb.textContent = old;
+            if (typeof toast === 'function') toast(r.msg || (wasDone ? '取消关注失败' : '关注失败'));
+          }
+        }catch(err){
+          ufb.textContent = old;
+          if (typeof toast === 'function') toast(wasDone ? '取消关注失败' : '关注失败');
+        }
+        delete ufb.dataset.busy;
+        ufb.disabled = false;
+      };
+    }
+
+
+    const d=await get(`/api/userposts_v2?userid=${uid}&limit=30`);
+    const list=arr(d.links).filter(x=>!blocked(x));
+    $('#upCnt').textContent=list.length?`${list.length} 条`:'';
+    /* 用户帖子列表不重复带作者信息，这里用当前资料补上，否则卡片头像是空的 */
+    const meInfo = { userid: a.userid || uid, username: a.username || '', avatar: a.avatar || '' };
+    list.forEach(x => { if (!x.user || !(x.user.userid || x.user.avatar)) x.user = meInfo; });
+    const postCountTxt = list.length ? `${list.length} 条` : '';
+    const postsHtml = list.length
+      ? `<div class="post-list">${list.map((x,i)=>card(x,i)).join('')}</div>`
+      : '<div class="empty" style="padding:34px 0">TA 这里暂时没有公开的帖子</div>';
+    window.__userPostsHtml = postsHtml;
+    /* 存进页签缓存，切回来时直接还原，不用重新请求 */
+    tabPostsHtml.v = postsHtml;
+    tabPostsHtml.n = postCountTxt;
+    $('#userPosts').innerHTML = postsHtml;
+    bindViewer(inner);
+    bindVideos(inner);
+  }catch(e){
+    inner.innerHTML=`<div class="panel-bar"><button class="btn-back icon-only" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="notice">加载失败：${esc(e.message)}</div>`;
+  }
+}
+function closeUser(){
+  if (navBackFrom('user')) return;
+  closeUserPanel();
+}
+
+function closeUserPanel(){
+  pauseVideosIn(document.querySelector('#userPanel'));
+  const panel=$('#userPanel'), bd=$('#userBackdrop');
+  panel.classList.remove('show'); bd.classList.remove('show');
+  panel.style.removeProperty('z-index'); bd.style.removeProperty('z-index');
+  /* 恢复被压下的帖子面板层级 */
+  const _pp = $('#postPanel'), _pbd = $('#postBackdrop');
+  if (_pp){
+    _pp.style.removeProperty('z-index');
+    const pz = _pp.dataset.prevZ;
+    if (pz) _pp.style.setProperty('z-index', pz, 'important');
+    delete _pp.dataset.prevZ;
+  }
+  if (_pbd) _pbd.style.removeProperty('z-index');
+}
+
+/* ── 消息 / 动态 / 收藏 / 历史 ─────────────────────── */
+const ACT_TITLE = { msg: '消息', feed: '动态', fav: '收藏', hist: '历史',
+                    friends: '好友', talks: '会话' };
+function closeAct(){
+  $('#actPanel').classList.remove('show');
+  $('#actBackdrop').classList.remove('show');
+}
+/* 帖子卡片（收藏 / 动态 / 历史共用）：左文右图 + 底部数据与分区 */
+function acCard(x){
+  const u = x.user || {};
+  const thumb = x.thumb || x.pic || x.share_pic || arr(x.imgs)[0] || arr(x.image_urls)[0] || '';
+  const tp = arr(x.topics)[0];
+  const tag = tp ? tp.name : (x.topic_name || '');
+  const tagIcon = (tp && (tp.pic || tp.pic_url || TOPIC_ICONS[tp.name])) || TOPIC_ICONS[tag] || '';
+  const id = x.linkid || x.id || '';
+  const cAt = x.create_at || x.create_time || x.publish_time || 0;
+  const mAt = x.modify_at || x.update_time || x.modified_at || 0;
+  const edited = mAt && cAt && mAt > cAt;
+  /* 认证徽章 + 等级牌：和列表卡片、详情页同一套规则
+       · 等级优先取 level_info.level（收藏接口里没有 u.level）
+       · 徽章只要 medals 里 achieved===1 且有图，优先「个人认证」medal_id=31
+       · 顺序：认证在前，等级在后 */
+  const lvNum = (u.level_info && u.level_info.level) || u.level || 0;
+  const lvHtml = lvNum ? (levelBadge(lvNum) || '') : '';
+  const gotM = arr(u.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
+  const bdM = gotM.find(m => Number(m.medal_id) === 31) || gotM[0];
+  const bHtml = bdM
+    ? '<img class="pc-cert" src="' + imgU(bdM.img_url) + '" loading="lazy" alt="" title="' +
+      esc(String(bdM.name || '认证')) + '" onerror="imgFallback(this)">'
+    : '';
+  return '<div class="ac" data-link="' + esc(id) + '">' +
+    '<div class="ac-top">' +
+      (u.avatar ? '<img class="ac-av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ac-av"></span>') +
+      '<span class="ac-name" data-user="' + esc(u.userid||'') + '">' + esc(u.username||'') + '</span>' +
+      ((bHtml || lvHtml) ? '<span class="ac-tags">' + bHtml + lvHtml + '</span>' : '') +
+      '<span class="ac-time">发布于 ' + ts(cAt) +
+        (edited ? ' · 更新于 ' + ts(mAt) : '') + '</span>' +
+    '</div>' +
+    '<div class="ac-body">' +
+      '<div class="ac-main">' +
+        '<h3>' + emojiText(esc(x.title || '(无标题)')) + '</h3>' +
+        (x.description ? '<p>' + emojiText(esc(String(x.description).slice(0, 90))) + '</p>' : '') +
+      '</div>' +
+      (thumb ? '<img class="ac-thumb" src="' + imgU(thumb) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+    '</div>' +
+    '<div class="ac-foot">' +
+      '<span class="ac-stat ac-like" data-like="' + esc(id) + '"><i class="hbi hbi-like">&#xE995;</i><b>' + (x.up || x.link_award_num || 0) + '</b></span>' +
+      '<span class="ac-stat pc-fav" data-fav="' + esc(id) + '"><i class="hbi hbi-star">&#xE9F2;</i><b>' +
+        (x.favour_count || 0) + '</b></span>' +
+      '<span class="ac-stat"><i class="hbi hbi-comment">&#xE970;</i><b>' + (x.comment_num || 0) + '</b></span>' +
+      (x.share_url ? '<span class="ac-stat ac-share" data-share="' + esc(x.share_url) + '"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>' : '') +
+      (tag ? '<span class="ac-tag" data-topic="' + esc(String((tp && (tp.topic_id || tp.id)) || x.topic_id || '')) +
+        '" data-tname="' + esc(String(tag)) + '" title="进入分区">' +
+        (tagIcon ? '<img src="' + imgU(tagIcon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+        esc(tag) + '</span>' : '') +
+    '</div>' +
+  '</div>';
+}
+/* 消息卡片：回复/点赞显示动作标签，有 obj_id 的可点进原帖 */
+function acMsg(m){
+  const mt = String(m.mtype || 0);
+  const act = mt === '1' ? '回复了你' : (mt === '2' ? '赞了你' : (mt === '3' ? '@了你' : ''));
+  /* 官方消息没有 obj_id，跳转信息在 linkid（帖子）或 weburl（H5）里 */
+  /* 只用后端明确给的 linkid —— obj_id 可能是 appid（game_cmt），不能当帖子 id */
+  const lid = m.linkid || '';
+  const web = m.weburl || '';
+  const attr = lid ? ' data-link="' + esc(lid) + '"'
+             : (web ? ' data-web="' + esc(web) + '"' : '');
+  /* 官方消息的「名字」是 sender，标题另起一行 */
+  const name = m.sender || m.title || '系统消息';
+  const head = (m.title && m.sender) ? m.title : '';
+  return '<div class="ac msg' + (attr ? ' ac-clickable' : '') + '"' + attr + '>' +
+    '<div class="ac-top">' +
+      (m.img ? '<img class="ac-av" src="' + imgU(m.img) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ac-av"></span>') +
+      '<span class="ac-name">' + esc(name) + '</span>' +
+      (act ? '<span class="ac-act">' + act + '</span>' : '') +
+      '<span class="ac-time">' + ts(m.create_at) + '</span>' +
+    '</div>' +
+    (head ? '<div class="ac-headline">' + esc(head) + '</div>' : '') +
+    (m.obj_content ? '<div class="ac-quote">' + emojiText(esc(String(m.obj_content).slice(0, 120))) + '</div>' : '') +
+    (m.text ? '<div class="ac-text">' + emojiText(esc(m.text)) + '</div>' : '') +
+    (m.link_title ? '<div class="ac-link">' + esc(m.link_title) + '</div>' : '') +
+  '</div>';
+}
+async function openAct(kind, fromEl){
+  const panel = $('#actPanel'), inner = $('#actPanelInner');
+  /* 从图标正下方延展出来：右边缘对齐图标右缘，向下展开 */
+  if (fromEl && fromEl.getBoundingClientRect) {
+    const r = fromEl.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    const w = Math.min(420, vw - 32);
+    /* 面板水平居中对齐图标正下方（原来是右边缘对齐，偏右） */
+    let left = (r.left + r.width / 2) - w / 2;
+    left = Math.max(12, Math.min(left, vw - w - 12));
+    const top = Math.round(r.bottom + 8);
+    panel.style.left = Math.round(left) + 'px';
+    panel.style.top = top + 'px';
+    panel.style.width = Math.round(w) + 'px';
+    panel.style.height = Math.min(560, Math.max(280, vh - top - 24)) + 'px';
+    panel.style.transformOrigin = 'top center';
+  }
+  panel.classList.add('show');
+  $('#actBackdrop').classList.add('show');
+  inner.scrollTop = 0;
+  inner.innerHTML =
+    '<div class="act-head"><h2>' + (ACT_TITLE[kind] || '') + '</h2>' +
+    '<span class="cnt" id="actCnt"></span>' +
+    '<button class="act-x" onclick="closeAct()">×</button></div>' +
+    '<div id="actBody" class="ac-list"><div class="spinner"></div></div>';
+  const body = $('#actBody');
+  const cnt = $('#actCnt');
+  const bindCards = (root) => {
+    root.querySelectorAll('.ac[data-link]').forEach(el => {
+      el.onclick = (e) => {
+        if (e.target.closest('[data-user]')) return;
+        const id = el.dataset.link;
+        if (!id || id === '0') return;
+        closeAct(); openPost(id);
+      };
+    });
+    /* 分区标签：点它进该分区（不能冒泡到卡片，否则会打开帖子） */
+    root.querySelectorAll('.ac-tag[data-topic]').forEach(el => {
+      const cid = el.dataset.topic;
+      if (!cid) return;
+      el.style.cursor = 'pointer';
+      el.onclick = (e) => {
+        e.stopPropagation();
+        closeAct();
+        openCommunity(cid, el.dataset.tname || '');
+      };
+    });
+    /* 官方消息里 openWindow 类的是 H5，交给系统浏览器 */
+    root.querySelectorAll('.ac[data-web]').forEach(el => {
+      el.onclick = (e) => {
+        if (e.target.closest('[data-user]')) return;
+        const u = el.dataset.web;
+        if (!u) return;
+        try{ window.open(u, '_blank'); }catch(err){ toast('打不开这个链接'); }
+      };
+    });
+  };
+  try{
+    if (kind === 'friends' || kind === 'talks'){
+      /* 好友 / 会话：和消息一样的下拉面板。好友面板里带「好友 / 硬件排行」两个视图 */
+      if (kind === 'friends'){
+        /* 好友面板：4 个子类。数据源与导航页一致 ——
+             好友     /api/friendlist（/chatroom/v2/friend/list，能通）
+             互关/关注 /api/userfollow（互关过滤 is_follow===3）
+             粉丝     /api/userfans
+           is_follow: 1=我关注了对方 2=对方关注我 3=互相关注 */
+        body.innerHTML =
+          '<div class="fri-sum" id="friSum"></div>' +
+          '<div class="fri-tabs" id="friView">' +
+            '<button data-v="friend" class="on">好友</button>' +
+            '<button data-v="mutual">互关</button>' +
+            '<button data-v="follow">关注</button>' +
+            '<button data-v="fans">粉丝</button>' +
+          '</div><div id="friBody"><div class="spinner"></div></div>';
+        const fb = $('#friBody');
+        /* 顶部汇总：好友总数 / 在线数（/chatroom/account/get_user_some_info） */
+        (async () => {
+          try {
+            const cs = await get('/api/chatstate', 10000);
+            const box2 = body.querySelector('#friSum');
+            if (!box2) return;
+            if (!cs || (!cs.friend && !cs.online)) { box2.remove(); return; }
+            box2.innerHTML = '<span>好友 <b>' + cs.friend + '</b> 人</span>' +
+              '<span class="on">在线 <b>' + cs.online + '</b> 人</span>';
+          } catch (e) {}
+        })();
+
+        const loadFri = async (v) => {
+          fb.innerHTML = '<div class="spinner"></div>';
+          try{
+            const st = await get('/api/status', 8000);
+            const myUid = (st && st.heybox_id) || me.uid || '';
+            let users = [];
+            if (v === 'friend'){
+              const fl = await get('/api/friendlist', 12000);
+              users = arr(fl.friends).map(x => x.user || x);
+            } else if (v === 'mutual' || v === 'follow'){
+              const d = await get('/api/userfollow?userid=' + encodeURIComponent(String(myUid)), 15000);
+              let us = arr(d.users).map(x => x.user || x);
+              if (v === 'mutual') us = us.filter(u => Number(u.is_follow) === 3);
+              users = us;
+            } else if (v === 'fans'){
+              const d = await get('/api/userfans?userid=' + encodeURIComponent(String(myUid)), 15000);
+              users = arr(d.users).map(x => x.user || x);
+            }
+            users = users.filter(u => u && (u.userid || u.user_id));
+            if (cnt) cnt.textContent = users.length ? users.length + ' 人' : '';
+            if (!users.length){
+              const tips = { friend: '还没有好友', mutual: '还没有互相关注的人',
+                             follow: '还没有关注任何人', fans: '还没有粉丝' };
+              fb.innerHTML = '<div class="act-empty">' + esc(tips[v] || '暂无数据') + '</div>';
+              return;
+            }
+            const REL = { 1: '已关注', 2: '粉丝', 3: '互相关注' };
+            fb.innerHTML = '<div class="fr-list">' + users.map(u => {
+              const id = u.userid || u.user_id || '';
+              const av = u.avatar || u.avartar || '';
+              const nm = u.username || u.name || '';
+              const lv = (u.level_info && u.level_info.level) || u.level || 0;
+              /* 等级牌用真图（levelBadge 按段位返回不同底纹），
+                 徽章沿用卡片那套：medals 里 achieved=1 的才算拿到，
+                 优先「个人认证」medal_id=31，没有就取第一个。 */
+              const lvHtml = lv ? (levelBadge(lv) || '<span class="fr-lv">Lv.' + lv + '</span>') : '';
+              const got = arr(u.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
+              const bd = got.find(m => Number(m.medal_id) === 31) || got[0];
+              const bHtml = bd
+                ? '<img class="fr-cert" src="' + imgU(bd.img_url) + '" loading="lazy" alt="" title="' +
+                  esc(String(bd.name || '认证')) + '" onerror="imgFallback(this)">'
+                : '';
+              /* 顺序和别处一致：认证在前，等级在后 */
+              const tags = (bHtml || lvHtml) ? '<span class="fr-tags">' + bHtml + lvHtml + '</span>' : '';
+              const rel = v === 'friend' ? '好友' : (REL[Number(u.is_follow)] || '');
+              /* is_follow: 1=我关注了对方 2=对方关注我 3=互相关注
+                 按钮文案按关系分四档：
+                   3 互关      → 私信
+                   2 只是粉丝  → 回关
+                   1 已关注    → 已关注（再点取消）
+                   0 陌生人    → 关注 */
+              const fs = Number(u.is_follow) || 0;
+              const FLABEL = { 0: '关注', 1: '已关注', 2: '回关', 3: '私信' };
+              const btn = '<button class="fr-follow fr-fs' + fs + '"' +
+                ' data-fuid="' + esc(String(id)) + '"' +
+                ' data-fs="' + fs + '">' + FLABEL[fs] + '</button>';
+              return '<div class="fr-row" data-uid="' + esc(String(id)) + '">' +
+                (av ? '<img class="fr-av" src="' + imgU(av) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+                    : '<div class="fr-av ph"></div>') +
+                '<div class="fr-main">' +
+                  '<div class="fr-name">' + esc(nm) + tags + '</div>' +
+                  '<div class="fr-meta">' + (rel ? esc(rel) : '') + '</div>' +
+                '</div>' + btn +
+              '</div>';
+            }).join('') + '</div>';
+            fb.querySelectorAll('.fr-row[data-uid]').forEach(x => {
+              const uid = x.dataset.uid;
+              if (uid) x.onclick = () => { closeAct(); openUser(uid); };
+            });
+            /* 关注 / 取关：就地切按钮文案和关系标签，不重拉列表 */
+            fb.querySelectorAll('.fr-follow[data-fuid]').forEach(b => {
+              b.onclick = async (e) => {
+                e.stopPropagation();
+                if (b.dataset.busy === '1') return;
+                const uid2 = b.dataset.fuid;
+                if (!uid2) return;
+                b.dataset.busy = '1'; b.disabled = true;
+                const fs = Number(b.dataset.fs) || 0;
+                const oldTxt = b.textContent;
+                const meta = b.parentElement.querySelector('.fr-meta');
+                /* 互关 → 私信：接口未开放，如实说明 */
+                if (fs === 3){
+                  if (typeof toast === 'function')
+                    toast('私信需要 PC 端授权，网页接口没有开放发送消息的能力');
+                  delete b.dataset.busy; b.disabled = false;
+                  return;
+                }
+                const willFollow = (fs === 0 || fs === 2);
+                b.textContent = willFollow ? (fs === 2 ? '回关中…' : '关注中…') : '取消中…';
+                try{
+                  const r = willFollow
+                    ? await get('/api/follow?userid=' + encodeURIComponent(uid2))
+                    : await get('/api/unfollow?userid=' + encodeURIComponent(uid2));
+                  if (r && r.ok){
+                    /* 0→1 关注；2→3 回关后变互关；1→0 取消 */
+                    const nfs = willFollow ? (fs === 2 ? 3 : 1) : 0;
+                    b.dataset.fs = String(nfs);
+                    b.className = 'fr-follow fr-fs' + nfs;
+                    b.textContent = ({ 0: '关注', 1: '已关注', 2: '回关', 3: '私信' })[nfs];
+                    if (meta){
+                      meta.textContent = nfs === 3 ? '互相关注'
+                                       : nfs === 1 ? '已关注'
+                                       : nfs === 2 ? '粉丝' : '';
+                    }
+                    if (typeof toast === 'function')
+                      toast(nfs === 3 ? '已回关，现在可以私信了' : (nfs === 1 ? '已关注' : '已取消关注'));
+                  } else {
+                    b.textContent = oldTxt;
+                    if (typeof toast === 'function') toast((r && r.msg) || '操作失败');
+                  }
+                }catch(err){
+                  b.textContent = oldTxt;
+                  if (typeof toast === 'function') toast('操作失败');
+                }
+                delete b.dataset.busy; b.disabled = false;
+              };
+            });
+          }catch(e){
+            fb.innerHTML = '<div class="notice">加载失败：' + esc(e.message) + '</div>';
+          }
+        };
+        body.querySelectorAll('#friView button').forEach(b => {
+          b.onclick = () => {
+            body.querySelectorAll('#friView button').forEach(x => x.classList.toggle('on', x === b));
+            loadFri(b.dataset.v);
+          };
+        });
+        await loadFri('friend');
+      } else {
+        const d = await get('/api/pc?k=talks');
+        if (d.need_pc_login){
+          body.innerHTML = '<div class="act-empty">会话列表需要 PC 端授权，' +
+            '到账号菜单点「再扫一次」即可。</div>';
+          if (cnt) cnt.textContent = '';
+          return;
+        }
+        const r = talkListHTML(d);
+        if (cnt) cnt.textContent = r.count ? r.count + ' 个' : '';
+        body.innerHTML = r.html;
+      }
+
+    } else if (kind === 'msg'){      /* 分类：系统通知 / 用户互动（关注、游戏提醒…） */
+      body.innerHTML =
+        '<div class="msg-tabs">' +
+          '<button class="on" data-mt="social:0">互动</button>' +
+          '<button data-mt="official">官方</button>' +
+          '<button data-mt="system">通知</button>' +
+            '</div><div id="msgSubTabs"></div><div id="msgPcBar"></div>' +
+        '<div id="msgList"><div class="spinner"></div></div>';
+
+      /* 互动下面的 4 个子类。
+         接口实测：list_type 只认 0（评论）/1（赞和收藏）/2，
+         传 3 直接返回「无效的message_type」；
+         「关注」要走 message_type=4（返回「关注了你」）。
+         「@我的」官方没给可用参数，取值会被拒，界面上如实说明。 */
+      const SUBS = [
+        { key: 'social:0',  label: '评论',     q: '&ltype=0' },
+        { key: 'social:aw', label: '赞和收藏', q: '&ltype=1' },
+        { key: 'social:fw', label: '关注',     q: '&mtype=4' },
+        { key: 'social:at', label: '@我的',    q: '&ltype=3' },
+      ];
+      /* 好友下的 4 个子类。数据源：
+           好友     /api/friendlist（聊天室好友体系）
+           互关/关注 /api/userfollow 里 is_follow===3 / 全部
+           粉丝     /api/userfans */
+      const SUBS_FRIEND = [
+        { key: 'friend:all',    label: '好友' },
+        { key: 'friend:mutual', label: '互关' },
+        { key: 'friend:follow', label: '关注' },
+        { key: 'friend:fans',   label: '粉丝' },
+      ];
+      let subGroup = 'social';
+      const subBox = $('#msgSubTabs');
+      const renderSubs = (group) => {
+        subGroup = group || subGroup;
+        const list = subGroup === 'friend' ? SUBS_FRIEND : SUBS;
+        /* 每个子类右上角带自己的未读数（来自 /api/unreadnum） */
+        const UN = {
+          'social:0': 'comment',   'social:aw': 'award',
+          'social:fw': 'follow',   'social:at': 'at',
+        };
+        const un = window.__unread || {};
+        subBox.innerHTML = list.map((x, i) => {
+          const cntU = Number(un[UN[x.key]] || 0);
+          const badgeU = cntU ? '<i class="sub-badge">' + (cntU > 99 ? '99+' : cntU) + '</i>' : '';
+          return '<button class="sub' + (i === 0 ? ' on' : '') + '" data-sub="' + x.key + '">' +
+                 esc(x.label) + badgeU + '</button>';
+        }).join('');
+        subBox.querySelectorAll('button').forEach(b => {
+          b.onclick = () => {
+            subBox.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+            loadMsg(b.dataset.sub);
+          };
+        });
+      };
+      const showSubs = (on) => { subBox.style.display = on ? '' : 'none'; };
+      /* PC 端未读汇总（只有 PC 登录后才拿得到） */
+      (async () => {
+        try {
+          const u = await get('/api/pc?k=unread');
+          const box0 = $('#msgPcBar');
+          if (!u.ok || !u.result || !box0) return;
+          const NAMES = { comment: '评论', award: '点赞', notify: '通知', friend: '好友',
+                          follow: '关注', at: '@我', developer: '开发者',
+                          heybox_notify: '官方', heychat: '聊天', team_asst: '组队',
+                          game_discount: '折扣', mall_dvp_sum: '商城' };
+          const parts = [];
+          Object.keys(NAMES).forEach(k => { if (u.result[k]) parts.push(NAMES[k] + ' ' + u.result[k]); });
+          if (parts.length) box0.innerHTML = '<div class="msg-pcbar">PC 端未读 · ' + parts.join(' · ') + '</div>';
+        } catch (e) {}
+      })();
+      const listBox = $('#msgList');
+      const loadMsg = async (mt) => {
+        /* 子类 tab 只在「互动」「好友」下显示，且要放在所有分支之前。 */
+        const mts = String(mt);
+        const isSocial = mts.indexOf('social:') === 0;
+        const isFriend = mts === 'friend' || mts.indexOf('friend:') === 0;
+        showSubs(isSocial || isFriend);
+        if (isFriend && subGroup !== 'friend') renderSubs('friend');
+        if (isSocial && subGroup !== 'social') renderSubs('social');
+        listBox.innerHTML = '<div class="spinner"></div>';
+        try {
+
+
+          let list;
+          if (mt === 'system') {
+            list = arr((await get('/api/messages')).list);
+          } else if (mt === 'official') {
+            /* 这个接口（official_msg_v2）本质就是「官方推送」：
+               实测 sub_entry=act_msg_v1 与 sys_msg_v1 有 18/20 条完全相同，
+               两个池子根本分不开活动与系统通知 —— 所以只保留一个「官方」tab，
+               真正的系统通知在另一个接口（/bbs/app/message/list → 通知 tab）。 */
+            const d = await get('/api/officialmsg?limit=30');
+            list = arr(d.messages).map(m => ({
+              img: m.sender_avatar || m.img || m.icon || '',
+              title: m.title || m.entry_info && m.entry_info.name || '官方消息',
+              sender: m.sender || '',
+              text: m.text || m.content || m.summary || '',
+              create_at: m.create_at || m.timestamp || 0,
+              /* 后端已解析 protocol：帖子走 linkid，H5 走 weburl */
+              linkid: m.linkid || '',
+              weburl: m.weburl || '',
+              obj_id: m.link_id || (m.obj && m.obj.linkid) || 0,
+              mtype: 0,
+            }));
+          } else {
+            const sub = String(mt).split(':')[1] || '0';
+            const q = sub === 'aw' ? '&ltype=1'
+                    : sub === 'fw' ? '&mtype=4'
+                    : sub === 'at' ? '&ltype=3'
+                    : '&ltype=0';
+            const d = await get('/api/messages?kind=social' + q);
+            if (sub === 'at' && d && d.status && d.status !== 'ok'){
+              if (cnt) cnt.textContent = '';
+              listBox.innerHTML = '<div class="act-empty">「@我的」这一类官方接口未开放（返回 ' +
+                esc(String(d.status)) + '），需要 PC 端授权后才能取。</div>';
+              return;
+            }
+            list = arr(d && d.list);
+          }
+          if (cnt) cnt.textContent = list.length ? list.length + ' 条' : '';
+          listBox.innerHTML = list.length ? list.map(acMsg).join('') : '<div class="act-empty">这一类还没有消息</div>';
+          bindCards(listBox);
+        } catch (e) {
+          listBox.innerHTML = '<div class="notice">加载失败：' + esc(e.message) + '</div>';
+        }
+      };
+      body.querySelectorAll('.msg-tabs button').forEach(b => {
+        b.onclick = () => {
+          body.querySelectorAll('.msg-tabs button').forEach(x => x.classList.toggle('on', x === b));
+          loadMsg(b.dataset.mt);
+        };
+      });
+      renderSubs();
+      await loadMsg('social:0');
+
+    } else if (kind === 'feed'){
+      /* 动态 = 订阅动态（我关注的人 / 订阅分区的新内容）。
+         接口给 lastval 游标，能一直往下翻，所以做成「加载更多」。 */
+      let lastval = '', total = 0;
+      const clearMore = () => { const b = body.querySelector('.ac-more'); if (b) b.remove(); };
+      const addMore = () => {
+        clearMore();
+        const b = el('button', 'btn-ghost ac-more');
+        b.textContent = '加载更多';
+        b.onclick = async () => {
+          b.disabled = true; b.textContent = '加载中…';
+          await loadFeed();
+        };
+        body.appendChild(b);
+      };
+      const loadFeed = async () => {
+        try {
+          const d = await get('/api/subscribed?limit=20' +
+            (lastval ? '&lastval=' + encodeURIComponent(lastval) : ''));
+          const list = arr(d.links);
+          lastval = d.lastval || '';
+          if (!total && !list.length) {
+            /* 订阅为空时退回「我发布的」 */
+            try {
+              const mp = arr((await get('/api/myposts')).links);
+              if (cnt) cnt.textContent = mp.length ? mp.length + ' 条' : '';
+              body.innerHTML = mp.length ? mp.map(acCard).join('') : '<div class="act-empty">还没有动态</div>';
+              bindCards(body);
+              try { watchFavour(); } catch(e){}
+              return;
+            } catch (e) {}
+            if (cnt) cnt.textContent = '';
+            body.innerHTML = '<div class="act-empty">还没有动态</div>';
+            return;
+          }
+          if (!total) body.innerHTML = '';
+          clearMore();
+          body.insertAdjacentHTML('beforeend', list.map(acCard).join(''));
+          total += list.length;
+          if (cnt) cnt.textContent = total + ' 条';
+          bindCards(body);
+          try { watchFavour(); } catch(e){}
+          if (lastval && list.length >= 20) addMore();
+        } catch (e) {
+          clearMore();
+          body.insertAdjacentHTML('beforeend',
+            '<div class="notice">加载失败：' + esc(e.message) + '</div>');
+        }
+      };
+      body.innerHTML = '<div class="spinner"></div>';
+      await loadFeed();
+
+    } else if (kind === 'fav'){
+      /* 先用 web 版 favours（平铺、更全），拿不到再退回 app 的收藏夹分组 */
+      let links = [];
+      /* 这个接口本身就是按收藏时间倒序返回的；
+         带 refresh=1 绕过服务端 45 秒缓存，刚收藏的能立刻排到最上面 */
+      /* 不强制 refresh —— 每次打开都绕过缓存会让收藏页等上游 1.5s+；
+         服务端缓存 2 分钟，需要最新时点「收藏」按钮二次打开或刷新 */
+      try { links = arr((await get('/api/favours')).links); } catch (e) { links = []; }
+      if (links.length){
+        /* 排序：本地记录过收藏时间的按它倒序排最前；
+           没有记录（历史收藏）保持接口原序，接在后面 */
+        const local = favTimeMap();
+        links = links.slice().sort((a, b) => {
+          const ta = local[String(a.linkid)] || 0;
+          const tb = local[String(b.linkid)] || 0;
+          if (ta && tb) return tb - ta;
+          if (ta) return -1;
+          if (tb) return 1;
+          return 0;
+        });
+        if (cnt) cnt.textContent = links.length + ' 条';
+        body.innerHTML = links.map(acCard).join('');
+        bindCards(body);
+        try { watchFavour(); } catch(e){}
+        return;
+      }
+      const d = await get('/api/favfolders');
+      const folders = arr((d.result || {}).folders);
+      const total = folders.reduce((n, f) => n + (f.count || arr(f.links).length), 0);
+      if (cnt) cnt.textContent = total ? total + ' 条' : '';
+      body.innerHTML = folders.length ? folders.map(f =>
+        (f.name ? '<div class="ac-sec">' + esc(f.name) + ' <span>' + (f.count || arr(f.links).length) + '</span></div>' : '') +
+        (arr(f.links).length ? arr(f.links).map(acCard).join('')
+                             : '<div class="act-empty">这个收藏夹是空的</div>')
+      ).join('') : '<div class="act-empty">收藏夹是空的</div>';
+      bindCards(body);
+      try { watchFavour(); } catch(e){}
+
+    } else {
+      /* 优先用云端浏览历史（iOS 抓包发现的 /bbs/app/profile/history/visit），
+         拿不到再退回本地 localStorage */
+    let list = [];
+    try {
+      const d = await get('/api/visit?limit=40');
+      list = arr(d.links).filter(x => x && x.linkid);
+    } catch (e) { list = []; }
+    /* 本地记录必须并进来：客户端刚看的帖子云端可能还没同步，
+       原来只有「云端完全为空」才用本地，导致永远看不到新记录 */
+    let local = [];
+    try { local = JSON.parse(localStorage.getItem('xhh.hist') || '[]'); } catch (e) { local = []; }
+    const seen = new Set(list.map(x => String(x.linkid)));
+    const extra = arr(local)
+      .filter(h => h && h.id && !seen.has(String(h.id)))
+      .map(h => ({
+        linkid: h.id, title: h.title, description: h.description, user: h.user,
+        thumb: h.thumb, up: h.up, comment_num: h.comment_num,
+        topics: h.topics, create_at: h.create_at || Math.floor((h.ts || 0) / 1000),
+      }));
+    list = [...extra, ...list];   /* 本地在前：它们是最新浏览的 */
+      if (cnt) cnt.textContent = list.length ? list.length + ' 条' : '';
+      body.innerHTML = list.length ? list.map(acCard).join('')
+                                   : '<div class="act-empty">还没有浏览记录</div>';
+      bindCards(body);
+      try { watchFavour(); } catch(e){}
+    }
+  }catch(e){
+    body.innerHTML = '<div class="notice">加载失败：' + esc(e.message) + '</div>';
+  }
+}
+
+/* ── 更多数据：把探明的扩展接口都挂出来 ───────────── */
+let mrLoaded = {};
+const MORE_KEYS = [
+  ['tasks', '每日任务'], ['subscribed', '订阅动态'], ['rolllist', '扭蛋房间'],
+  ['rollrooms', '扭蛋活动'], ['prices', '全球价格'], ['newspick', '资讯详情'],
+  ['followalert', '关注提醒'], ['notifyalert', '通知提醒'],
+  ['authinfo', '认证信息'], ['versioninfo', '版本信息'], ['adsinfo', '广告信息'],
+  ['voicecheck', '语音版本'], ['voicecontent', '语音更新'], ['qastate', '任务状态'],
+];
+/* 各接口的专用渲染：能做成卡片的就不摆 JSON */
+const MR_RENDER = {
+  /* 每日任务：按分组列出任务，标题 + 每条任务 */
+  tasks(r){
+    const groups = arr(r && r.task_list);
+    const u = (r && r.user) || {};
+    let h = '<div class="mr-user">';
+    if (u.avatar) h += '<img src="' + imgU(u.avatar) + '" alt="">';
+    h += '<b>' + esc(u.username || '') + '</b>';
+    if (u.battery !== undefined) h += '<span class="mr-bat">🔋 ' + esc(String(u.battery)) + '</span>';
+    h += '</div>';
+    if (!groups.length) return h + '<div class="mr-none">没有任务数据</div>';
+    groups.forEach(g => {
+      const list = arr(g.tasks);
+      h += '<div class="mr-group"><div class="mr-gtitle">' + esc(g.title || '任务') + '</div>';
+      if (!list.length) h += '<div class="mr-none">暂时没有任务</div>';
+      list.forEach(t => h +=
+        '<div class="mr-task">' +
+          '<span class="mr-tname">' + esc(t.title || t.name || t.desc || '') + '</span>' +
+          '<span class="mr-tstat">' + esc(t.status_desc || t.progress_desc || (t.is_finished ? '已完成' : (t.button_text || ''))) + '</span>' +
+        '</div>');
+      h += '</div>';
+    });
+    return h;
+  },
+  /* 订阅动态：就是帖子流，直接复用卡片 */
+  subscribed(r){
+    const list = arr(r && r.moments);
+    if (!list.length) return '<div class="mr-none">还没有订阅动态</div>';
+    return '<div class="mr-posts">' + list.map(acCard).join('') + '</div>';
+  },
+  /* 扭蛋奖品列表 */
+  rolllist(r){
+    const list = arr(r);
+    if (!list.length) return '<div class="mr-none">没有进行中的扭蛋</div>';
+    return '<div class="mr-rolls">' + list.map(x =>
+      '<div class="mr-roll">' +
+        (x.award_img ? '<img src="' + imgU(x.award_img) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="mr-roll-ph"></span>') +
+        '<div class="mr-roll-info">' +
+          '<div class="mr-roll-t">' + esc(x.award_name || x.share_title || '') + '</div>' +
+          '<div class="mr-roll-m">👥 ' + (x.joined_total || 0) + ' 人参与' +
+            (x.award_end_time ? ' · ' + esc(x.award_end_time) : '') + '</div>' +
+          (x.creator ? '<div class="mr-roll-c">by ' + esc(x.creator) + '</div>' : '') +
+        '</div>' +
+      '</div>').join('') + '</div>';
+  },
+  /* 扭蛋房间 */
+  rollrooms(r){
+    const rooms = arr(r && r.rooms);
+    if (!rooms.length) return '<div class="mr-none">没有开放的房间</div>';
+    return '<div class="mr-rooms">' + rooms.map(x => {
+      const ui = x.user_info || {};
+      return '<div class="mr-room">' +
+        (ui.avatar ? '<img class="mr-room-av" src="' + imgU(ui.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="mr-room-av"></span>') +
+        '<div class="mr-room-info">' +
+          '<div class="mr-room-t">' + esc(x.room_title || (ui.username ? ui.username + ' 的房间' : '扭蛋房间')) + '</div>' +
+          '<div class="mr-room-m">' + (x.people || 0) + ' 人 · ' + (x.game_count || 0) + ' 款游戏' +
+            (x.price ? ' · ¥' + x.price : ' · 免费') + '</div>' +
+          (x.roll_time_desc ? '<div class="mr-room-time">开奖 ' + esc(x.roll_time_desc) + '</div>' : '') +
+        '</div>' +
+        '<span class="mr-only-app" title="扭蛋房间没有 web 详情接口，只能在小黑盒 App 内打开">App</span>' +
+      '</div>';
+    }).join('') + '</div>';
+  },
+  /* 认证信息：手机号等做打码 */
+  authinfo(r){
+    const list = arr(r);
+    if (!list.length) return '<div class="mr-none">没有认证信息</div>';
+    return list.map(x => {
+      const src = String(x.src_id || '');
+      const masked = src.length > 6 ? src.slice(0, 3) + '****' + src.slice(-3) : src;
+      return '<div class="mr-kv"><span>绑定方式</span><b>' +
+        (x.src_id_type === 1 ? '手机号' : x.src_id_type === 2 ? '邮箱' : '其它') + '</b></div>' +
+        '<div class="mr-kv"><span>账号</span><b>' + esc(masked) + '</b></div>' +
+        '<div class="mr-kv"><span>已设密码</span><b>' + (x.has_password ? '是' : '否') + '</b></div>';
+    }).join('');
+  },
+  /* 版本 / 语音 / 广告这类纯信息，排成 key-value */
+  flat(r){
+    if (!r || typeof r !== 'object') return '<div class="mr-none">无数据</div>';
+    if (Array.isArray(r)) return mrPretty(r);
+    const keys = Object.keys(r);
+    if (!keys.length) return '<div class="mr-none">这个接口暂时没有返回数据</div>';
+    return keys.map(k => {
+      let v = r[k];
+      if (typeof v === 'object') v = JSON.stringify(v);
+      return '<div class="mr-kv"><span>' + esc(k) + '</span><b>' + esc(String(v).slice(0, 200)) + '</b></div>';
+    }).join('');
+  },
+};
+function openMore(){
+  const mm = $('#moreModal');
+  if (!mm) return;              /* 面板未渲染时直接跳过，别抛 TypeError */
+  mm.classList.add('show');
+  const tabs = $('#mrTabs');
+  if (!tabs) return;
+  if (!tabs.dataset.built) {
+    tabs.innerHTML = MORE_KEYS.map(([k, n]) =>
+      '<button data-k="' + k + '">' + n + '</button>').join('');
+    tabs.dataset.built = '1';
+    tabs.querySelectorAll('button').forEach(b => {
+      b.onclick = () => { tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); mrShow(b.dataset.k); };
+    });
+  }
+  const first = tabs.querySelector('button');
+  if (first) { tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === first)); mrShow(first.dataset.k); }
+}
+function closeMore(){ const m = $('#moreModal'); if (m) m.classList.remove('show'); }
+function mrPretty(v, depth){
+  depth = depth || 0;
+  if (v === null || v === undefined) return '<span class="mr-nil">null</span>';
+  if (typeof v === 'string') return '<span class="mr-str">' + esc(v.length > 300 ? v.slice(0, 300) + '…' : v) + '</span>';
+  if (typeof v === 'number' || typeof v === 'boolean') return '<span class="mr-num">' + v + '</span>';
+  if (Array.isArray(v)) {
+    if (!v.length) return '<span class="mr-nil">[]</span>';
+    return '<div class="mr-arr">' + v.slice(0, 20).map(x => '<div class="mr-item">' + mrPretty(x, depth + 1) + '</div>').join('') +
+      (v.length > 20 ? '<div class="mr-nil">…共 ' + v.length + ' 项</div>' : '') + '</div>';
+  }
+  if (depth > 3) return '<span class="mr-nil">{…}</span>';
+  return '<div class="mr-obj">' + Object.entries(v).slice(0, 40).map(([k, x]) =>
+    '<div class="mr-row"><span class="mr-key">' + esc(k) + '</span>' + mrPretty(x, depth + 1) + '</div>').join('') + '</div>';
+}
+async function mrShow(k){
+  const body = $('#mrBody');
+  if (mrLoaded[k]) { body.innerHTML = mrLoaded[k]; return; }
+  body.innerHTML = '<div class="spinner"></div>';
+  try{
+    const d = await get('/api/x?k=' + k);
+    let html;
+    const fn = MR_RENDER[k];
+    if (d.ok) {
+      html = fn ? fn(d.result) : MR_RENDER.flat(d.result);
+      if (fn && !html) html = MR_RENDER.flat(d.result);
+    } else {
+      html = '<div class="notice">' + esc(d.msg || '接口返回失败') + '</div>';
+    }
+    /* 订阅动态、扭蛋房间都能点进原帖 */
+    if (k === 'subscribed') {
+      body.innerHTML = html;
+      body.querySelectorAll('[data-link]').forEach(el => {
+        const id = el.dataset.link;
+        if (!id || id === '0') return;
+        el.style.cursor = 'pointer';
+        el.onclick = () => { closeMore(); openPost(id); };
+      });
+    } else {
+      body.innerHTML = html;
+    }
+    mrLoaded[k] = body.innerHTML;
+    /* 展开原始 JSON 的入口 */
+    const det = document.createElement('details');
+    det.className = 'mr-raw';
+    det.innerHTML = '<summary>原始 JSON</summary>' + mrPretty(d.result);
+    body.appendChild(det);
+  }catch(e){ body.innerHTML = '<div class="notice">加载失败</div>'; }
+}
+if ($('#mrClose')){
+  $('#mrClose').onclick = closeMore;
+  $('#moreModal').onclick = e => { if (e.target.id === 'moreModal') closeMore(); };
+}
+
+/* 我的游戏库：发帖时直接点选，省得每次搜 */
+let CZ_MYGAMES = null;
+async function czLoadMyGames(){
+  const box = $('#czMine');
+  if (!box) return;
+  if (CZ_MYGAMES === null) {
+    box.innerHTML = '<span class="cz-mine-hint">加载游戏库…</span>';
+    try{
+      /* 优先 PC 游戏库（需 PC 登录，含游玩时长），否则回退网页 owned_game */
+      const d = await get('/api/mygames');
+      CZ_MYGAMES = arr(d.games);
+    }catch(e){ CZ_MYGAMES = []; }
+  }
+  if (!CZ_MYGAMES.length){ box.innerHTML = ''; return; }
+  box.innerHTML = '<span class="cz-mine-label">我的游戏</span>' +
+    CZ_MYGAMES.map(g => {
+      const name = g.name || '';
+      const id = g.id || '';
+      const pic = g.pic || '';
+      return '<button class="cz-mgame" data-id="' + esc(String(id)) + '" data-name="' + esc(name) + '" title="' + esc(name) + '">' +
+        (pic ? '<img src="' + imgU(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+        '<span>' + esc(name) + '</span></button>';
+    }).join('');
+  box.querySelectorAll('.cz-mgame').forEach(b => b.onclick = () => {
+    czAppid = b.dataset.id;
+    $('#czChosen').innerHTML = '已选：<b>' + esc(b.dataset.name) + '</b>';
+    $('#czGame').value = b.dataset.name;
+    $('#czDrop').classList.remove('show');
+  });
+}
+
+/* ── 发帖：游戏短评 ───────────────────────────────── */
+let czAppid = '', czScore = 0, czTimer = null;
+function openCompose(){
+  $('#composeModal').classList.add('show');
+  czLoadMyGames();
+  const inp = $('#czGame');
+  if (inp) setTimeout(() => inp.focus(), 80);
+}
+function closeCompose(){ $('#composeModal').classList.remove('show'); $('#czDrop').classList.remove('show'); }
+function czReset(){
+  czAppid = ''; czScore = 0;
+  if ($('#czGame')) $('#czGame').value = '';
+  if ($('#czText')) $('#czText').value = '';
+  if ($('#czChosen')) $('#czChosen').innerHTML = '';
+  if ($('#czHint')) $('#czHint').textContent = '';
+  document.querySelectorAll('#czStars i').forEach(x => x.classList.remove('on'));
+  if ($('#czScoreTxt')) $('#czScoreTxt').textContent = '未评分';
+}
+async function czSearch(q){
+  const drop = $('#czDrop');
+  if (!drop) return;
+  if (!q.trim()) { drop.classList.remove('show'); return; }
+  try{
+    const d = await get('/api/gamesearch?q=' + encodeURIComponent(q) + '&limit=8');
+    const games = arr(d.games);
+    drop.innerHTML = games.length ? games.map(g => {
+      /* 通用搜索返回的是 {info:{name, steam_appid, image}} 这种嵌套结构 */
+      const info = g.info || g;
+      const name = info.name || info.game_name || info.title || '';
+      const id = info.steam_appid || info.appid || info.game_id || '';
+      const pic = info.image || info.pic || info.icon || '';
+      return '<div class="cz-item" data-id="' + esc(String(id)) + '" data-name="' + esc(name) + '">' +
+        (pic ? '<img src="' + imgU(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="cz-ico"></span>') +
+        '<span>' + esc(name) + '</span></div>';
+    }).join('') : '<div class="cz-none">没搜到，换个关键词</div>';
+    drop.classList.add('show');
+    drop.querySelectorAll('.cz-item').forEach(el => el.onclick = () => {
+      czAppid = el.dataset.id;
+      $('#czChosen').innerHTML = '已选：<b>' + esc(el.dataset.name) + '</b>';
+      $('#czGame').value = el.dataset.name;
+      drop.classList.remove('show');
+    });
+  }catch(e){ drop.innerHTML = '<div class="cz-none">搜索失败</div>'; drop.classList.add('show'); }
+}
+if ($('#czGame')){
+  $('#czGame').addEventListener('input', e => {
+    czAppid = '';
+    $('#czChosen').innerHTML = '';
+    clearTimeout(czTimer);
+    const q = e.target.value;
+    czTimer = setTimeout(() => czSearch(q), 320);
+  });
+  $('#czStars').addEventListener('click', e => {
+    const i = e.target.closest('i');
+    if (!i) return;
+    czScore = Number(i.dataset.v);
+    document.querySelectorAll('#czStars i').forEach(x => x.classList.toggle('on', Number(x.dataset.v) <= czScore));
+    $('#czScoreTxt').textContent = czScore + ' 星';
+  });
+  $('#czClose').onclick = closeCompose;
+  $('#composeModal').onclick = e => { if (e.target.id === 'composeModal') closeCompose(); };
+  $('#czSend').onclick = async () => {
+    const text = ($('#czText').value || '').trim();
+    const hint = $('#czHint');
+    if (!czAppid) { hint.textContent = '先选一个游戏'; return; }
+    if (!text) { hint.textContent = '写点正文吧'; return; }
+    const btn = $('#czSend');
+    btn.disabled = true; btn.textContent = '发布中…'; hint.textContent = '';
+    try{
+      const r = await get('/api/newpost?appid=' + encodeURIComponent(czAppid) +
+                          '&score=' + czScore +
+                          '&text=' + encodeURIComponent(text));
+      if (r.ok) {
+        toast('已发布');
+        closeCompose(); czReset();
+        switchTab(state.tab);
+      } else { hint.textContent = r.msg || '发布失败'; }
+    }catch(e){ hint.textContent = '发布失败'; }
+    btn.disabled = false; btn.textContent = '发布';
+  };
+}
+
+/* ── 搜索 ─────────────────────────────────────────── */
+let sTimer=null, sQ='', sOff=0, sType='link';
+/* 搜索输入框就在顶栏那颗胶囊里（#topSearch），面板只负责挂内容、从它下方延伸出去。
+   这样点开前后是同一个输入框，形状/尺寸天然一致。 */
+function placeSearchBox(){
+  const trigger = $('#searchTrigger');
+  const box = document.querySelector('#searchModal .search-box');
+  if (!trigger || !box) return;
+  const r = trigger.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth || window.innerWidth;
+  /* 面板宽度和左缘跟随搜索框，窗口拉宽缩窄都对齐；
+     搜索框收到图标态（很窄）时给一个 320 的可用下限，否则面板没法看。 */
+  const w = Math.max(Math.round(r.width), 320);
+  const left = Math.max(12, Math.round(r.left));
+  box.style.setProperty('--sbox-w', Math.round(w) + 'px');
+  box.style.left = Math.round(left) + 'px';
+  box.style.top = Math.round(r.bottom + 8) + 'px';
+  box.classList.toggle('narrow', w < 460);
+}
+function openSearch(){
+  placeSearchBox();
+  $('#searchModal').classList.add('show');
+  const inp = $('#topSearch');
+  if (inp) { inp.focus(); inp.select(); }
+  const val = inp ? inp.value.trim() : '';
+  if (val) suggest(val); else renderSearchIdle();
+}
+function closeSearch(){
+  $('#searchModal').classList.remove('show');
+  const inp = $('#topSearch');
+  if (inp) inp.blur();
+}
+
+/* 搜索欢迎页：官方一次给 4 组数据（无标题推荐 / 热门游戏 / 黑盒热议 / 小程序）。
+   条目里的 image 有三种形态，统一在 sPic() 收敛：
+     null / {image:"https://…"} / {image:"{\"light\":…,\"dark\":…}"} */
+function sPic(it){
+  const im = it && it.image;
+  if (!im || !im.image) return '';
+  let u = im.image;
+  if (typeof u === 'string' && u.charAt(0) === '{'){
+    try { const o = JSON.parse(u); u = o.dark || o.light || ''; } catch(e){ u = ''; }
+  }
+  return u ? imgU(u) : '';
+}
+/* 官方给的序号渐变色，直接拿来做前几名的数字色 */
+/* 热搜序号的颜色：接口会给 gradient 或纯色。
+   直接用内联 background 会被历史 CSS 里的
+   .s-hero-item .n{background:none!important} 压掉（字就隐形了），
+   所以改成写 CSS 变量 + data 标记，颜色由样式表里的
+   !important 规则来画。 */
+function hotRankStyleAttr(it, i){
+  const c = (it && it.index_color) || {};
+  if (c.start_color && c.end_color && c.start_color !== c.end_color){
+    return ' data-g="1" style="--c1:' + c.start_color + ';--c2:' + c.end_color + '"';
+  }
+  if (c.start_color){
+    return ' data-s="1" style="--c:' + c.start_color + '"';
+  }
+  return '';
+}
+
+function sColor(it, i){
+  const c = (it && it.index_color) || {};
+  if (c.start_color && c.end_color && c.start_color !== c.end_color)
+    return 'background:linear-gradient(135deg,' + c.start_color + ',' + c.end_color + ');-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent';
+  if (c.start_color) return 'color:' + c.start_color;
+  return i < 3 ? 'color:#ff7a45' : '';
+}
+function sClick(it){
+  const rep = (it && it.report) || {};
+  const t = rep.type || '', id = rep.id;
+  if (t === 'news' && id) return { act: 'post', id: String(id) };
+  if (t === 'game' && id) return { act: 'search', q: it.text || rep.raw_text || '' };
+  return null;
+}
+async function renderSearchIdle(){
+  const body=$('#searchBody');
+  /* 搜索历史 + 黑盒热议 */
+  let hist=[];
+  try{ hist=JSON.parse(localStorage.getItem('xhh.search')||'[]'); }catch(e){}
+  hist = Array.isArray(hist) ? hist : [];
+  body.innerHTML =
+    (hist.length
+      ? '<div class="s-sec s-sec-row">搜索历史<button class="s-clear" id="histClear">清空</button></div>' +
+        '<div class="s-chips s-hist">' +
+        hist.slice(0, 10).map(h =>
+          '<span class="s-chip" data-q="' + esc(h) + '" title="' + esc(h) + '">' +
+          '<span class="ht">' + esc(h) + '</span>' +
+          '<button class="s-chip-x" data-del="' + esc(h) + '" title="删除这条">' +
+              '<svg viewBox="0 0 12 12" aria-hidden="true">' +
+              '<path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
+              '</svg></button></span>'
+        ).join('') +
+        '</div>'
+      : '')
+    + '<div id="swWrap"><div class="s-dim" style="padding:12px 18px">加载中…</div></div>';
+
+  /* 点词搜索；点叉只删这一条 */
+  body.querySelectorAll('.s-hist [data-q]').forEach(x => {
+    x.onclick = () => doSearch(x.dataset.q);
+  });
+  body.querySelectorAll('.s-chip-x').forEach(b => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const w = b.dataset.del;
+      let h2 = [];
+      try { h2 = JSON.parse(localStorage.getItem('xhh.search') || '[]'); } catch(err){}
+      h2 = (Array.isArray(h2) ? h2 : []).filter(x => x !== w);
+      localStorage.setItem('xhh.search', JSON.stringify(h2));
+      renderSearchIdle();
+    };
+  });
+  const hc = body.querySelector('#histClear');
+  if (hc) hc.onclick = (e) => {
+    e.stopPropagation();
+    localStorage.removeItem('xhh.search');
+    renderSearchIdle();
+  };
+
+  let blocks = [];
+  try {
+    const d = await get('/api/searchwelcome');
+    blocks = arr(((d || {}).result || {}).Lists);
+  } catch (e) { blocks = []; }
+  const wrap = document.querySelector('#swWrap');
+  if (!wrap) return;
+
+  const hot = blocks.find(b => (b.head_text || '').trim() === '黑盒热议');
+  const items = arr(hot && hot.items);
+
+  if (items.length){
+    wrap.innerHTML = '<div class="s-rank" data-head="黑盒热搜">' +
+      '<div class="s-rank-head">黑盒热搜</div>' +
+      items.slice(0, 10).map((it, i) =>
+        '<div class="s-rk" data-i="' + i + '">' +
+          '<span class="n"' + hotRankStyleAttr(it, i) + '>' + (i + 1) + '</span>' +
+          '<span class="t">' + esc(it.text || '') + '</span>' +
+        '</div>').join('') + '</div>';
+    wrap.querySelectorAll('.s-rk').forEach(el => {
+      const it = items[Number(el.dataset.i)];
+      /* 热搜条目是搜索词，点了应该走内容搜索页，不是直接打开帖子 */
+      const word = (it.text || '').trim();
+      if (!word) return;
+      el.onclick = () => doSearch(word);
+    });
+    return;
+  }
+
+  /* 欢迎页拿不到就退回单独拉热榜 */
+  wrap.innerHTML = '<div class="s-hot" id="hotList"><div class="s-dim">加载中…</div></div>';
+  try {
+    const d = await get('/api/hot');
+    const list = arr(d.items);
+    const box = document.querySelector('#hotList');
+    if (!box) return;
+    box.innerHTML = list.length
+      ? list.map((x, i) =>
+          '<div class="s-hot-item" data-link="' + esc(x.id) + '">' +
+            '<span class="n' + (i < 3 ? ' top t' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
+            '<span class="t">' + esc(x.title) + '</span>' +
+          '</div>').join('')
+      : '<div class="s-dim" style="grid-column:1/-1">暂无热议内容</div>';
+    box.querySelectorAll('[data-link]').forEach(x => x.onclick = () => {
+      closeSearch(); openPost(x.dataset.link);
+    });
+  } catch (e) {
+    const c = document.querySelector('#hotList');
+    if (c) c.innerHTML = '<div class="s-dim">加载失败</div>';
+  }
+}
+
+
+async function suggest(q){
+  if(!q){ renderSearchIdle(); return; }
+  try{
+    const d=await get(`/api/suggest?q=${encodeURIComponent(q)}`);
+    const list=d.suggestions||[];
+    const body=$('#searchBody');
+    body.innerHTML='<div class="s-sec">搜索建议</div>'+list.slice(0,10).map(s=>{
+      const t=typeof s==='string'?s:(s.name||s.text||s.query||'');
+      return `<div class="s-item" data-q="${esc(t)}"><span>⌕</span><span>${esc(t)}</span></div>`;
+    }).join('');
+    body.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>doSearch(x.dataset.q));
+  }catch(e){}
+}
+async function doSearch(q){
+  q=(q||($('#topSearch')||{}).value||'').trim(); if(!q) return;
+  $('#topSearch').value=q; sQ=q; sOff=0; sType='link';
+  let hist=[]; try{ hist=JSON.parse(localStorage.getItem('xhh.search')||'[]'); }catch(e){}
+  hist=[q,...hist.filter(x=>x!==q)].slice(0,12);
+  localStorage.setItem('xhh.search',JSON.stringify(hist));
+  closeSearch();
+  /* 搜索结果不再塞在搜索面板里，改成跳到导航栏的「内容 / 用户」两页 */
+  document.querySelectorAll('#nav .search-tab').forEach(b => { b.hidden = false; });
+  switchTab('scontent');
+}
+
+/* 搜索结果页：内容（帖子卡片）/ 用户（头像行） */
+async function renderSearchPage(type, box){
+  const stage = box || $('#stage');
+  /* 「内容」页常驻导航栏：没有搜索词时给一个搜索首页（大搜索框 + 黑盒热搜） */
+  if (!sQ){
+    $('#feedTitle').textContent = '';
+    $('#feedSub').textContent = '';
+    const ht0 = document.querySelector('#headTabs');
+    if (ht0){ ht0.innerHTML = ''; ht0.onclick = null; }
+    const leftSug = document.querySelector('#heroSug');
+    if (leftSug) leftSug.remove();      /* 清掉上一轮可能残留的联想 */
+    stage.innerHTML =
+      '<div class="s-hero">' +
+        '<div class="s-hero-brand">' +
+          '<img class="s-hero-logo" src="/static/icon/heybox-256.png" alt=""></div>' +
+        '<div class="s-hero-form">' +
+          '<input id="heroSearch" placeholder="搜索游戏、帖子、用户…" autocomplete="off">' +
+          '<button id="heroGo">搜索</button>' +
+        '</div>' +
+        '<div class="s-hero-hist" id="heroHist"></div>' +
+        '<div class="s-hero-hot">' +
+          '<div class="s-hero-tip">黑盒热搜</div><div id="heroHot"></div>' +
+        '</div>' +
+      '</div>';
+    /* 搜索历史（和搜索面板共用 localStorage 的 xhh.search） */
+    (() => {
+      const box = stage.querySelector('#heroHist');
+      if (!box) return;
+      let hist = [];
+      try { hist = JSON.parse(localStorage.getItem('xhh.search') || '[]'); } catch(e){}
+      hist = Array.isArray(hist) ? hist.slice(0, 12) : [];
+      if (!hist.length){ box.style.display = 'none'; return; }
+      const drawHist = () => {
+        let hs = [];
+        try { hs = JSON.parse(localStorage.getItem('xhh.search') || '[]'); } catch(e){}
+        hs = Array.isArray(hs) ? hs.slice(0, 12) : [];
+        if (!hs.length){ box.style.display = 'none'; return; }
+        box.style.display = '';
+        box.innerHTML =
+          '<div class="s-hero-tip s-hero-tip-row">搜索历史' +
+            '<button class="s-hero-clear" id="heroHistClear">清空</button></div>' +
+          '<div class="s-hero-chips">' +
+            hs.map(h =>
+              '<span class="hero-chip" data-q="' + esc(h) + '" title="' + esc(h) + '">' +
+                '<span class="ht">' + esc(h) + '</span>' +
+                '<button class="hero-chip-x" data-del="' + esc(h) + '" title="删除这条">' +
+                  '<svg viewBox="0 0 12 12" aria-hidden="true">' +
+                  '<path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
+                  '</svg></button></span>').join('') +
+          '</div>';
+        /* 点词搜索 */
+        box.querySelectorAll('[data-q]').forEach(x => x.onclick = () => doSearch(x.dataset.q));
+        /* 点叉只删这一条，和导航栏搜索面板行为一致 */
+        box.querySelectorAll('.hero-chip-x').forEach(b => {
+          b.onclick = (e) => {
+            e.stopPropagation();
+            const w = b.dataset.del;
+            let h2 = [];
+            try { h2 = JSON.parse(localStorage.getItem('xhh.search') || '[]'); } catch(err){}
+            h2 = (Array.isArray(h2) ? h2 : []).filter(x => x !== w);
+            localStorage.setItem('xhh.search', JSON.stringify(h2));
+            drawHist();
+          };
+        });
+        const c = box.querySelector('#heroHistClear');
+        if (c) c.onclick = (e) => { e.stopPropagation(); localStorage.removeItem('xhh.search'); box.style.display = 'none'; };
+      };
+      drawHist();
+    })();
+
+    const hi = stage.querySelector('#heroSearch');
+    const go = () => { const v = (hi.value || '').trim(); if (v) doSearch(v); };
+    stage.querySelector('#heroGo').onclick = go;
+    hi.onkeydown = (e) => {
+      if (e.key === 'Enter') go();
+      if (e.key === 'Escape'){
+        const box = stage.querySelector('#heroSug');
+        if (box) box.remove();
+      }
+    };
+    /* hero 输入框的联想下拉 */
+    let heroTimer = 0;
+    const killSug = () => {
+      const b = stage.querySelector('#heroSug');
+      if (b) b.remove();
+    };
+    hi.addEventListener('blur', () => setTimeout(() => {
+      /* 焦点离开搜索框就收起（延迟一点，让面板内的点击先生效） */
+      if (document.activeElement && document.activeElement.closest &&
+          document.activeElement.closest('#heroSug')) return;
+      killSug();
+    }, 160));
+    /* 抽成函数：输入时重建，重新获得焦点时也要重建
+       —— 面板被 blur 移除后不会自己回来，必须靠 focus 补一次 */
+    const showSug = () => {
+      const q = hi.value.trim();
+      clearTimeout(heroTimer);
+      killSug();
+      if (!q) return;
+      heroTimer = setTimeout(async () => {
+        try{
+          const d = await get('/api/suggest?q=' + encodeURIComponent(q));
+          const list = arr(d.suggestions)
+            .map(x => (typeof x === 'string' ? x : (x && x.text) || ''))
+            .filter(Boolean)
+            .slice(0, 8);
+          if (!list.length) return;
+          const wrapEl = stage.querySelector('.s-hero-form');
+          if (!wrapEl || !document.body.contains(hi)) return;
+          if (stage.querySelector('#heroSug')) return;
+          const box = document.createElement('div');
+          box.id = 'heroSug';
+          box.className = 's-sug';
+          box.innerHTML = list.map(w => '<div class="s-sug-item" data-q="' + esc(w) + '">' + esc(w) + '</div>').join('');
+          wrapEl.appendChild(box);
+          box.querySelectorAll('[data-q]').forEach(x => x.onclick = () => doSearch(x.dataset.q));
+        }catch(e){}
+      }, 220);
+    };
+    hi.addEventListener('input', showSug);
+    hi.addEventListener('focus', showSug);
+    (async () => {
+      const host = stage.querySelector('#heroHot');
+      if (!host) return;
+      try{
+        const d = await get('/api/searchwelcome');
+        const blocks = arr(((d || {}).result || {}).Lists);
+        const hot = blocks.find(b => (b.head_text || '').trim() === '黑盒热议');
+        const items = arr(hot && hot.items).slice(0, 10);
+        if (!items.length){ host.innerHTML = '<div class="s-hero-empty">暂无热搜</div>'; return; }
+        /* 数字颜色和导航栏热搜保持完全一致：直接用接口给的 index_color */
+        host.innerHTML = items.map((it, i) =>
+          '<div class="s-hero-item" data-i="' + i + '">' +
+            '<span class="n"' + hotRankStyleAttr(it, i) + '>' + (i + 1) + '</span>' +
+            '<span class="t">' + esc(it.text || '') + '</span>' +
+          '</div>').join('');
+        host.querySelectorAll('.s-hero-item').forEach(el => {
+          const it = items[Number(el.dataset.i)];
+          el.onclick = () => doSearch(it.text || '');
+        });
+      }catch(e){ host.innerHTML = '<div class="s-hero-empty">热搜加载失败</div>'; }
+    })();
+    return;
+  }
+  stage.innerHTML = '<div class="spinner"></div>';
+  $('#feedTitle').textContent = '搜索「' + sQ + '」';
+  $('#headTabs').innerHTML =
+    '<button class="back-hero" id="backHero" title="返回搜索首页" aria-label="返回搜索首页">' +
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
+      'stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M15 18l-6-6 6-6"/></svg></button>';
+  try{
+    const d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0`);
+    const items = arr(d.items);
+
+    if (type === 'user'){
+      const users = items.filter(i => i.type === 'user' && i.info).map(i => i.info);
+      $('#feedSub').textContent = users.length ? users.length + ' 位用户' : '';
+      if (!users.length){ stage.innerHTML = '<div class="empty">没有找到用户</div>'; return; }
+      stage.innerHTML = '<div class="usr-list">' + users.map(u => {
+        const uid = u.userid || u.id || '';
+        const lv = (u.level_info && u.level_info.level) || u.level || 0;
+        const sig = u.signature || u.desc || '';
+        return '<div class="usr-row" data-uid="' + esc(String(uid)) + '">' +
+          (u.avatar ? '<img class="av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+                    : '<span class="av"></span>') +
+          '<span class="meta">' +
+            '<span class="nm">' + esc(u.username || u.name || '') +
+              (lv ? (levelBadge(lv) || '') : '') + '</span>' +
+            '<span class="sub">' + esc(sig.slice(0, 40)) + '</span>' +
+          '</span>' +
+        '</div>';
+      }).join('') + '</div>';
+      stage.querySelectorAll('.usr-row').forEach(r => {
+        const uid = r.dataset.uid;
+        if (uid) r.onclick = () => openUser(uid);
+      });
+      return;
+    }
+
+    const links = items.filter(i => i.type === 'link' && i.info && i.info.linkid).map(i => i.info);
+    if (!links.length){ stage.innerHTML = '<div class="empty">没有找到内容</div>'; return; }
+    stage.innerHTML = '<div class="post-list">' + links.map((x, i) => card(x, i)).join('') + '</div>';
+    /* 搜索结果里的卡片也要挂收藏数懒加载和视频绑定，否则星标后面永远是空的 */
+    watchFavour();
+    bindVideos(stage);
+    /* 返回按钮委托到 #headTabs（按钮在 stage 之外，直接绑元素容易丢事件） */
+    const ht = document.querySelector('#headTabs');
+    if (ht) ht.onclick = (ev) => {
+      if (ev.target.closest && ev.target.closest('#backHero')){
+        ev.preventDefault();
+        /* 标题行（含返回按钮）和内容区一起淡出 → 换内容 → 一起淡入 */
+        const head = document.querySelector('.content-head');
+        const outT = 'opacity .18s var(--ease), transform .18s var(--ease)';
+        const inT  = 'opacity .24s var(--ease-out), transform .24s var(--ease-out)';
+        [stage, head].forEach(el => {
+          if (!el) return;
+          el.style.transition = outT;
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+        });
+        setTimeout(() => {
+          sQ = '';
+          renderSearchPage(type, stage);
+          [stage, head].forEach(el => {
+            if (!el) return;
+            el.style.transition = inT;
+          });
+          requestAnimationFrame(() => {
+            [stage, head].forEach(el => {
+              if (!el) return;
+              el.style.opacity = '1';
+              el.style.transform = 'none';
+            });
+          });
+        }, 180);
+      }
+    };
+  }catch(e){
+    stage.innerHTML = '<div class="notice">搜索失败：' + esc(e.message) + '</div>';
+  }
+}
+async function loadSearch(reset){
+  try{
+    const d=await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${sType}&offset=${sOff}`);
+    const items=d.items||[];
+    const body=$('#searchBody');
+    if(reset){
+      body.innerHTML=`<div class="s-sec">搜索「${esc(sQ)}」</div>
+        <div class="s-chips" id="typeChips">
+          <span data-t="link" class="${sType==='link'?'on':''}">内容</span>
+          <span data-t="user" class="${sType==='user'?'on':''}">用户</span>
+        </div><div id="sResults"></div>`;
+      $$('#typeChips span').forEach(s=>s.onclick=()=>{ sType=s.dataset.t; sOff=0; loadSearch(true); });
+    }
+    const box=$('#sResults');
+    const links=items.filter(i=>i.type==='link'&&i.info&&i.info.linkid).map(i=>i.info);
+    const users=items.filter(i=>i.type==='user'&&i.info).map(i=>i.info);
+    if(!links.length&&!users.length){ if(reset) body.innerHTML='<div class="empty">没有找到结果</div>'; return; }
+    if(links.length) box.insertAdjacentHTML('beforeend',`<div style="padding:4px 18px"><div class="post-list">${links.map((x,i)=>card(x,i)).join('')}</div></div>`);
+    if(users.length){
+      box.insertAdjacentHTML('beforeend',users.map(u=>`<div class="s-item" data-user="${u.userid||u.id||''}">
+        ${u.avatar?`<img src="${imgU(u.avatar)}" style="width:26px;height:26px;border-radius:50%">`:''}
+        <span>${esc(u.username||u.name||'')}</span>
+        ${u.level ? (levelBadge(u.level) || '') : ''}</div>`).join(''));
+      $$('#sResults [data-user]').forEach(x=>x.onclick=()=>{ closeSearch(); openUser(x.dataset.user); });
+    }
+    sOff+=items.length;
+    if(items.length) box.insertAdjacentHTML('beforeend',`<div style="text-align:center;padding:16px">
+      <button class="btn-ghost" onclick="loadSearch(false)">加载更多</button></div>`);
+  }catch(e){ $('#searchBody').innerHTML=`<div class="notice">搜索失败：${esc(e.message)}</div>`; }
+}
+
+/* ── 扫码登录 ─────────────────────────────────────── */
+let qrTimer=null;
+async function openLogin(){
+  $('#loginModal').classList.add('show');
+  /* 统一走网页端扫码：PC 客户端那套 cookie 与网页不通用，
+     而且只影响 /heyboxpc/* 那几个接口，这里不再提供。 */
+  loginApp = 'web';
+  await refreshQr();
+}
+function closeLogin(){ $('#loginModal').classList.remove('show'); clearInterval(qrTimer); qrTimer=null; }
+
+/* 登录二维码：app='web' 是网页/App 扫码，app='pc' 是 PC 客户端专用（换来的是
+   /heyboxpc/* 那套 cookie，两者不通用，所以分开登） */
+let loginApp = 'web';
+async function refreshQr(){
+  clearInterval(qrTimer);
+  $('#qrWrap').innerHTML='<div class="qr-skeleton"></div>';
+  $('#loginStatus').textContent='正在获取二维码…';
+  const sub = $('#loginSub');
+  if (sub) sub.textContent = loginApp === 'pc'
+    ? 'PC 客户端专用码，扫码后解锁游戏库 / 消息 / 好友等接口'
+    : '用小黑盒 App 扫描二维码';
+  try{
+    const d=await get('/api/qr' + (loginApp==='pc' ? '?app=pc' : ''));
+    if(!d.ok){ $('#loginStatus').textContent='取码失败：'+(d.msg||'未知错误'); return; }
+    $('#qrWrap').innerHTML=`<img src="${d.image}" alt="登录二维码">`;
+    $('#loginStatus').textContent=`请用小黑盒 App 扫码（${d.expire} 秒内有效）`;
+    let left=d.expire;
+    qrTimer=setInterval(async()=>{
+      left-=2;
+      try{
+        const s=await get('/api/qrstate');
+        if(s.state==='ok'){
+          clearInterval(qrTimer); qrTimer=null;
+          if (s.app==='pc'){
+            /* 扫完不能直接当成功——服务端有时会给一个无效 cookie，
+               必须马上验证 /heyboxpc 认不认 */
+            $('#loginStatus').textContent='正在验证 PC 授权…';
+            try{
+              const v = await get('/api/pcverify');
+              if (v.ok){
+                toast('PC 授权成功');
+                $('#loginStatus').textContent='PC 授权成功，好友 / 会话 / 游戏库已解锁';
+                $('#loginPc').hidden = true;
+                setTimeout(()=>{ try{ refreshMe(); }catch(e){} }, 900);
+              } else {
+                $('#loginStatus').innerHTML =
+                  'PC 授权未生效：' + (v.msg||'cookie 无效') +
+                  '<br><span style="color:var(--text-3)">请刷新二维码重新扫一次</span>';
+                toast('PC 授权未生效');
+              }
+            }catch(e){
+              $('#loginStatus').textContent='验证失败：'+e.message;
+            }
+            return;
+          }
+  /* 网页登录成功：直接关弹窗刷新。PC 授权那套已取消，
+     不能再因为 pc_logged_in=false 而卡在弹窗里不动。 */
+  $('#loginStatus').textContent='登录成功，正在刷新…';
+  await refreshMe();
+  clearInterval(qrTimer); qrTimer = null;
+  toast('登录成功');
+  setTimeout(()=>{ closeLogin(); refreshMe(); try{ resetFavour(); }catch(e){} }, 600);   /* 不整页刷新，帖子列表保持不动 */
+  return;
+        }
+        if(s.state==='scanned'){ $('#loginStatus').textContent='已扫码，请在手机上确认'; return; }
+        if(s.state==='expired'||left<=0){
+          clearInterval(qrTimer); qrTimer=null;
+          $('#loginStatus').textContent='二维码已过期，请刷新';
+          return;
+        }
+        const extra = s.raw_error ? `［${s.raw_error}］` : '';
+        $('#loginStatus').textContent=`等待扫码…（剩 ${Math.max(left,0)} 秒）${extra}`;
+      }catch(e){}
+    }, 2000);
+  }catch(e){
+    $('#loginStatus').textContent='取码失败：'+e.message;
+  }
+}
+
+/* 账号菜单里的 PC 登录状态：只显示状态，验证按钮点了才真去打一次 */
+function renderPcState(logged){
+  const box = $('#amPcState');
+  if (!box) return;
+  if (!logged){ box.hidden = true; return; }
+  box.hidden = false;
+  box.className = 'am-pcstate';
+  box.innerHTML = '<span class="dot"></span><span>PC 客户端已登录</span>' +
+    '<button id="amPcVerify">验证</button>';
+  const b = box.querySelector('#amPcVerify');
+  if (b) b.onclick = async (e) => {
+    e.stopPropagation();
+    b.disabled = true; b.textContent = '验证中…';
+    try{
+      const v = await get('/api/pcverify');
+      box.className = 'am-pcstate ' + (v.ok ? 'on' : 'warn');
+      box.innerHTML = '<span class="dot"></span><span>' +
+        (v.ok ? 'PC 接口可用' : (v.msg || 'cookie 无效')) + '</span>';
+    }catch(err){
+      box.className = 'am-pcstate warn';
+      box.innerHTML = '<span class="dot"></span><span>验证失败</span>';
+    }
+  };
+}
+
+async function refreshMe(){
+  try{
+    const s = await get('/api/status');
+    me = { logged: !!s.logged_in, uid: s.heybox_id || '', name: s.nickname || '' };
+    renderPcState(!!s.pc_logged_in);
+    const acct = document.querySelector('#acct');
+    if (me.logged){
+      acct.className = 'account';
+      acct.innerHTML = '<span class="av"><svg class="ic"><use href="#i-user"/></svg></span>';
+      /* ── 账号卡片：定位 / 打开 / 关闭 ── */
+      const positionAcctMenu = () => {
+        const menu = document.querySelector('#acctMenu');
+        if (!menu) return;
+        const host = menu.offsetParent || document.querySelector('.tb-right');
+        if (host){
+          const hr = host.getBoundingClientRect();
+          const ar = acct.getBoundingClientRect();
+          const mw = menu.offsetWidth || 352;
+          const vw = document.documentElement.clientWidth || window.innerWidth;
+          const centerX = ar.left + ar.width / 2;
+          let left = centerX - mw / 2;
+          left = Math.max(8, Math.min(left, vw - mw - 8));
+          menu.style.right = Math.round(hr.right - (left + mw)) + 'px';
+          menu.style.transformOrigin = 'top center';
+        }
+      };
+      let acctCloseTimer = null;
+      const cancelAcctClose = () => { if (acctCloseTimer){ clearTimeout(acctCloseTimer); acctCloseTimer = null; } };
+      const openAcctMenu = () => {
+        cancelAcctClose();
+        const menu = document.querySelector('#acctMenu');
+        if (!menu) return;
+        positionAcctMenu();
+        if (!menu.classList.contains('show')){
+          menu.classList.add('show');
+          syncThemeThumb();
+        }
+        loadSteamCard();
+      };
+      const closeAcctMenu = () => {
+        const menu = document.querySelector('#acctMenu');
+        if (menu) menu.classList.remove('show');
+      };
+      const scheduleAcctClose = () => {
+        cancelAcctClose();
+        acctCloseTimer = setTimeout(closeAcctMenu, 320);
+      };
+
+      acct.onclick = (e) => {
+        e.stopPropagation();
+        const menu = document.querySelector('#acctMenu');
+        if (menu && menu.classList.contains('show')) closeAcctMenu();
+        else openAcctMenu();
+      };
+
+      /* ── Steam 展柜（预取 + 缓存，打开菜单即刻可见） ── */
+      const steamCache = window.__steamCard || (window.__steamCard = { data: null, video: '', at: 0, task: null });
+      const fetchSteamAll = () => {
+        if (steamCache.task) return steamCache.task;
+        steamCache.task = (async () => {
+          try{
+            const d2 = await get('/api/steamoverview?userid=' + encodeURIComponent(me.uid || ''), 15000);
+            let video = '';
+            const eq = (d2 && d2.equipped) || {};
+            const rawEq = eq.mini_webm || eq.bg_webm || eq.mini_mp4 || eq.bg_mp4 || '';
+            if (rawEq) video = '/media?url=' + encodeURIComponent(rawEq);
+            const sid = (d2 && d2.profile && d2.profile.steam_id) || '';
+            if (!video && sid){
+              try{
+                const vb = await get('/api/steambg?steam_id=' + encodeURIComponent(sid), 10000);
+                if (vb && vb.status === 'ok'){
+                  const raw = vb.webm || vb.mp4 || '';
+                  if (raw) video = '/media?url=' + encodeURIComponent(raw);
+                }
+              } catch (e){}
+            }
+            steamCache.data = d2; steamCache.video = video; steamCache.at = Date.now();
+          } catch (e){
+            steamCache.task = null;
+            return null;
+          }
+          return steamCache;
+        })();
+        return steamCache.task;
+      };
+
+      const renderSteamCard = (d2, bgVideo) => {
+        const host2 = document.querySelector('#amSteam');
+        if (!host2) return;
+        if (!d2 || d2.status !== 'ok' || !d2.profile){ host2.hidden = true; return; }
+        const pf = d2.profile, ov = arr(d2.overview);
+        const bg = pf.head_image ? imgU(pf.head_image) : '';
+        const cell = k => {
+          const o = ov.find(x => x.key === k) || {};
+          return '<div class="cell"><b>' + esc(String(o.value || 0)) + '</b>' +
+            '<span>' + esc(String(o.desc || '')) + '</span></div>';
+        };
+        host2.innerHTML =
+          '<div class="ams-banner"' + (bg ? ' style="background-image:url(' + esc(bg) + ')"' : '') + '>' +
+            (bgVideo ? '<video class="ams-bgvid" src="' + esc(bgVideo) +
+              '" autoplay muted loop playsinline preload="auto" onerror="this.remove()"></video>' : '') +
+            '<div class="ams-id">' +
+              '<span class="av">' +
+                '<img class="av-img" src="' + imgU(pf.animated_avatar || pf.avatar || '') + '" alt="" onerror="imgFallback(this)">' +
+                (((d2.equipped || {}).frame_img || pf.frame)
+                  ? '<img class="av-frame" src="' + (((d2.equipped || {}).frame_img)
+                      ? (d2.equipped.frame_img) : imgU(pf.frame)) + '" alt="" onerror="this.remove()">' : '') +
+              '</span>' +
+              '<span class="nm">' + esc(String(pf.name || '')) + '</span>' +
+              '<span class="lv" title="Steam 等级">' +
+                '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+                  '<defs><linearGradient id="amsLvG" x1="0" y1="0" x2="0" y2="1">' +
+                    '<stop offset="0%" stop-color="#ff7a92"/>' +
+                    '<stop offset="100%" stop-color="#d81b46"/>' +
+                  '</linearGradient></defs>' +
+                  '<polygon points="12,1.4 22.1,7.2 22.1,16.8 12,22.6 1.9,16.8 1.9,7.2" ' +
+                    'fill="rgba(216,27,70,.16)" stroke="url(#amsLvG)" stroke-width="2" stroke-linejoin="round"/>' +
+                '</svg>' +
+                '<b class="lv-num">' + esc(String(pf.level || 0)) + '</b>' +
+              '</span>' +
+              '<span class="st">离线</span>' +
+            '</div>' +
+            '<span class="ams-next">›</span>' +
+            '<div class="ams-stats">' + cell('worth') + cell('time') + cell('count') + '</div>' +
+            '<div class="ams-games">' +
+              (arr(d2.friends).length
+                ? arr(d2.friends).slice(0, 8).map(x => '<span class="g fr" title="' + esc(String(x.name || '')) + '">' +
+                    (x.avatar ? '<img src="' + imgU(x.avatar) + '" alt="" onerror="imgFallback(this)">' : '') +
+                    '</span>').join('')
+                : '<span class="g ph">?</span>') +
+              '<span class="g ph">?</span><span class="g ph">?</span>' +
+            '</div>' +
+          '</div>';
+        host2.hidden = false;
+      };
+
+      const loadSteamCard = () => {
+        const host2 = document.querySelector('#amSteam');
+        if (!host2) return;
+        /* 已有缓存（预取或上次打开）→ 立刻渲染，不阻塞 */
+        if (steamCache.data){
+          renderSteamCard(steamCache.data, steamCache.video);
+          return;
+        }
+        if (host2.dataset.skeleton !== '1'){
+          host2.dataset.skeleton = '1';
+          host2.innerHTML = '<div class="ams-banner ams-skel">' +
+            '<div class="sk-row sk-av"></div><div class="sk-row sk-nm"></div>' +
+            '<div class="sk-row sk-stats"></div></div>';
+          host2.hidden = false;
+        }
+        fetchSteamAll().then(c => { if (c && c.data) renderSteamCard(c.data, c.video); });
+      };
+      /* 登录后空闲时预取，等真正打开菜单时就是「零等待」 */
+      setTimeout(() => { if (me.uid) fetchSteamAll(); }, 1200);
+      window.__prefetchSteamCard = fetchSteamAll;
+      /* 点头像 / 昵称：打开自己的资料页（关掉下拉菜单） */
+      (() => {
+        const menu = document.querySelector('#acctMenu');
+        const av = menu && menu.querySelector('.am-av');
+        const nm = menu && menu.querySelector('.am-name');
+        const go = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (menu) menu.classList.remove('show');
+          if (me.uid && typeof openUser === 'function') openUser(String(me.uid));
+        };
+        if (av) { av.onclick = go; av.title = '查看我的资料'; }
+        if (nm) { nm.onclick = go; nm.title = '查看我的资料'; }
+      })();
+
+      const amName = document.querySelector('#amName');
+      const amUid = document.querySelector('#amUid');
+      if (amName) amName.textContent = me.name || me.uid || '—';
+      if (amUid) amUid.textContent = me.uid ? ('ID: ' + me.uid) : '';
+
+      /* 个人卡片补齐「资料页里有的一切」：认证徽章、等级、签名、
+         勋章说明、关注数 / 粉丝数。数据走 /api/user + /api/userfollow。 */
+      (async () => {
+        if (!me.uid) return;
+        let ad = null, fcnt = {};
+        try {
+          const [du, df] = await Promise.all([
+            get('/api/user?userid=' + encodeURIComponent(me.uid), 12000).catch(() => null),
+            get('/api/userfollow?userid=' + encodeURIComponent(me.uid), 12000).catch(() => null)
+          ]);
+          const r = (du && du.result) || {};
+          ad = r.account_detail || r.detail || r || null;
+          /* 真实的关注/粉丝数在 /api/userfollow 的 cnt 里
+             （cnt.follow_num / cnt.fan_num），
+             和资料页取的是同一个字段，别再读 account_detail 了。 */
+          fcnt = (df && df.cnt) || {};
+        } catch(e){}
+        if (!ad) return;
+        const $id = (x) => document.getElementById(x);
+
+        /* 等级 */
+        const lvEl = $id('amLv');
+        const lv = (ad.level_info && ad.level_info.level) || ad.level || 0;
+        if (lvEl && lv){
+          lvEl.hidden = false;
+          lvEl.innerHTML = (typeof levelBadge === 'function' ? (levelBadge(lv) || '') : '') ||
+                           ('Lv.' + lv);
+        }
+
+        /* 认证徽章：和卡片/详情页/资料页同一套判断 */
+        const certEl = $id('amCert');
+        if (certEl){
+          const got = arr(ad.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
+          const bd = got.find(m => Number(m.medal_id) === 31) || got[0];
+          if (bd){
+            certEl.hidden = false;
+            certEl.innerHTML = '<img src="' + imgU(bd.img_url) + '" alt="" title="' +
+              esc(bd.name || '') + '" onerror="imgFallback(this)">';
+          }
+        }
+
+        /* 签名 + IP 属地 */
+        const signEl = $id('amSign');
+        if (signEl){
+          const sig = (ad.signature || '').trim();
+          if (sig){ signEl.hidden = false; signEl.textContent = sig; }
+        }
+
+        /* 勋章说明（取没拿到认证时的第一个已获得勋章） */
+        const metaEl = $id('amMeta');
+        if (metaEl){
+          const got = arr(ad.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
+          const bd = got.find(m => Number(m.medal_id) === 31) || got[0];
+          const ip = String(ad.ip_location || '').replace(/^IP[:：]\s*/, '');
+          if (bd && (bd.name || ip)){
+            metaEl.hidden = false;
+            metaEl.textContent = [bd.name, ip].filter(Boolean).join(' · ');
+          } else if (ip){
+            metaEl.hidden = false;
+            metaEl.textContent = ip;
+          }
+        }
+
+        /* 关注 / 粉丝 */
+        const statsEl = $id('amStats');
+        const fCount = fcnt.follow_num != null ? fcnt.follow_num
+                     : (fcnt.friends_count != null ? fcnt.friends_count : ad.friends_count);
+        const fanCount = fcnt.fan_num != null ? fcnt.fan_num
+                     : (fcnt.follower_count != null ? fcnt.follower_count : ad.follower_count);
+        if (statsEl && (fCount != null || fanCount != null)){
+          statsEl.hidden = false;
+          const fa = $id('amFollow'), fn = $id('amFans');
+          if (fa) fa.textContent = String(fCount != null ? fCount : 0);
+          if (fn) fn.textContent = String(fanCount != null ? fanCount : 0);
+        }
+      })();
+      jsLog('acct-bound onclick=' + (typeof acct.onclick));
+      get('/api/avatar?userid=' + encodeURIComponent(me.uid)).then(a => {
+        if (a && a.avatar){
+          const url = '/img?url=' + encodeURIComponent(a.avatar);
+          const av = acct.querySelector('.av');
+          if (av) av.innerHTML = '<img src="' + url +
+            '" alt="" style="width:100%;height:100%;object-fit:cover">';
+          const amAv = document.querySelector('#acctMenu .am-av');
+          if (amAv) amAv.innerHTML = '<img src="' + url + '" alt="">';
+        }
+      }).catch(() => {});
+    } else {
+      acct.className = 'account anon';
+      acct.innerHTML = '<span class="av"><svg class="ic"><use href="#i-user"/></svg></span>'
+        
+      acct.onclick = (e) => { e.stopPropagation(); openLogin(); };
+    }
+    const ls = document.querySelector('#loginState');
+    if (ls) ls.textContent = me.logged ? ('已登录 ' + (me.name || me.uid)) : '未登录';
+    const lr = document.querySelector('#logoutRow');
+    if (lr) lr.style.display = me.logged ? 'flex' : 'none';
+    const lb = document.querySelector('#loginBtn');
+    if (lb) lb.style.display = me.logged ? 'none' : 'inline-flex';
+  }catch(e){
+    const acct = document.querySelector('#acct');
+    acct.className = 'account anon';
+    acct.innerHTML = '<span class="av"><svg class="ic"><use href="#i-user"/></svg></span>';
+  }
+}
+
+/* ── 游戏榜单（独立页面，仿 App 布局） ───────────────── */
+let rkSort = 'popular', rkPlat = 'pc';
+let rkPrice = [], rkTag = [], rkDisc = [], rkScore = [];
+let rkMenuEl = null;
+
+/* 平台小图标（内联 SVG，跟着文字颜色走） */
+const RK_ICONS = {
+  pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>',
+  xbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M6.4 6.6c3 2 8.2 7.2 10.6 10.8M17.6 6.6c-3 2-8.2 7.2-10.6 10.8"/></svg>',
+  ps4: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3.5 20.5 18.5H3.5L12 3.5Z"/><path d="M8.6 12.6h6.8M12 18.5v-3"/></svg>',
+  switch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="8" height="16" rx="4"/><rect x="13" y="4" width="8" height="16" rx="4"/><circle cx="7" cy="9" r="1.2"/><circle cx="17" cy="15" r="1.2"/></svg>',
+};
+/* 下拉小箭头 */
+const RK_CHEV = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.6 6 7.6 9 4.6"/></svg>';
+
+function rkCloseMenu(){
+  if (rkMenuEl){ rkMenuEl.remove(); rkMenuEl = null; }
+}
+document.addEventListener('click', rkCloseMenu);
+window.addEventListener('scroll', rkCloseMenu, true);
+
+/* 通用下拉：挂到 body，避免被 overflow:hidden 的横滑条裁掉 */
+function rkOpenMenu(anchor, items, curKey, onPick){
+  const same = rkMenuEl && rkMenuEl.dataset.anchor === (anchor.dataset.anchorId || '');
+  rkCloseMenu();
+  if (same) return;   /* 再点同一个按钮 = 收起 */
+  const el = document.createElement('div');
+  el.className = 'rk-menu-portal';
+  el.dataset.anchor = anchor.dataset.anchorId || '';
+  el.innerHTML = items.map(it =>
+    '<div class="it' + (String(it.key) === String(curKey) ? ' on' : '') +
+    '" data-k="' + esc(it.key) + '">' + esc(it.desc || it.key) + '</div>').join('');
+  document.body.appendChild(el);
+  const r = anchor.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  el.style.left = Math.round(left) + 'px';
+  el.style.top = Math.round(top) + 'px';
+  el.querySelectorAll('.it').forEach(node => {
+    node.onclick = (ev) => {
+      ev.stopPropagation();
+      rkCloseMenu();
+      onPick(node.dataset.k);
+    };
+  });
+  rkMenuEl = el;
+}
+
+/* 主机游戏按区服给货币符号：接口只给区服名，不给币种 */
+function rkRegionSign(r){
+  if (!r) return '¥';
+  if (/香港|HK/i.test(r)) return 'HK$';
+  if (/台湾|TW/i.test(r)) return 'NT$';
+  if (/日本|JP/i.test(r)) return 'JP¥';
+  if (/美国|US/i.test(r)) return '$';
+  if (/韩国|KR/i.test(r)) return '₩';
+  if (/英国|UK/i.test(r)) return '£';
+  return r + ' ';
+}
+
+function rkScoreCls(v){
+  const n = Number(v) || 0;
+  if (n >= 9) return 'hi';
+  if (n >= 8) return 'mid';
+  return 'low';
+}
+
+function rkItemHTML(x, idx){
+  const cur = String(x.price || '');
+  const init = String(x.initial || '');
+  const off = Number(x.discount) || 0;
+  const free = x.is_free || cur === '0';
+  const isLow = String(x.is_lowest) === '1';
+  const newLow = isLow && x.lowest_price && String(x.lowest_price) === cur;
+  const cover = x.image ? imgU(x.image) : (x.icon ? imgU(x.icon) : '');
+  let priceHtml;
+  if (free){
+    priceHtml = '<span class="rk-cur">免费</span>';
+  } else if (!cur){
+    priceHtml = '<span class="rk-nodata">暂无价格</span>';
+  } else {
+    const unit = rkRegionSign(x.region);
+    priceHtml = '<span class="rk-cur">' + unit + esc(cur) + '</span>' +
+      (off > 0 && init && init !== cur ? '<s class="rk-old">' + unit + esc(init) + '</s>' : '') +
+      (newLow ? '<span class="rk-tag newlow">新史低</span>'
+              : (isLow ? '<span class="rk-tag low">史低</span>' : ''));
+  }
+  return '<div class="rk-item" data-appid="' + esc(x.appid) + '" data-sid="' + esc(x.steam_appid) +
+      '" data-name="' + esc(x.name) + '">' +
+      '<span class="rk-rank' + (idx <= 3 ? ' top' + idx : '') + '">' + (idx || '') + '</span>' +
+      '<div class="rk-cover">' +
+        (cover ? '<img src="' + cover + '" alt="" loading="lazy" onerror="imgFallback(this)">' : '') +
+        (off > 0 ? '<span class="rk-off">-' + off + '%</span>' : '') +
+        (x.owned ? '<span class="rk-own">已拥有</span>' : '') +
+      '</div>' +
+      '<div class="rk-info">' +
+        '<div class="rk-title">' + esc(x.name) + '</div>' +
+        '<div class="rk-priceline">' + priceHtml + '</div>' +
+      '</div>' +
+      (x.score
+        ? '<div class="rk-score ' + rkScoreCls(x.score) + '">' + esc(String(x.score)) + '</div>'
+        : '<div class="rk-score none" title="暂无评分">—</div>') +
+    '</div>';
+}
+
+function rkBind(box){
+  box.querySelectorAll('.rk-item').forEach(r => {
+    r.onclick = () => openGame(r.dataset.appid, r.dataset.name, '', false, r.dataset.sid, 'game');
+  });
+}
+
+async function renderRankPage(box){
+  rkCloseMenu();
+  box.innerHTML = '<div class="rk-page">' +
+      '<div class="rk-head"><div class="rk-head-inner">' +
+        '<div class="rk-platbar" id="rkPlatBar"></div>' +
+        '<div class="rk-tabs" id="rkTabs"></div>' +
+        '<div class="rk-chips-row"><div class="rk-chips" id="rkChips"></div></div>' +
+      '</div></div>' +
+      '<div class="rk-list" id="rkList"><div class="spinner"></div></div>' +
+    '</div>';
+  /* 吸顶要躲开顶栏（顶栏是 fixed，高度会随字号动画变化，多测两次） */
+  const head = box.querySelector('.rk-head');
+  let syncHeadTop = null;
+  if (head){
+    syncHeadTop = () => {
+      const tb = document.querySelector('.topbar');
+      const tbH = tb ? Math.round(tb.getBoundingClientRect().height) : 58;
+      head.style.top = tbH + 'px';
+    };
+    /* 固定条：position:fixed 挂在顶栏下方，配一个等高的占位块撑住列表 */
+    const pad = document.createElement('div');
+    pad.className = 'rk-head-pad';
+    head.parentNode.insertBefore(pad, head.nextSibling);
+    const pageEl = box.querySelector('.rk-page');
+    const alignHead = () => {
+      /* 头部嵌在页面里（普通文档流），不吸顶、不浮层 */
+      head.style.position = 'static';
+      head.style.top = '';
+      pad.style.height = '0px';
+      const sc0 = document.querySelector('#scroller');
+      if (sc0) head.style.background = getComputedStyle(sc0).backgroundColor;
+      /* 头部内层在 .rk-page 里，左右边距天然和列表一致，这里清零避免双重缩进 */
+      const innerEl = box.querySelector('.rk-head-inner');
+      if (innerEl){
+        innerEl.style.paddingLeft = '0px';
+        innerEl.style.paddingRight = '0px';
+      }
+      if (pageEl){
+        const tbH = document.querySelector('.topbar')
+          ? Math.round(document.querySelector('.topbar').getBoundingClientRect().height) : 58;
+        /* 自校正：量当前实际位置，差多少补多少（多跑几次收敛） */
+        for (let i = 0; i < 3; i++){
+          const gap = Math.round(pageEl.getBoundingClientRect().top - (tbH + 10));
+          if (Math.abs(gap) <= 1) break;
+          const cur = parseFloat(pageEl.style.marginTop || '0') || 0;
+          pageEl.style.marginTop = (cur - gap) + 'px';
+        }
+      }
+    };
+    alignHead();
+    setTimeout(alignHead, 250);
+    setTimeout(alignHead, 900);
+    window.addEventListener('resize', alignHead);
+    if (window.ResizeObserver){
+      try{ new ResizeObserver(alignHead).observe(head); }catch(e){}
+    }
+  }
+  const platBar = box.querySelector('#rkPlatBar');
+  const tabsEl = box.querySelector('#rkTabs');
+  const chipsEl = box.querySelector('#rkChips');
+  const listEl = box.querySelector('#rkList');
+  const PAGE = 30;
+  let rkOffset = 0, rkDone = false, rkBusy = false;
+
+  /* 多选值拼成 "a,b"；只有一个值时要重复一次，否则接口会忽略 */
+  const joinVals = (arr2) => {
+    const v = arr2.filter(Boolean);
+    if (!v.length) return '';
+    return v.length === 1 ? (v[0] + ',' + v[0]) : v.join(',');
+  };
+  const qs = (offset, limit) => {
+    let u = '/api/gamerank?sort=' + encodeURIComponent(rkSort) +
+      '&offset=' + (offset || 0) + '&limit=' + (limit || PAGE);
+    if (rkPlat) u += '&platform=' + encodeURIComponent(rkPlat);
+    if (rkPrice.length) u += '&price=' + encodeURIComponent(rkPrice.join(','));
+    if (rkTag.length) u += '&tag=' + encodeURIComponent(rkTag[0]);          /* 类型只认单值 */
+    if (rkDisc.length) u += '&disc=' + encodeURIComponent(joinVals(rkDisc));
+    if (rkScore.length){                     /* 评分是整数 min,max 区间：[N, N+1) = N 分档 */
+      const v = parseInt(rkScore[0], 10);
+      u += '&score=' + encodeURIComponent(v + ',' + Math.min(10, v + 1));
+    }
+    return u;
+  };
+
+  const loadMore = async () => {
+    if (rkBusy || rkDone) return;
+    rkBusy = true;
+    const d = await get(qs(rkOffset, PAGE), 20000).catch(() => null);
+    const list = arr(d && d.list);
+    if (!rkOffset){
+      listEl.innerHTML = list.length ? list.map((x, i) => rkItemHTML(x, i + 1)).join('')
+        : '<div class="empty" style="padding:40px 0">暂无数据</div>';
+    } else {
+      listEl.insertAdjacentHTML('beforeend', list.map((x, i) => rkItemHTML(x, rkOffset + i + 1)).join(''));
+    }
+    rkBind(listEl);
+    rkOffset += list.length;
+    if (!list.length) rkDone = true;
+    const tip = listEl.querySelector('.rk-more');
+    if (tip) tip.textContent = rkDone ? '没有更多了' : '上滑加载更多';
+    rkBusy = false;
+  };
+  const loadList = async () => {
+    rkOffset = 0; rkDone = false; rkBusy = false;
+    listEl.innerHTML = '<div class="spinner"></div>';
+    await loadMore();
+  };
+
+  let first = null;
+  try{ first = await get(qs(0, PAGE), 20000); }catch(e){}
+  const sorts = [];
+  arr(first && first.sorts).forEach(x => {
+    const sub = arr(x.data);
+    if (sub.length) sorts.push({ group: x.data });
+    else sorts.push(x);
+  });
+  const plats = arr(first && first.platforms);
+  const filters = arr(first && first.filters);
+
+  /* ① 平台分段条 */
+  platBar.innerHTML = plats.map(x =>
+      '<button data-k="' + esc(x.key) + '"' + (x.key === rkPlat ? ' class="on"' : '') + '>' +
+      '<i class="rp-ico">' + (RK_ICONS[x.key] || RK_ICONS.pc) + '</i>' +
+      '<span>' + esc(x.desc || x.key) + '</span></button>').join('');
+  platBar.querySelectorAll('button[data-k]').forEach(b => {
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      if (rkPlat === b.dataset.k) return;
+      rkPlat = b.dataset.k;
+      rkOffset = 0; rkDone = false;
+      renderRankPage(box);      /* 重画以同步排序条可用状态 */
+    };
+  });
+
+  /* ② 排序文字 tab（接口只有 PC 平台支持排序，其它平台置灰） */
+  const sortable = (rkPlat === 'pc' || rkPlat === '');
+  if (!sortable && rkSort !== 'popular') rkSort = 'popular';
+  tabsEl.classList.toggle('disabled', !sortable);
+  tabsEl.innerHTML = sorts.map((g, gi) => {
+    const isGroup = !!g.group;
+    if (!isGroup){
+      return '<button class="rk-tab' + (g.key === rkSort ? ' on' : '') + '" data-k="' + esc(g.key) + '">' +
+        esc(g.desc || g.key) + '</button>';
+    }
+    const cur = g.group.find(y => y.key === rkSort) || g.group[0];
+    return '<button class="rk-tab rk-tabgrp' + (cur.key === rkSort ? ' on' : '') + '"' +
+      ' data-anchor-id="g' + gi + '">' + esc(cur.desc) +
+      ' <i class="cv">' + RK_CHEV + '</i></button>';
+  }).join('');
+  Array.from(tabsEl.querySelectorAll('.rk-tab')).forEach((b, bi) => {
+    const def = sorts[bi];
+    if (!def) return;
+    if (!def.group){
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        if (!sortable) return;
+        rkSort = def.key;
+        tabsEl.querySelectorAll('.rk-tab').forEach(x => x.classList.toggle('on', x === b));
+        loadList();
+      };
+      return;
+    }
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      if (!sortable) return;
+      rkOpenMenu(b, def.group, rkSort, (k) => {
+        rkSort = k;
+        renderRankPage(box);      /* 重画以更新分组标题 */
+      });
+    };
+  });
+
+  /* ③ 筛选 chip */
+  const fmap = {};
+  filters.forEach(f => { fmap[f.key] = f; });
+  /* plain=单选（接口只认单值）; range=单选但按区间发送（评分） */
+  const chipDefs = [
+    { label: '付费', src: 'filter_price', get: () => rkPrice, set: v => rkPrice = v, plain: true },
+    { label: '游戏类型', src: 'filter_tag', get: () => rkTag, set: v => rkTag = v, plain: true },
+    { label: '折扣区间', src: 'filter_discount_range', get: () => rkDisc, set: v => rkDisc = v },
+    { label: '评分', src: 'filter_score', get: () => rkScore, set: v => rkScore = v, plain: true, dropKeys: ['10'] },
+  ];
+  const renderChips = () => {
+    chipsEl.innerHTML = chipDefs.map((c, ci) => {
+      const f = fmap[c.src];
+      if (!f) return '';
+      const opts = arr(f.filters);
+      const sel = c.get().filter(Boolean);
+      let text = c.label;
+      if (sel.length === 1){
+        const o = opts.find(x => String(x.key) === String(sel[0]));
+        text = o ? o.desc : c.label;
+      } else if (sel.length > 1){
+        text = c.label + ' ' + sel.length;
+      }
+      return '<button class="rk-chip' + (sel.length ? ' on' : '') + '" data-anchor-id="c' + ci + '">' +
+        esc(text) + ' <i class="cv">' + RK_CHEV + '</i></button>';
+    }).join('');
+
+    Array.from(chipsEl.querySelectorAll('.rk-chip')).forEach((b, bi) => {
+      const c = chipDefs[bi];
+      const f = fmap[c.src];
+      if (!c || !f) return;
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        openMulti(b, c, arr(f.filters));
+      };
+    });
+  };
+
+  /* 多选菜单：点选项切换勾选，菜单保持打开；点「全部」清空 */
+  const openMulti = (anchor, c, opts) => {
+    const cur = c.get();
+    const items = [{ key: '__all', desc: '全部' }].concat(
+      opts.filter(o => String(o.key) !== 'all')
+          .filter(o => !(c.dropKeys || []).includes(String(o.key))));
+    rkCloseMenu();
+    const el = document.createElement('div');
+    el.className = 'rk-menu-portal rk-menu-multi';
+    el.dataset.anchor = anchor.dataset.anchorId || '';
+    const paint = () => {
+      const s2 = c.get().filter(Boolean);
+      el.innerHTML = items.map(it => {
+        const on = it.key === '__all' ? s2.length === 0 : s2.includes(String(it.key));
+        return '<div class="it' + (on ? ' on' : '') + '" data-k="' + esc(it.key) + '">' +
+          (it.key === '__all' ? '' : '<i class="ck">' + (on ? '✓' : '') + '</i>') +
+          esc(it.desc) + '</div>';
+      }).join('');
+      el.querySelectorAll('.it').forEach(node => {
+        node.onclick = (ev2) => {
+          ev2.stopPropagation();
+          const k = node.dataset.k;
+          if (k === '__all'){ c.set([]); }
+          else if (c.plain){ c.set([k]); }        /* 付费是单选 */
+          else {
+            const s3 = c.get().slice();
+            const i2 = s3.indexOf(k);
+            if (i2 >= 0) s3.splice(i2, 1); else s3.push(k);
+            c.set(s3);
+          }
+          paint();
+          renderChipsMarks();
+          loadList();
+        };
+      });
+    };
+    document.body.appendChild(el);
+    const r = anchor.getBoundingClientRect();
+    const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    const top = (r.bottom + 6 + h > window.innerHeight - 8) ? Math.max(8, r.top - h - 6) : r.bottom + 6;
+    el.style.top = Math.round(top) + 'px';
+    paint();
+    rkMenuEl = el;
+    /* 只更新 chip 的状态文字，不整页重绘，菜单才不会闪 */
+    renderChipsMarksGlobal = () => {
+      if (!chipsEl.isConnected) return;
+      Array.from(chipsEl.querySelectorAll('.rk-chip')).forEach((b2, bi) => {
+        const c2 = chipDefs[bi];
+        if (!c2) return;
+        const f2 = fmap[c2.src];
+        if (!f2) return;
+        const s4 = c2.get().filter(Boolean);
+        const o2 = arr(f2.filters).find(x => String(x.key) === String(s4[0]));
+        let t = c2.label;
+        if (s4.length === 1) t = o2 ? o2.desc : c2.label;
+        else if (s4.length > 1) t = c2.label + ' ' + s4.length;
+        b2.classList.toggle('on', s4.length > 0);
+        b2.childNodes[0].nodeValue = t + ' ';
+      });
+    };
+  };
+  let renderChipsMarksGlobal = null;
+  const renderChipsMarks = () => { if (renderChipsMarksGlobal) renderChipsMarksGlobal(); };
+
+  renderChips();
+
+  /* 首屏列表 */
+  const firstList = arr(first && first.list);
+  listEl.innerHTML = (firstList.length ? firstList.map((x, i) => rkItemHTML(x, i + 1)).join('')
+    : '<div class="empty" style="padding:40px 0">暂无数据</div>') +
+    '<div class="rk-more">上滑加载更多</div>';
+  rkBind(listEl);
+  rkOffset = firstList.length;
+  if (!firstList.length) rkDone = true;
+
+  /* 滚到底自动加载 */
+  const sc = document.querySelector('#scroller');
+  if (sc){
+    if (window.__rkScrollOff) { try{ window.__rkScrollOff(); }catch(e){} }
+    const onScroll = () => {
+      /* 头部是 position:fixed，滚动无需校正 */
+      if (rkBusy || rkDone) return;
+      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 500) loadMore();
+    };
+    sc.addEventListener('scroll', onScroll, { passive: true });
+    window.__rkScrollOff = () => sc.removeEventListener('scroll', onScroll);
+    if (sc.scrollHeight <= sc.clientHeight + 40) loadMore();
+  }
+}
+
+/* ── 用户悬停卡片（鼠标移到别人的账户名也能看账户卡片） ───── */
+const uhCache = new Map();
+let uhEl = null, uhTimer = null, uhHide = null, uhUid = '';
+function uhInit(){
+  if (uhEl) return uhEl;
+  uhEl = document.createElement('div');
+  uhEl.id = 'uhCard';
+  uhEl.className = 'uh-card';
+  uhEl.hidden = true;
+  uhEl.addEventListener('mouseenter', () => { if (uhHide){ clearTimeout(uhHide); uhHide = null; } });
+  uhEl.addEventListener('mouseleave', uhScheduleHide);
+  document.body.appendChild(uhEl);
+  return uhEl;
+}
+function uhScheduleHide(){
+  if (uhHide) clearTimeout(uhHide);
+  uhHide = setTimeout(() => { if (uhEl) uhEl.hidden = true; uhUid = ''; }, 160);
+}
+function uhPlace(ev){
+  const el = uhInit();
+  el.hidden = false;
+  const r = el.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 16;
+  if (x + r.width > vw - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > vh - 8) y = Math.max(8, ev.clientY - r.height - 12);
+  el.style.left = Math.max(8, x) + 'px';
+  el.style.top = Math.max(8, y) + 'px';
+}
+async function uhFetch(uid){
+  if (uhCache.has(uid)) return uhCache.get(uid);
+  const task = (async () => {
+    const [u, sv] = await Promise.all([
+      get('/api/userfull?userid=' + encodeURIComponent(uid), 12000).catch(() => null),
+      get('/api/steamoverview?userid=' + encodeURIComponent(uid), 12000).catch(() => null)
+    ]);
+    const R = (u && u.result) || {};
+    const a = R.account_detail || {};
+    const bi = a.bbs_info || {};
+    let bgVideo = '';
+    const eq = (sv && sv.equipped) || {};
+    const rawEq = eq.mini_webm || eq.bg_webm || eq.mini_mp4 || eq.bg_mp4 || '';
+    if (rawEq) bgVideo = '/media?url=' + encodeURIComponent(rawEq);
+    if (!bgVideo && sv && sv.profile && sv.profile.steam_id){
+      /* 没有 equipped（比如没配动画背景）时才去抓主页 HTML 兜底 */
+      try{
+        const vb = await get('/api/steambg?steam_id=' + encodeURIComponent(sv.profile.steam_id), 10000);
+        if (vb && vb.status === 'ok'){
+          const raw = vb.webm || vb.mp4 || '';
+          if (raw) bgVideo = '/media?url=' + encodeURIComponent(raw);
+        }
+      } catch (e){}
+    }
+    const out = {
+      bgVideo: bgVideo,
+      name: a.username || '',
+      avatar: a.avatar || '',
+      level: (a.level_info && a.level_info.level) || a.level || 0,
+      sign: bi.signature || a.signature || '',
+      follow: bi.follow_num != null ? bi.follow_num : (a.friends_count || 0),
+      fans: bi.fan_num != null ? bi.fan_num : (bi.inter_follow_num || 0),
+      steam: (sv && sv.status === 'ok' && sv.profile) ? sv : null
+    };
+    return out;
+  })();
+  uhCache.set(uid, task);
+  return task;
+}
+function uhRender(d, uid){
+  if (!d) return '<div class="uh-empty">加载失败</div>';
+  const st = d.steam;
+  const ov = st ? arr(st.overview) : [];
+  const cell = k => {
+    const o = ov.find(x => x.key === k) || {};
+    return '<div class="c"><b>' + esc(String(o.value || 0)) + '</b><span>' + esc(String(o.desc || '')) + '</span></div>';
+  };
+  return '<div class="uh-head">' +
+      (d.avatar ? '<img class="uh-av" src="' + imgU(d.avatar) + '" alt="" onerror="imgFallback(this)">' : '<span class="uh-av"></span>') +
+      '<div class="uh-meta">' +
+        '<div class="uh-line"><span class="uh-name">' + esc(d.name || uid) + '</span>' +
+          (d.level ? (levelBadge(d.level) || '<span class="uh-lv">Lv.' + esc(String(d.level)) + '</span>') : '') + '</div>' +
+        (d.sign ? '<div class="uh-sign">' + esc(String(d.sign).slice(0, 40)) + '</div>' : '') +
+        '<div class="uh-stats"><b>' + d.follow + '</b>关注<span class="dot">·</span><b>' + d.fans + '</b>粉丝</div>' +
+      '</div>' +
+    '</div>' +
+    (st ? '<div class="uh-steam"' +
+        (st.profile.head_image ? ' style="background-image:url(' + imgU(st.profile.head_image) + ')"' : '') + '>' +
+        (d.bgVideo ? '<video class="uh-st-vid" src="' + esc(d.bgVideo) +
+          '" autoplay muted loop playsinline preload="auto" onerror="this.remove()"></video>' : '') +
+        '<div class="uh-st-top">' +
+          '<img class="uh-st-av" src="' + imgU(st.profile.steam_avatar || st.profile.avatar || '') + '" alt="" onerror="this.remove()">' +
+          '<span class="uh-st-nm">' + esc(String(st.profile.name || '')) + '</span>' +
+          '<span class="uh-st-lv">' + esc(String(st.profile.level || 0)) + '</span>' +
+        '</div>' +
+        '<div class="uh-st-ov">' + cell('worth') + cell('time') + cell('count') + '</div>' +
+      '</div>' : '');
+}
+document.addEventListener('mouseover', (ev) => {
+  const el = ev.target.closest('[data-uid],[data-user],.pa-name,.ac-name,.who');
+  if (!el) return;
+  if (el.tagName === 'BUTTON' || el.classList.contains('btn-follow') || el.classList.contains('fr-follow')) return;
+  if (el.closest('#acctMenu') || el.closest('#uhCard')) return;
+  const uid = String(el.dataset.uid || el.dataset.user || '');
+  if (!uid || (me && me.uid && String(me.uid) === uid)) return;
+  if (uhHide){ clearTimeout(uhHide); uhHide = null; }
+  if (uhUid === uid && uhEl && !uhEl.hidden) return;
+  if (uhTimer) clearTimeout(uhTimer);
+  const cx = ev.clientX, cy = ev.clientY;
+  uhTimer = setTimeout(async () => {
+    uhUid = uid;
+    const box = uhInit();
+    box.innerHTML = '<div class="uh-loading">加载中…</div>';
+    uhPlace({ clientX: cx, clientY: cy });
+    const d = await uhFetch(uid);
+    if (uhUid !== uid) return;
+    box.innerHTML = uhRender(d, uid);
+    box.onclick = () => { box.hidden = true; uhUid = ''; if (typeof openUser === 'function') openUser(uid); };
+  }, 260);
+});
+document.addEventListener('mouseout', (ev) => {
+  const el = ev.target.closest('[data-uid],[data-user],.pa-name,.ac-name,.who');
+  if (!el) return;
+  if (ev.relatedTarget && (el.contains(ev.relatedTarget))) return;
+  if (uhTimer){ clearTimeout(uhTimer); uhTimer = null; }
+  uhScheduleHide();
+});
+
+/* ── 图片查看器 ───────────────────────────────────── */
+let vList=[], vIdx=0, vScale=1, vPanX=0, vPanY=0;
+const V_MAX = 8;                      /* 最大放大 8 倍，够看清原图细节 */
+/* 传进来的可能是原始外链，也可能是已经过 /img?url= 代理的地址，别再套一层 */
+const vSrc = u => /^\/img\?/.test(u) ? u : imgU(u);
+function applyVScale(){
+  const im = $('#viewerImg');
+  if (!im) return;
+  im.style.transformOrigin = 'center center';
+  im.style.transform =
+    'translate(' + vPanX + 'px,' + vPanY + 'px) scale(' + vScale.toFixed(3) + ')';
+  im.style.cursor = vScale > 1 ? 'grab' : 'zoom-in';
+  const box = document.querySelector('#viewerStage') || document.querySelector('#viewer');
+  /* 放大时锁住滚动（靠拖拽平移），原始尺寸时允许上下滚动看长图 */
+  if (box) box.style.overflow = vScale > 1 ? 'hidden' : 'auto';
+}
+function zoomViewer(dir){
+  if (dir === -99){ vScale = 1; vPanX = 0; vPanY = 0; applyVScale(); return; }
+  const next = dir > 0 ? Math.min(V_MAX, vScale * 1.35) : Math.max(1, vScale / 1.35);
+  vScale = next;
+  if (vScale <= 1){ vPanX = 0; vPanY = 0; }
+  applyVScale();
+}
+function openViewer(src,list){
+  vList=(list&&list.length?list:[src]);
+  vIdx=Math.max(0,vList.indexOf(src));
+  vScale=1;
+  vPanX=0; vPanY=0;
+  $('#viewerImg').src=vSrc(vList[vIdx]);
+  applyVScale();
+  $('#viewerCnt').textContent=`${vIdx+1} / ${vList.length}`;
+  $('#viewer').classList.add('show');
+}
+function stepViewer(d){
+  if(!vList.length) return;
+  vIdx=(vIdx+d+vList.length)%vList.length;
+  vScale=1;
+  vPanX=0; vPanY=0;
+  $('#viewerImg').src=vSrc(vList[vIdx]);
+  applyVScale();
+  $('#viewerCnt').textContent=`${vIdx+1} / ${vList.length}`;
+}
+function closeViewer(){ $('#viewer').classList.remove('show'); vScale=1; vPanX=0; vPanY=0; }
+/* 列表内就地把封面换成播放器。
+   用元素级绑定而不是事件委托：委托在捕获阶段容易被别处的 stopPropagation 打乱，
+   而视频这块交互又必须稳定响应。 */
+/* 列表页滚动时，视频一旦滚出可视范围就暂停，避免"看不见却还在响"。
+   滚回视野内时自动续播（标记 autoPaused 的才续，用户手动暂停的不动）。 */
+const _vidIO = new IntersectionObserver((entries) => {
+  entries.forEach(en => {
+    const v = en.target;
+    if (!(v instanceof HTMLVideoElement)) return;
+    if (!en.isIntersecting){
+      if (!v.paused){
+        v.dataset.autoPaused = '1';
+        try { v.pause(); } catch(e){}
+      }
+    } else if (v.dataset.autoPaused === '1'){
+      delete v.dataset.autoPaused;
+      v.play().catch(()=>{});
+    }
+  });
+}, { threshold: 0.12 });
+
+/* 很多视频源自带上下黑边（字幕条、录制留边），浏览器不会帮你裁。
+   这里在首帧就绪后采样画面，估算出有效内容区间，
+   把容器比例设成有效区间的比例、video 用 cover 填满 —— 黑边就被裁掉了。
+   只在黑边占比超过 8% 时才处理，避免误伤本来就带黑色画面的视频。 */
+
+function playVideoInline(el){
+  if (!el) return;
+  if (el.classList.contains('playing')){
+    /* 卡片已经在播放态：点一下只做播放/暂停切换，
+       顺便把外部（详情页）写入的最新进度同步过来 */
+    const ex = el.querySelector('video');
+    if (ex){
+      vApplyProgress(ex, el.dataset.vurl);
+      if (ex.paused) ex.play().catch(()=>{}); else ex.pause();
+    }
+    return;
+  }
+  const url = el.dataset.vurl;
+  if (!url) return;
+  const v = document.createElement('video');
+  v.className = 'pc-video-el';
+  v.src = url;
+  if (el.dataset.vposter) v.poster = el.dataset.vposter;
+  /* 原生 controls 底部有一层渐变阴影（在 shadow DOM 里，CSS 改不掉），
+     换成不带底色的自定义控件 */
+  v.controls = true;
+  v.autoplay = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.setAttribute('webkit-playsinline', '');
+  ['click','mousedown','dblclick','pointerdown'].forEach(t =>
+    v.addEventListener(t, ev => ev.stopPropagation(), false));
+  el.classList.add('playing');
+  el.innerHTML = '';
+  el.appendChild(v);
+  _vidIO.observe(v);
+  vApplyProgress(v, url);                          /* 接着上次看到的地方 */
+  /* 光设 autoplay 属性不够：元素插进 DOM 之后浏览器不一定真的开播
+     （自动播放策略、或插入时机早于属性生效）。这里是用户点击触发的，
+     有手势上下文，显式调一次 play() 才能稳定播起来。 */
+  try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } catch(e){}
+  v.addEventListener('timeupdate', () => vSaveProgress(v, url));
+  v.addEventListener('pause', () => vSaveProgress(v, url));
+  /* 按视频实际比例调整容器，竖屏不再被方形容器挤出大黑边 */
+
+  v.addEventListener('loadedmetadata', () => {
+    if (!v.videoWidth || !v.videoHeight) return;
+    const ratio = v.videoWidth / v.videoHeight;
+    el.style.aspectRatio = String(v.videoWidth) + ' / ' + String(v.videoHeight);
+    if (ratio < 1){
+      /* 竖屏：限高，宽度按比例算 */
+      el.style.width = 'auto';
+      el.style.maxWidth = '100%';
+      el.style.justifySelf = 'start';
+    } else {
+      el.style.width = '';
+      el.style.maxWidth = '';
+    }
+    el.classList.add('sized');
+  }, { once: true });
+  /* 视频源失效（后端取不到直链或源站 404）时，浏览器只会给一块黑屏。
+     这里捕获 error 并给出可读提示，同时清掉 playing 状态让用户能重试。 */
+  v.addEventListener('error', () => {
+    el.classList.remove('playing');
+    const msg = document.createElement('div');
+    msg.className = 'pc-video-fail';
+    msg.textContent = '视频加载失败';
+    el.innerHTML = '';
+    el.appendChild(msg);
+    if (typeof window.toast === 'function') toast('视频加载失败');
+  }, { once: true });
+
+  const p = v.play();
+  if (p && p.catch) p.catch(() => { /* 自动播放被拦时用户点原生控件即可 */ });
+}
+
+function bindVideos(scope){
+  (scope || document).querySelectorAll('.pc-video[data-vurl]').forEach(el => {
+    /* 不能只看 data-vbound：卡片被重绘时会保留该属性、却把 onclick 清成 null，
+       于是这里一直跳过重绑 → 视频点不动。必须以「handler 真的还在」为准。 */
+    if (el.dataset.vbound && typeof el.onclick === 'function') return;
+    el.dataset.vbound = '1';
+    el.onclick = ev => { ev.stopPropagation(); ev.preventDefault(); playVideoInline(el); };
+    /* 封面上的播放键是 pointer-events:none，点它也会落到容器上 */
+  });
+}
+
+/* 图片放大查看：用一次性全局委托。
+   - 用 data-full（原图）而不是 data-src（缩略图），否则放大了还是糊的
+   - 只在同一个帖子的卡片范围内收集图片，不串到别的帖子 */
+function bindViewer(root){
+  if (bindViewer._done) return;
+  bindViewer._done = true;
+  document.addEventListener('click', e => {
+    /* 视频区域不再在这里处理（改由 bindVideos 做元素级绑定），但要把事件挡住，
+       避免落到下面的图片放大或卡片跳转 */
+    if (e.target.closest && e.target.closest('.pc-video')) return;
+
+    const im = e.target.closest && e.target.closest('img[data-src]');
+    if (!im || !im.dataset.src) return;
+    if (im.closest('.viewer')) return;        // 查看器内部自己不处理
+    e.stopPropagation();
+    e.preventDefault();
+    const scope = im.closest('.post-card') || im.closest('.panel-inner') || document;
+    const all = [...scope.querySelectorAll('img[data-src]')]
+      .map(x => x.dataset.full || x.dataset.src);
+    openViewer(im.dataset.full || im.dataset.src, all);
+  }, true);
+
+  /* 拖拽平移：放大后直接拖图片本身看其他位置 */
+  const stage = document.querySelector('#viewerImg');
+  let dragging = false, sx = 0, sy = 0, bx = 0, by = 0;
+  if (stage){
+    stage.addEventListener('mousedown', e => {
+      if (vScale <= 1) return;
+      dragging = true; sx = e.clientX; sy = e.clientY; bx = vPanX; by = vPanY;
+      stage.style.cursor = 'grabbing';
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      vPanX = bx + (e.clientX - sx);
+      vPanY = by + (e.clientY - sy);
+      applyVScale();
+      stage.style.cursor = 'grabbing';
+    });
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      applyVScale();
+    });
+    stage.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      zoomViewer(vScale > 1 ? -99 : +1);   /* 双击：回到原尺寸 / 放大一档 */
+    });
+    /* 滚轮缩放 */
+    stage.addEventListener('wheel', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      zoomViewer(e.deltaY < 0 ? +1 : -1);
+    }, { passive: false });
+  }
+}
+
+
+/* ── Tab 切换（统一入口）────────────────────────── */
+function switchTab(tab){
+  /* 已经在这个页且不是分区页 —— 点击等于无操作，别重建列表。
+     但列表若已经是空的（加载失败/被清空），必须允许重建，否则会卡死在空白页。 */
+  if (tab === state.tab && !state.communityId && tab === 'feeds'){
+    /* 只认真的卡片：.stage-slot 是空占位，有它反而说明内容没渲染出来 */
+    const hasCards = document.querySelectorAll('#stage .post-card, #stage .ac').length > 0;
+    if (hasCards) return;
+  }
+  document.querySelectorAll('#nav button').forEach(b =>
+    b.classList.toggle('on', b.dataset.tab === tab));
+  /* 顶栏那两个（好友/会话）也参与高亮 */
+  document.querySelectorAll('.tb-act[data-tab]').forEach(b =>
+    b.classList.toggle('on', b.dataset.tab === tab));
+  state = { tab, offset:0, loading:false, done:false, communityId:null, communityName:'', lastval:null, sort:'', followUserId:null, followUserName:'', followUserAvatar:'' };
+  showBackFeeds(false);
+  feedsSnap = null;
+  const titles = { follow:'关注', feeds:'推荐', topics:'话题', news:'资讯', games:'游戏',
+                   following:'关注的游戏', pcinfo:'我的电脑', wallet:'钱包',
+                   friends:'好友', talks:'会话' };
+  $('#feedTitle').textContent = titles[tab] || '';
+  $('#headTabs').innerHTML = '';
+  $('#feedSub').textContent = '';
+  /* 分区栏只属于推荐页，其它页面一律不显示 */
+  const cw = $('#chorusWrap');
+  if (cw) cw.hidden = (tab !== 'feeds');
+  /* 关注页顶部那排「我关注的人」 */
+  const fbw = $('#followBarWrap');
+  if (fbw) fbw.hidden = (tab !== 'follow');
+  setChorusActive(null);
+  switchStage((box) => {
+    if (tab === 'follow') return renderFollowFeed(box);
+    if (tab === 'topics') return renderTopics(box);
+    if (tab === 'games') return renderGames(box);
+    if (tab === 'following') return renderFollowing(box);
+    if (tab === 'pcinfo') return renderPcInfo(box);
+    if (tab === 'wallet') return renderWallet(box);
+    if (tab === 'scontent') return renderSearchPage('link', box);
+    if (tab === 'rank') return renderRankPage(box);
+    if (tab === 'friends') return renderFriends(undefined, box);
+    if (tab === 'talks') return renderTalks(box);
+    return loadMore(box);
+  });
+}
+
+/* ── 关注（/heyboxpc/following_list）── */
+/* 关注页顶部：横排展示我关注的人，视觉沿用分区栏那套。
+   数据来自 /api/userfollow（和资料页的关注列表同一个接口）。 */
+async function renderFollowBar(){
+  const box = $('#followBar');
+  if (!box) return;
+  /* 先摆骨架，别让数据回来前是一条空边 */
+  if (!box.querySelector('.chorus-item')){
+    box.innerHTML = Array.from({ length: 6 }, () =>
+      '<div class="chorus-skel"><span class="r"></span><span class="n"></span></div>').join('');
+  }
+  try{
+    const st = await get('/api/status', 8000);
+    const uid = st && st.heybox_id;
+    if (!uid){ box.innerHTML = ''; return; }
+    const d = await get('/api/userfollow?userid=' + encodeURIComponent(String(uid)), 12000);
+    const list = arr(d.users).map(x => x.user || x).filter(u => u && (u.userid || u.user_id));
+    box.querySelectorAll('.chorus-skel').forEach(e => e.remove());
+    if (!list.length){
+      box.innerHTML = '<div class="chorus-item" style="opacity:.5;pointer-events:none">' +
+        '<span class="ring" style="display:flex;align-items:center;justify-content:center;font-size:11px">∅</span>' +
+        '<span class="nm">还没关注人</span></div>';
+      return;
+    }
+    box.innerHTML = list.map(u => {
+      const id = u.userid || u.user_id;
+      const av = u.avatar || u.avartar || '';
+      const nm = u.username || u.name || '';
+      return '<div class="chorus-item" data-follow-user="' + esc(String(id)) + '"' +
+        ' data-av="' + esc(av) + '" title="' + esc(nm) + '">' +
+        '<span class="ring">' + (av ? '<img src="' + imgU(av) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') + '</span>' +
+        '<span class="nm">' + esc(nm) + '</span></div>';
+    }).join('');
+    /* 点击头像 = 只看这个人的帖子；再点一次取消，回到全部关注。
+       原来这里是打开资料页，但用户要的是过滤帖子流。
+       长按头像（或点名字右侧的小箭头）才进资料页。 */
+    box.querySelectorAll('[data-follow-user]').forEach(el => {
+      const id = el.dataset.followUser;
+      const on = state.followUserId && String(state.followUserId) === String(id);
+      el.classList.toggle('on', !!on);
+      el.onclick = async (e) => {
+        e.stopPropagation();
+        if (!id) return;
+        const same = state.followUserId && String(state.followUserId) === String(id);
+        state.followUserId = same ? null : id;
+        state.followUserName = same ? '' : (el.querySelector('.nm') || {}).textContent || '';
+        /* 必须用 data-av 里的原始地址：img.src 已经是 /img?url=... 代理地址，
+           再交给 imgU() 会二次编码，最后 404。 */
+        state.followUserAvatar = same ? '' : (el.dataset.av || '');
+        box.querySelectorAll('[data-follow-user]').forEach(x => {
+          x.classList.toggle('on', !!state.followUserId && x.dataset.followUser === String(state.followUserId));
+        });
+        try { await renderFollowFeed(); } catch(err){}
+      };
+      /* 想要看资料页：悬停时出的小按钮 */
+      el.title = (el.querySelector('.nm') || {}).textContent + '（点击筛选帖子）';
+    });
+  }catch(e){
+    box.querySelectorAll('.chorus-skel').forEach(x => x.remove());
+    box.innerHTML = '';
+  }
+}
+window.renderFollowBar = renderFollowBar;
+
+/* 关注页：把原来「动态」面板里的订阅动态搬成独立页面。
+   数据源不变，还是 /api/subscribed（带 lastval 游标翻页），
+   订阅为空时退回「我发布的」。 */
+async function renderFollowFeed(box){
+  const stage = box || $('#stage');
+  stage.innerHTML = '<div class="spinner"></div>';
+  let lastval = state.lastval || '';
+  let total = 0;
+  let first = true;
+
+  const more = () => {
+    const old = stage.querySelector('.stage-more');
+    if (old) old.remove();
+    const b = document.createElement('button');
+    b.className = 'btn-ghost stage-more';
+    b.textContent = '加载更多';
+    b.onclick = async () => { b.disabled = true; b.textContent = '加载中…'; await load(false); };
+    /* 追加到 stage-slot 末尾，但不能塞进 .post-list —— 否则会被当成一张卡片 */
+    const slot = stage.querySelector('.stage-slot') || stage;
+    slot.appendChild(b);
+  };
+
+  const onlyUid = state.followUserId || '';
+
+  const load = async (reset) => {
+    if (reset){ lastval = ''; total = 0; stage.innerHTML = '<div class="stage-slot"></div>'; }
+    /* 选中了某个人：只看 TA 的帖子 */
+    if (onlyUid){
+      try{
+        const d = await get('/api/userposts_v2?limit=20&userid=' + encodeURIComponent(String(onlyUid)));
+        const list = arr(d.links);
+        const slot = stage.querySelector('.stage-slot') || stage;
+        const who = state.followUserName || '该用户';
+        if (list.length){
+          /* userposts_v2 不返回作者信息（都是同一个人），
+             卡片模板要读 it.user，这里补一份，否则作者名和头像都是空的。 */
+          const who = state.followUserName || '';
+          const wid = String(onlyUid);
+          const av = state.followUserAvatar || '';
+          slot.innerHTML = '<div class="post-list">' + list.map((x, i) => {
+            if (!x.user) x.user = { username: who, userid: wid, avatar: av };
+            else if (!x.user.avatar) x.user.avatar = av;
+            return card(x, i);
+          }).join('') + '</div>';
+          total = list.length;
+        }else{
+          slot.innerHTML = '<div class="empty" style="padding:40px;text-align:center">' +
+            esc(who) + ' 还没有发过帖子</div>';
+        }
+        try { watchFavour(); } catch(e){}
+        $('#feedTitle').textContent = who;
+        $('#feedSub').textContent = '';   /* 关注页不显示条数 */
+        return;
+      }catch(e){
+        const slot = stage.querySelector('.stage-slot') || stage;
+        slot.innerHTML = '<div class="empty" style="padding:40px;text-align:center">加载失败：' +
+          esc(String((e && e.message) || e)) + '</div>';
+        return;
+      }
+    }
+    /* 没选人：标题回到「关注」 */
+    $('#feedTitle').textContent = '关注';
+    try{
+      const d = await get('/api/subscribed?limit=20' + (lastval ? '&lastval=' + encodeURIComponent(lastval) : ''));
+      const list = arr(d.links);
+      lastval = d.lastval || '';
+      const slot = stage.querySelector('.stage-slot') || stage;
+      if (first && !list.length){
+        /* 订阅为空：退回我发布的 */
+        first = false;
+        try{
+          const mp = arr((await get('/api/myposts')).links);
+          slot.innerHTML = mp.length ? mp.map((x,i)=>card(x,i)).join('')
+            : '<div class="empty" style="padding:40px;text-align:center">还没有关注任何人</div>';
+          try { watchFavour(); } catch(e){}
+          return;
+        }catch(e){}
+      }
+      first = false;
+      if (list.length){
+        let pl = slot.querySelector('.post-list');
+        if (!pl){
+          slot.innerHTML = '<div class="post-list"></div>';
+          pl = slot.querySelector('.post-list');
+        }
+        pl.insertAdjacentHTML('beforeend', list.map((x,i)=>card(x, total + i)).join(''));
+        total += list.length;
+        try { watchFavour(); } catch(e){}
+      }
+      if (lastval) more();
+      else if (!total){
+        slot.innerHTML = '<div class="empty" style="padding:40px;text-align:center">还没有关注任何人</div>';
+      }
+      $('#feedSub').textContent = '';   /* 关注页不显示条数 */
+    }catch(e){
+      const slot = stage.querySelector('.stage-slot') || stage;
+      slot.innerHTML = '<div class="empty" style="padding:40px;text-align:center">加载失败：' +
+        esc(String((e && e.message) || e)) + '</div>';
+    }
+  };
+  await load(true);
+  try { await renderFollowBar(); } catch(e){}
+}
+window.renderFollowFeed = renderFollowFeed;
+
+async function renderFollowing(box){
+  const stage = box || $('#stage');
+  stage.innerHTML = '<div class="spinner"></div>';
+  try{
+    const d = await get('/api/pc?k=following');
+    if (d.need_pc_login){
+      stage.innerHTML = '<div class="notice"><b>需要 PC 端授权</b><br>' +
+        '关注列表用的是 PC 接口，到账号菜单点「再扫一次」即可。</div>';
+      return;
+    }
+    const list = arr((d.result || {}).following);
+    $('#feedSub').textContent = list.length ? list.length + ' 个' : '';
+    if (!list.length){
+      stage.innerHTML = '<div class="empty">还没有关注任何游戏</div>';
+      return;
+    }
+    stage.innerHTML = '<div class="gw-list">' + list.map(g => {
+      const name = g.name || '';
+      const pic = g.image || g.appicon || '';
+      const score = g.score || '';
+      const p = g.price || {};
+      const priceTxt = g.is_free ? '免费' : (p.current ? '¥' + p.current : '');
+      return '<div class="gw-row" data-name="' + esc(name) + '">' +
+        (pic ? '<img src="' + imgU(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') +
+        '<span class="meta">' +
+          '<span class="nm">' + esc(name) + '</span>' +
+          '<span class="sub">' +
+            (score ? '★ ' + esc(String(score)) + '　' : '') +
+            (priceTxt ? '<em class="' + (g.is_free ? 'free' : '') + '">' + esc(priceTxt) + '</em>　' : '') +
+            (g.follow_num ? fmtNum(g.follow_num) + ' 关注' : '') +
+          '</span>' +
+        '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+
+    stage.querySelectorAll('.gw-row').forEach(r => {
+      const n = r.dataset.name;
+      if (n) r.onclick = () => doSearch(n);
+    });
+  }catch(e){
+    stage.innerHTML = '<div class="notice">关注列表加载失败：' + esc(e.message) + '</div>';
+  }
+}
+
+/* ── 我的电脑（硬件评分 + 游戏运行记录）── */
+async function renderPcInfo(box){
+  const stage = box || $('#stage');
+  stage.innerHTML = '<div class="spinner"></div>';
+  try{
+    const [rt, rec] = await Promise.all([
+      get('/api/pc?k=hwrating').catch(() => ({})),
+      get('/api/pc?k=hwrecord').catch(() => ({}))
+    ]);
+    if (rt.need_pc_login){
+      stage.innerHTML = '<div class="notice"><b>需要 PC 端授权</b><br>' +
+        '本机硬件评分由 PC 客户端采集，到账号菜单点「再扫一次」即可。</div>';
+      return;
+    }
+    const info = ((rt.result || {}).hardware_info) || {};
+    const name = (rt.result || {}).computer_name || '';
+    const score = info.avg_perf_score;
+    const lvl = info.avg_perf_level || '';
+    const pct = Number(info.percentage) || 0;
+
+    let h = '<div class="pc-hero">' +
+      '<div class="pc-score"><b>' + esc(String(score == null ? '—' : score)) + '</b><span>性能分</span></div>' +
+      '<div class="pc-side">' +
+        (lvl ? '<span class="pc-lvl">' + esc(lvl) + ' 档</span>' : '') +
+        (name ? '<span class="pc-name">' + esc(name) + '</span>' : '') +
+      '</div>' +
+    '</div>';
+    if (pct){
+      h += '<div class="pc-bar"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
+           '<p class="pc-tip">性能超过 ' + pct + '% 的小黑盒用户</p>';
+    }
+
+    /* 五块硬件的明细：型号 / 分数 / 档位 / 击败百分比 */
+    const PARTS = [['cpu', 'CPU'], ['gpus', '显卡'], ['memory', '内存'],
+                   ['disks', '硬盘'], ['board', '主板']];
+    const parts = PARTS.map(([k, label]) => {
+      const p = info[k];
+      return (p && (p.show_key || p.name)) ? { label, p } : null;
+    }).filter(Boolean);
+    if (parts.length){
+      h += '<div class="s-sec">硬件明细<span>' + parts.length + '</span></div><div class="hw-list">' +
+        parts.map(({ label, p }) => {
+          const nm = p.show_key || p.name || '';
+          const full = p.name || p.match_name || nm;
+          const sc = p.perf_score;
+          const pv = p.perf_level || '';
+          const pp = Number(p.percentage) || 0;
+          return '<div class="hw-row">' +
+            '<span class="tag">' + esc(label) + '</span>' +
+            '<span class="meta">' +
+              '<span class="nm" title="' + esc(full) + '">' + esc(nm) + '</span>' +
+              '<span class="bar"><i style="width:' + Math.min(100, pp) + '%"></i></span>' +
+            '</span>' +
+            '<span class="sc">' + esc(sc == null ? '' : String(sc)) +
+              (pv ? '<i>' + esc(pv) + '</i>' : '') + '</span>' +
+          '</div>';
+        }).join('') + '</div>';
+    }
+
+    const ovs = arr((rec.result || {}).overviews);
+    h += '<div class="s-sec">游戏运行记录' + (ovs.length ? '<span>' + ovs.length + '</span>' : '') + '</div>';
+    if (ovs.length){
+      h += '<div class="pc-list">' + ovs.map(o => {
+        const gname = o.game_name || (o.game || {}).game_name || '';
+        const pic = o.game_pic || (o.game || {}).game_pic || '';
+        const cnt = o.count || o.record_count || '';
+        return '<div class="pc-row">' +
+          (pic ? '<img src="' + imgU(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') +
+          '<span class="meta"><span class="nm">' + esc(gname) + '</span>' +
+          '<span class="sub">' + (cnt ? esc(String(cnt)) + ' 次记录' : '') + '</span></span>' +
+        '</div>';
+      }).join('') + '</div>';
+    } else {
+      h += '<div class="act-empty">还没有游戏运行记录' +
+           (pct ? '' : '，这台机器还没在官方 PC 客户端上跑过游戏') + '</div>';
+    }
+    stage.innerHTML = h;
+  }catch(e){
+    stage.innerHTML = '<div class="notice">硬件信息加载失败：' + esc(e.message) + '</div>';
+  }
+}
+
+/* ── 钱包（H 币余额 + 收支流水）── */
+async function renderWallet(box){
+  const stage = box || $('#stage');
+  stage.innerHTML = '<div class="spinner"></div>';
+  try{
+    const d = await get('/api/pc?k=hcoin');
+    if (d.need_pc_login){
+      stage.innerHTML = '<div class="notice"><b>需要登录</b><br>' +
+        'H 币账户需要登录后查看。</div>';
+      return;
+    }
+    const r = d.result || {};
+    const bal = Number(r.hcoin) || 0;
+    const hist = arr(r.history);
+
+    let h = '<div class="wal-top">' +
+      '<span class="v">' + bal.toLocaleString('zh-CN') + '</span>' +
+      '<span class="u">H 币</span>' +
+    '</div>';
+    h += '<div class="s-sec">收支明细</div>';
+    if (hist.length){
+      h += '<div class="wal-list">' + hist.map(x => {
+        const inc = x.type === 'inc';
+        const v = Math.abs(Number(x.value) || 0);
+        return '<div class="wal-row">' +
+          '<span class="meta">' +
+            '<span class="nm">' + esc(x.event_desc || '') + '</span>' +
+            '<span class="tm">' + esc(x.timestamp || '') + '</span>' +
+          '</span>' +
+          '<span class="val ' + (inc ? 'inc' : 'dec') + '">' +
+            (inc ? '+' : '-') + v +
+          '</span>' +
+        '</div>';
+      }).join('') + '</div>';
+    } else {
+      h += '<div class="act-empty">还没有收支记录</div>';
+    }
+    stage.innerHTML = h;
+  }catch(e){
+    stage.innerHTML = '<div class="notice">钱包加载失败：' + esc(e.message) + '</div>';
+  }
+}
+
+/* ── 好友（导航栏 / 顶栏）：列表 + 硬件排行两个视图 ── */
+async function renderFriends(view, box){
+  view = view || 'friend';
+  const stage = box || $('#stage');
+  const VIEWS = [
+    { k: 'friend', t: '好友' },
+    { k: 'mutual', t: '互关' },
+    { k: 'follow', t: '关注' },
+    { k: 'fans',   t: '粉丝' },
+  ];
+  stage.innerHTML =
+    '<div class="fri-tabs">' +
+      VIEWS.map(v => '<button data-v="' + v.k + '" class="' + (view === v.k ? 'on' : '') + '">' +
+                     v.t + '</button>').join('') +
+    '</div><div id="friBody"><div class="spinner"></div></div>';
+  stage.querySelectorAll('.fri-tabs button').forEach(b => {
+    b.onclick = () => renderFriends(b.dataset.v);
+  });
+  const body = $('#friBody');
+  try{
+    const st = await get('/api/status', 8000);
+    const myUid = (st && st.heybox_id) || me.uid || '';
+    let users = [];
+    if (view === 'friend'){
+      /* 好友 = 聊天室好友体系。PC 的 /heyboxpc/friend/list 一律 relogin，
+         这里走 /chatroom/v2/friend/list（能通，当前 0 个也正常）。 */
+      const fl = await get('/api/friendlist', 12000);
+      users = arr(fl.friends).map(x => x.user || x);
+    } else if (view === 'mutual' || view === 'follow'){
+      const d = await get('/api/userfollow?userid=' + encodeURIComponent(String(myUid)), 15000);
+      let us = arr(d.users).map(x => x.user || x);
+      /* is_follow: 1=我关注了对方 2=对方关注我 3=互相关注 */
+      if (view === 'mutual') us = us.filter(u => Number(u.is_follow) === 3);
+      users = us;
+    } else if (view === 'fans'){
+      const d = await get('/api/userfans?userid=' + encodeURIComponent(String(myUid)), 15000);
+      users = arr(d.users).map(x => x.user || x);
+    }
+    users = users.filter(u => u && (u.userid || u.user_id));
+    $('#feedSub').textContent = users.length ? users.length + ' 人' : '';
+    if (!users.length){
+      const tips = { friend: '还没有好友', mutual: '还没有互相关注的人',
+                     follow: '还没有关注任何人', fans: '还没有粉丝' };
+      body.innerHTML = '<div class="act-empty">' + esc(tips[view] || '暂无数据') + '</div>';
+      return;
+    }
+    const REL = { 1: '已关注', 2: '粉丝', 3: '互相关注' };
+    body.innerHTML = '<div class="fr-list">' + users.map(u => {
+      const id = u.userid || u.user_id || '';
+      const av = u.avatar || u.avartar || '';
+      const nm = u.username || u.name || '';
+      const lv = (u.level_info && u.level_info.level) || u.level || 0;
+      const lvHtml = lv ? (levelBadge(lv) || '<span class="fr-lv">Lv.' + lv + '</span>') : '';
+      const got = arr(u.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
+      const bd = got.find(m => Number(m.medal_id) === 31) || got[0];
+      const bHtml = bd
+        ? '<img class="fr-cert" src="' + imgU(bd.img_url) + '" loading="lazy" alt="" title="' +
+          esc(String(bd.name || '认证')) + '" onerror="imgFallback(this)">'
+        : '';
+      const tags = (bHtml || lvHtml) ? '<span class="fr-tags">' + bHtml + lvHtml + '</span>' : '';
+      const rel = view === 'friend' ? '好友' : (REL[Number(u.is_follow)] || '');
+      return '<div class="fr-row" data-uid="' + esc(String(id)) + '">' +
+        (av ? '<img class="fr-av" src="' + imgU(av) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+            : '<div class="fr-av ph"></div>') +
+        '<div class="fr-main">' +
+          '<div class="fr-name">' + esc(nm) + tags + '</div>' +
+          (rel ? '<div class="fr-meta">' + esc(rel) + '</div>' : '') +
+        '</div><span class="fr-go">›</span>' +
+      '</div>';
+    }).join('') + '</div>';
+    body.querySelectorAll('.fr-row[data-uid]').forEach(x => {
+      const uid = x.dataset.uid;
+      if (uid) x.onclick = () => openUser(uid);
+    });
+  }catch(e){
+    body.innerHTML = '<div class="notice">加载失败：' + esc(e.message) + '</div>';
+  }
+}
+
+/* ── 会话（导航栏）── */
+function talkListHTML(d){
+  const talks = arr((d.result || {}).user_talks).filter(t => !t.hidden);
+  if (!talks.length) return { count: 0, html: '<div class="empty">还没有会话</div>' };
+  return {
+    count: talks.length,
+    html: '<div class="talk-list">' + talks.map(t => {
+      const g = t.chat_group_info || {};
+      const isGroup = t.entry === 'chat_group';
+      const name = isGroup ? (g.chat_group_name || '') : (t.remarks || t.nickname || '');
+      const pic = isGroup ? (g.chat_group_avatar || '') : (t.avatar || '');
+      const unread = Number(t.new_msg_count) || 0;
+      const tSec = t.update_time ? Math.floor(t.update_time / 1000) : 0;
+      return '<div class="talk-row" data-gid="' + esc(String(g.chat_group_id || '')) + '">' +
+        (pic ? '<img class="av' + (isGroup ? ' grp' : '') + '" src="' + imgU(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+             : '<span class="av"></span>') +
+        '<span class="meta">' +
+          '<span class="top">' +
+            '<span class="nm">' + esc(name) + '</span>' +
+            (t.is_top ? '<span class="pin">置顶</span>' : '') +
+            (tSec ? '<span class="tm">' + ts(tSec) + '</span>' : '') +
+          '</span>' +
+          '<span class="msg">' +
+            (t.is_mention ? '<em class="at">[有人@我]</em> ' : '') +
+            esc((t.last_msg || '').slice(0, 60)) +
+          '</span>' +
+        '</span>' +
+        (unread ? '<span class="badge">' + (unread > 99 ? '99+' : unread) + '</span>' : '') +
+      '</div>';
+    }).join('') + '</div>'
+  };
+}
+
+async function renderTalks(box){
+  const stage = box || $('#stage');
+  stage.innerHTML = '<div class="spinner"></div>';
+  try{
+    const d = await get('/api/pc?k=talks');
+    if (d.need_pc_login){
+      stage.innerHTML = '<div class="notice"><b>需要 PC 端授权</b><br>' +
+        '会话列表用的是 PC 接口，当前凭据调不通。到账号菜单点「再扫一次」即可。</div>';
+      return;
+    }
+    const r = talkListHTML(d);
+    $('#feedSub').textContent = r.count ? r.count + ' 个会话' : '';
+    stage.innerHTML = r.html;
+  }catch(e){
+    stage.innerHTML = '<div class="notice">会话加载失败：' + esc(e.message) + '</div>';
+  }
+}
+
+
+/* ── 好友列表（/heyboxpc/friend/list，需要 PC 授权）──
+   渲染成 HTML 供消息面板复用。返回 {ok:false, reason} 表示需要授权。 */
+function friendListHTML(d){
+  if (d.need_pc_login){
+    return {
+      ok: false,
+      html: '<div class="act-empty">好友列表用的是 PC 端接口，当前凭据调不通。<br>' +
+            '到账号菜单点「再扫一次」授权后即可查看。</div>'
+    };
+  }
+  const fs = arr((d.result || {}).friends);
+  const rooms = arr((d.result || {}).friend_room);
+  if (!fs.length && !rooms.length){
+    return { ok: true, count: 0, html: '<div class="act-empty">还没有好友</div>' };
+  }
+  let h = '';
+  if (fs.length){
+    h += '<div class="fri-list">' + fs.map(f => {
+      const u = f.user || f;
+      const uid = String(u.userid || u.user_id || u.heybox_id || '');
+      const lv = (u.level_info && u.level_info.level) || u.level || 0;
+      const online = f.state === 1;
+      return '<div class="fri-row" data-uid="' + esc(uid) + '">' +
+        (u.avatar ? '<img class="av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+                  : '<span class="av"></span>') +
+        '<span class="meta">' +
+          '<span class="nm">' + esc(u.username || u.nickname || '') +
+            (lv ? (levelBadge(lv) || '') : '') + '</span>' +
+          '<span class="st">' + (online ? '在线' : '离线') + '</span>' +
+        '</span>' +
+        (online ? '<span class="fri-dot on"></span>' : '<span class="fri-dot"></span>') +
+      '</div>';
+    }).join('') + '</div>';
+  }
+  if (rooms.length){
+    h += '<div class="ac-sec">好友房 <span>' + rooms.length + '</span></div><div class="fri-list">' +
+      rooms.map(r =>
+        '<div class="fri-row">' +
+          (r.avatar ? '<img class="av" src="' + imgU(r.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+                    : '<span class="av"></span>') +
+          '<span class="meta"><span class="nm">' + esc(r.name || r.title || '') + '</span>' +
+          '<span class="st">' + esc(r.desc || '') + '</span></span>' +
+        '</div>').join('') + '</div>';
+  }
+  return { ok: true, count: fs.length + rooms.length, html: h };
+}
+
+/* ── 事件 ─────────────────────────────────────────── */
+$$('#nav button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+async function renderTopics(box){
+  const stage = box || $('#stage');
+  stage.innerHTML='<div class="spinner"></div>';
+  try{
+    const d=await get('/api/topics'); const r=d.result||{};
+    const obj=v=>v&&typeof v==='object';
+    let all=[]; arr(r.categories).forEach(c=>obj(c)&&((c.topics||c.list||[]).forEach(t=>obj(t)&&all.push(t))));
+    if(!all.length){
+      const hot=r.latest_hot_topics;
+      if(Array.isArray(hot)) all=hot.filter(obj);
+      else if(obj(hot)) all=arr(hot.children).filter(obj);
+    }
+    stage.innerHTML=`<div class="post-list"><div class="card-block" style="padding:16px 18px">
+      <div style="display:flex;gap:7px;flex-wrap:wrap">${all.slice(0,48).map(t=>
+        `<button class="btn-ghost" data-cid="${t.topic_id||t.id}" data-cname="${esc(t.name||t.topic_name||'')}">${esc(t.name||t.topic_name||'')}</button>`).join('')}</div>
+      </div></div>`;
+    $$('#stage [data-cid]').forEach(b=>b.onclick=()=>openCommunity(b.dataset.cid,b.dataset.cname,null));
+    $('#feedSub').textContent=`${all.length} 个话题`;
+  }catch(e){ stage.innerHTML=`<div class="notice">话题加载失败：${esc(e.message)}</div>`; }
+}
+
+async function renderGames(box){
+  const stage=box||$('#stage');
+  stage.innerHTML='<div class="spinner"></div>';
+  try{
+    const d=await get('/api/game?offset=0'); const blocks=d.all_list||[];
+    let cards=[];
+    blocks.forEach(b=>arr(b.items).forEach(it=>{
+      const hc=it.header_content||{};
+      const t=hc.title||it.name||it.game_name||'';
+      const im=hc.img||hc.img_gif||it.icon||it.image||'';
+      if(t) cards.push({t,im});
+    }));
+    if(!cards.length){ stage.innerHTML='<div class="empty">暂无推荐</div>'; return; }
+    stage.innerHTML=`<div class="post-list"><div class="card-block" style="padding:14px 16px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px">
+      ${cards.map(c=>`<div>${c.im?`<img src="${imgU(c.im)}" loading="lazy" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;background:var(--surface-3)" onerror="imgFallback(this)">`:''}
+        <div style="font-size:11px;margin-top:6px;color:var(--text-2);line-height:1.4">${esc(c.t)}</div></div>`).join('')}
+      </div></div></div>`;
+    $('#feedSub').textContent=`${cards.length} 个推荐位`;
+  }catch(e){ stage.innerHTML=`<div class="notice">${esc(e.message)}</div>`; }
+}
+
+/* 胶囊内任意位置都能拖窗口 —— 用「阈值拖动」自己实现：
+   按下时不立刻移动，位移超过 4px 才判定为拖动并开始移动窗口；
+   没超过就松开，仍然是一次正常点击（按钮、搜索框照常用）。
+   不用 pywebview 的 drag-region：它是 mousedown 立即启动拖动，按钮会失效。 */
+(function capsuleDrag(){
+  const cap = document.querySelector('.topbar-inner');
+  if (!cap) return;
+  let state = 'idle';            // idle | pending | dragging
+  let sx = 0, sy = 0, wx = 0, wy = 0, dragged = false, raf = 0, nx = 0, ny = 0;
+
+  cap.addEventListener('mousedown', async (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    state = 'pending';
+    dragged = false;
+    sx = e.screenX; sy = e.screenY;
+    const api = window.pywebview && window.pywebview.api;
+    if (api && api.get_pos){
+      try { const p = await api.get_pos(); wx = p[0] || 0; wy = p[1] || 0; } catch(_) {}
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (state === 'idle') return;
+    const dx = e.screenX - sx, dy = e.screenY - sy;
+    if (state === 'pending'){
+      if (Math.hypot(dx, dy) < 4) return;
+      state = 'dragging';
+      dragged = true;
+    }
+    if (state !== 'dragging') return;
+    nx = wx + dx; ny = wy + dy;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const api = window.pywebview && window.pywebview.api;
+      if (api && api.move_to) api.move_to(nx, ny);
+    });
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (state === 'dragging'){
+      /* 拖完的那次 click 要吞掉，否则松手会误触按钮 */
+      setTimeout(() => { dragged = false; }, 0);
+    }
+    state = 'idle';
+  });
+
+  window.addEventListener('click', (e) => {
+    if (dragged){
+      e.stopPropagation();
+      e.preventDefault();
+      dragged = false;
+    }
+  }, true);
+})();
+
+/* 记录按下位置：拖动选字后松手浏览器仍会派发 click，
+   用它和 click 坐标比对，位移过大的不算点击 */
+let _downX = 0, _downY = 0;
+document.addEventListener('mousedown', e => { _downX = e.clientX; _downY = e.clientY; }, true);
+
+/* 全局点击委托 */
+document.addEventListener('click',e=>{
+  /* 动态/收藏/历史里的点赞（ac-like）—— 和卡片点赞一样，只是选择器不同 */
+  const acLike = e.target.closest && e.target.closest('.ac-like[data-like]');
+  if (acLike && !acLike.closest('.pc-foot')){
+    e.stopPropagation(); e.preventDefault();
+    if (acLike.dataset.busy) return;
+    acLike.dataset.busy = '1';
+    const lid = acLike.dataset.like;
+    const bEl = acLike.querySelector('b');
+    const oldN = Number((bEl && bEl.textContent) || 0);
+    const liked = acLike.classList.contains('on');
+    const nextN = Math.max(0, oldN + (liked ? -1 : 1));
+    if (bEl) bEl.textContent = String(nextN);
+    acLike.classList.toggle('on', !liked);
+    if (typeof playPop === 'function') playPop(acLike);
+    get('/api/like?linkid=' + encodeURIComponent(lid) + '&action=' + (liked ? 'cancel' : 'add'), 12000)
+      .then(d => { if (d && d.ok === false) throw new Error(d.msg || 'fail'); })
+      .catch(() => {
+        if (bEl) bEl.textContent = String(oldN);
+        acLike.classList.toggle('on', liked);
+        if (typeof toast === 'function') toast('操作失败');
+      })
+      .finally(() => { delete acLike.dataset.busy; });
+    return;
+  }
+  /* 列表页点赞：和收藏一样，点了不能触发卡片跳转。
+     以前这里只是个图标，压根没有点击处理。 */
+  const likeEl = e.target.closest && e.target.closest('.pc-like[data-like]');
+  if (likeEl){
+    e.stopPropagation(); e.preventDefault();
+    if (likeEl.dataset.busy) return;
+    likeEl.dataset.busy = '1';
+    const lid = likeEl.dataset.like;
+    const bEl = likeEl.querySelector('b');
+    const oldN = Number((bEl && bEl.textContent) || 0);
+    const liked = likeEl.classList.contains('on');
+    const nextN = Math.max(0, oldN + (liked ? -1 : 1));
+    if (bEl) bEl.textContent = String(nextN);
+    likeEl.classList.toggle('on', !liked);
+    playPop(likeEl);
+    get('/api/like?linkid=' + encodeURIComponent(lid) + '&action=' + (liked ? 'cancel' : 'add'), 12000)
+      .then(d => {
+        if (d && (d.ok === false)) throw new Error(d.msg || 'fail');
+        const n = Number(d && (d.up || d.count));
+        if (bEl && n > 0) bEl.textContent = String(n);
+        if (typeof toast === 'function') toast(liked ? '已取消点赞' : '已点赞');
+      })
+      .catch(err => {
+        if (bEl) bEl.textContent = String(oldN);
+        likeEl.classList.toggle('on', liked);
+        if (typeof toast === 'function') toast((err && err.message) || '点赞失败');
+      })
+      .finally(() => { delete likeEl.dataset.busy; });
+    return;
+  }
+  /* 内容标签：点了按标签文字搜内容 */
+  const ctag = e.target.closest && e.target.closest('.pc-ctag[data-ctag]');
+  if (ctag && ctag.dataset.ctag){
+    e.stopPropagation(); e.preventDefault();
+    doSearch(ctag.dataset.ctag);
+    return;
+  }
+  /* 话题：点了搜该话题 */
+  const htag = e.target.closest && e.target.closest('.pc-hashtag[data-hashtag]');
+  if (htag && htag.dataset.hashtag){
+    e.stopPropagation(); e.preventDefault();
+    doSearch(htag.dataset.hashtag);
+    return;
+  }
+  /* 分享：复制 share_url 或帖子链接 */
+  const sh = e.target.closest && e.target.closest('.pc-share[data-share], .pf-share[data-share]');
+  if (sh && sh.dataset.share){
+    e.stopPropagation(); e.preventDefault();
+    const url = sh.dataset.share;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
+      else { const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+      if (typeof toast === 'function') toast('链接已复制');
+    } catch(err){ if (typeof toast === 'function') toast('复制失败'); }
+    return;
+  }
+  /* 视频区域（封面、播放器、全屏中的控件）一律不往卡片详情跳 */
+  if(e.target.closest && (e.target.closest('.pc-video') || e.target.closest('video') || e.target.closest('.post-video'))) return;
+  const chip=e.target.closest('.pc-topic[data-topic]');
+  if(chip&&chip.dataset.topic){ e.stopPropagation(); openCommunity(chip.dataset.topic,chip.dataset.tname||chip.textContent,null,true); return; }
+  const usr=e.target.closest('[data-user]');
+  if(usr&&usr.dataset.user){ e.stopPropagation(); openUser(usr.dataset.user); return; }
+  const c=e.target.closest('.post-card[data-id]');
+  if(c){
+    /* 拖动过（选中文字、滑屏）不算点开：按下与松开的坐标差超过 6px 就跳过 */
+    if(Math.hypot(e.clientX - _downX, e.clientY - _downY) > 6) return;
+    /* 还有文字被选中时也不跳，方便复制 */
+    const sel = window.getSelection();
+    if(sel && String(sel).trim()) return;
+    openPost(c.dataset.id, c);
+  }
+});
+
+/* 滚动加载 */
+const scroller = document.querySelector('#scroller');
+const topbarEl = document.querySelector('#topbar');
+/* 滞回：下滑超过 96 才收，回到 72 以下才展开。
+   单一阈值会让顶部来回抖，搜索框宽度跟着一抽一抽的。 */
+function syncTopbar(){
+  if (!topbarEl) return;
+  const st = scroller ? scroller.scrollTop : window.scrollY;
+  const on = topbarEl.classList.contains('scrolled');
+  if (!on && st > 96) topbarEl.classList.add('scrolled');
+  else if (on && st < 72) topbarEl.classList.remove('scrolled');
+}
+
+/* 滚动：原生滚动 + rAF 节流。
+   之前这里还挂了一个 window wheel 兜底手动改 scrollTop，跟原生滚动打架，
+   每帧强制同步布局，滚起来一卡一卡的 —— 已移除。 */
+let scrollRaf = 0;
+function syncToTop(){
+  const btn = $('#toTop');
+  if (!btn) return;
+  btn.classList.toggle('show', (scroller ? scroller.scrollTop : 0) > 700);
+}
+scroller.addEventListener('scroll', () => {
+  if (scrollRaf) return;
+  scrollRaf = requestAnimationFrame(() => {
+    scrollRaf = 0;
+    syncTopbar();
+    syncToTop();
+    if (!['feeds','news','community'].includes(state.tab)) return;
+    if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 620) loadMore();
+  });
+}, { passive: true });
+if ($('#toTop')) $('#toTop').onclick = () => {
+  scroller.scrollTo({ top: 0, behavior: 'smooth' });
+};
+/* 刷新推荐：清空列表、回到顶部、重新拉第一页 */
+function refreshFeed(){
+  const st = document.querySelector('#stage');
+  state.offset = 0;
+  state.done = false;
+  state.loading = false;
+  state.forceRefresh = true;      /* 只有这个入口会真正拉新内容 */
+  state.freshSince = Date.now();
+  favCache.clear && favCache.clear();
+  if (st) st.innerHTML = '';   /* 清空即可，加载圈由 loadMore 自己插/删 */
+  scroller.scrollTo({ top: 0, behavior: 'auto' });
+  const rb = document.getElementById('feedRefresh');
+  if (rb) rb.classList.remove('hint');
+  loadMore();
+}
+const rfb = document.getElementById('feedRefresh');
+if (rfb){
+  rfb.classList.add('show');                 /* 刷新按钮常驻 */
+  rfb.onclick = () => { rfb.classList.add('spin'); setTimeout(() => rfb.classList.remove('spin'), 600); refreshFeed(); };
+}
+
+/* 快捷键 */
+const isShown = (sel) => {
+  const el = $(sel);
+  return !!(el && el.classList && el.classList.contains('show'));
+};
+document.addEventListener('keydown',e=>{
+  const ae = document.activeElement || {};
+  const inInput=['INPUT','TEXTAREA'].includes(ae.tagName);
+  if(e.key==='Escape'){
+    /* ── 统一「从最上层往下关」 ───────────────────────────
+       把所有可能打开的浮层列出来，各自带关闭函数；
+       运行时取实际的 computed z-index（面板被临时抬高过也准），
+       只关掉最上面那一个。这样不用再维护一堆 if 顺序，
+       也不会出现「ESC 关错层」。 */
+    /* 视频播放层是面板内部的子层（z-index 相对面板），不能参与全局比大小，
+       只要有它在开着就先关它 */
+    const ply = document.querySelector('#gdPlayer');
+    if (ply && ply.classList.contains('show') && typeof closeGamePlayer === 'function'){
+      return closeGamePlayer();
+    }
+    const LAYERS = [
+      ['#viewer',        () => closeViewer()],
+      ['#acctMenu',      () => { const m = $('#acctMenu'); if (m) m.classList.remove('show'); }],
+      ['#chorusModal',   () => { if (typeof closeChorusPicker === 'function') closeChorusPicker(); else $('#chorusModal').classList.remove('show'); }],
+      ['#composeModal',  () => { if (typeof closeCompose === 'function') closeCompose(); else $('#composeModal').classList.remove('show'); }],
+      ['#searchModal',   () => closeSearch()],
+      ['#loginModal',    () => closeLogin()],
+      ['#settingsModal', () => $('#settingsModal').classList.remove('show')],
+      ['#gdPlayer',      () => { if (typeof closeGamePlayer === 'function') closeGamePlayer(); }],
+      ['#gdSheet',       () => { if (typeof closeSheet === 'function') closeSheet(); }],
+      ['#postPanel',     () => closePost()],
+      ['#gamePanel',     () => closeGame()],
+      ['#userPanel',     () => closeUser()],
+      ['#actPanel',      () => closeAct()],
+    ];
+    let topFn = null, topZ = -Infinity;
+    LAYERS.forEach(([sel, fn], idx) => {
+      const el = document.querySelector(sel);
+      if (!el || !el.classList.contains('show')) return;
+      const z = parseInt(getComputedStyle(el).zIndex, 10);
+      const zz = isFinite(z) ? z : 0;
+      /* z 相同（或都没设）时，列表里靠后的算「更内层」，优先关 */
+      if (zz > topZ || (zz === topZ && idx > -1)){ topZ = zz; topFn = fn; }
+    });
+    if (topFn) return topFn();
+  }
+  if(!inInput&&(e.key==='/'||(e.ctrlKey&&e.key.toLowerCase()==='f'))){ e.preventDefault(); openSearch(); }
+  if(isShown('#viewer')){
+    if(e.key==='ArrowLeft') stepViewer(-1);
+    if(e.key==='ArrowRight') stepViewer(1);
+  }
+});
+
+/* 面板背景点击关闭 */
+$('#postBackdrop').onclick=closePost;
+$('#userBackdrop').onclick=closeUser;
+
+/* 搜索触发：输入框就在胶囊里，点它即展开面板 */
+$('#searchTrigger').onclick = openSearch;
+/* 点搜索框只聚焦，不自动弹联想面板（面板由搜索图标或输入后触发） */
+$('#topSearch').addEventListener('focus', () => { /* no-op */ });
+$('#searchModal').onclick = e => { if (e.target.id === 'searchModal') closeSearch(); };
+$('#topSearch').addEventListener('input', e => {
+  const q = e.target.value.trim();
+  clearTimeout(sTimer);
+  const open = $('#searchModal').classList.contains('show');
+  if (!q) { if (open) renderSearchIdle(); return; }
+  /* 有输入才打开面板（单纯点击不会弹），然后给联想 */
+  if (!open) openSearch();
+  sTimer = setTimeout(() => suggest(q), 240);
+});
+$('#topSearch').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+  if (e.key === 'Escape') closeSearch();
+});
+
+/* 登录 */
+if ($('#loginBtn')) $('#loginBtn').onclick = openLogin;
+if ($('#logoutBtn')) $('#logoutBtn').onclick = async () => {
+  await fetch('/api/logout'); toast('已退出登录'); setTimeout(()=>{ refreshMe(); try{ resetFavour(); }catch(e){} }, 500);   /* 不整页刷新 */
+};
+$('#loginClose').onclick=closeLogin;
+$('#qrRefresh').onclick=refreshQr;
+$('#loginModal').onclick=e=>{ if(e.target.id==='loginModal') closeLogin(); };
+
+/* 设置 */
+$('#backFeeds') && ($('#backFeeds').onclick = navBackCommunity);
+$('#chorusMore') && ($('#chorusMore').onclick = openChorusPicker);
+$('#chorusClose') && ($('#chorusClose').onclick = closeChorusPicker);
+$('#chorusModal') && ($('#chorusModal').onclick = e => { if (e.target.id === 'chorusModal') closeChorusPicker(); });
+/* 账号下拉菜单：退出登录 */
+(function(){
+  const menu = document.querySelector('#acctMenu');
+  if (!menu) return;
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#acctMenu') && !e.target.closest('#acct')) menu.classList.remove('show');
+  });
+  menu.querySelectorAll('button[data-act]').forEach(b => b.onclick = async () => {
+    const act = b.dataset.act;
+    if (act === 'logout'){
+      menu.classList.remove('show');
+      await fetch('/api/logout'); toast('已退出登录'); setTimeout(()=>{ refreshMe(); try{ resetFavour(); }catch(e){} }, 500);   /* 不整页刷新 */
+    }
+  });
+})();
+
+/* 顶栏右侧功能按钮 */
+/* 顶栏右侧：data-act 的开面板，data-tab 的切页面（好友/会话） */
+$$('.tb-act').forEach(b => {
+  b.onclick = () => {
+    if (b.dataset.tab) switchTab(b.dataset.tab);
+    else openAct(b.dataset.act, b);
+  };
+});
+
+
+if ($('#actBackdrop')) $('#actBackdrop').onclick = closeAct;
+/* 游戏卡片的成就进度：每款游戏要打一次 /api/gamestats，
+   所以做成「可见才拉」+ 并发 3 + 内存缓存，避免一次 24 个请求打满。 */
+const __achCache = new Map();
+let __achRunning = 0;
+const __achQueue = [];
+let __achObs = null;
+function achFlush(){
+  while (__achRunning < 3 && __achQueue.length){
+    const job = __achQueue.shift();
+    __achRunning++;
+    get('/api/gamestats?appid=' + encodeURIComponent(job.appid) +
+        (job.uid ? '&userid=' + encodeURIComponent(job.uid) : ''), 12000)
+      .then(r => r && typeof r.achieved === 'number' ? { a: r.achieved, t: r.total } : null)
+      .catch(() => null)
+      .then(res => {
+        __achCache.set(job.appid + ':' + (job.uid || ''), res);
+        achPaint(job.el, job.appid, job.uid, res);
+      })
+      .finally(() => { __achRunning--; achFlush(); });
+  }
+}
+function achPaint(el, appid, uid, res){
+  if (!el || !el.isConnected) return;
+  const card = el.closest('.ug-row');
+  const bar = card ? card.querySelector('.ug-bar-fill') : null;
+  if (!res || !res.t){
+    el.textContent = '';
+    if (bar) bar.style.width = '0%';
+    return;
+  }
+  const pct = Math.round(res.a / res.t * 100);
+  el.innerHTML = res.a + '/' + res.t;
+  el.title = '成就进度 ' + res.a + ' / ' + res.t + '（' + pct + '%）';
+  /* 卡片底部那条进度条 = 成就进度 */
+  if (bar) bar.style.width = Math.min(100, pct) + '%';
+}
+function watchAchievements(root, uid){
+  if (!window.IntersectionObserver) return;
+  if (!__achObs){
+    __achObs = new IntersectionObserver(list => {
+      list.forEach(x => {
+        if (!x.isIntersecting) return;
+        const el = x.target;
+        __achObs.unobserve(el);
+        const appid = el.dataset.ach;
+        if (!appid) return;
+        const ck = appid + ':' + (el.dataset.uid || '');
+        if (__achCache.has(ck)){ achPaint(el, appid, el.dataset.uid || '', __achCache.get(ck)); return; }
+        __achQueue.push({ el, appid, uid: el.dataset.uid || '' });
+        achFlush();
+      });
+    }, { root: null, rootMargin: '120px' });
+  }
+  (root || document).querySelectorAll('.ug-ach[data-ach]').forEach(el => {
+    el.dataset.uid = uid || '';
+    __achObs.observe(el);
+  });
+}
+
+/* 在线人数统一格式化：解析 "55.2万"/"57万"/8386 → 取整显示，不留小数。
+   游戏卡片和游戏详情都走这一个函数，显示规则才一致。 */
+function fmtPlayers(v){
+  if (v == null || v === '') return '';
+  let n = 0;
+  if (typeof v === 'number') n = v;
+  else {
+    const t = String(v).trim();
+    let mult = 1, body = t;
+    if (t.endsWith('万')) { mult = 10000; body = t.slice(0, -1); }
+    else if (t.endsWith('亿')) { mult = 100000000; body = t.slice(0, -1); }
+    const f = parseFloat(body);
+    n = isFinite(f) ? f * mult : 0;
+  }
+  if (!n) return '';
+  if (n >= 100000000) return Math.round(n / 1e8) + '亿';
+  if (n >= 10000) return Math.round(n / 10000) + '万';
+  return String(Math.round(n));
+}
+window.fmtPlayers = fmtPlayers;
+
+/* ══ 内置视频播放器（游戏预告片） ══════════════════════
+   Steam / 小黑盒的视频都是 HLS(m3u8)，Chromium 内核不能直接播，
+   用本地 vendored 的 hls.js 转成 MSE 喂给 <video>，不跳外部页面。 */
+let __hlsLoading = null;
+function ensureHls(){
+  if (window.Hls) return Promise.resolve(true);
+  if (__hlsLoading) return __hlsLoading;
+  __hlsLoading = new Promise((resolve) => {
+    const sc = document.createElement('script');
+    sc.src = '/static/vendor/hls.min.js';
+    sc.onload = () => resolve(!!window.Hls);
+    sc.onerror = () => resolve(false);
+    document.head.appendChild(sc);
+  });
+  return __hlsLoading;
+}
+async function playGameVideo(url, title){
+  if (!url) return;
+  let box = document.querySelector('#gdPlayer');
+  if (!box){
+    box = document.createElement('div');
+    box.id = 'gdPlayer';
+    box.className = 'gd-player';
+    box.innerHTML =
+      '<div class="gd-player-inner">' +
+        '<video class="gd-video" controls playsinline preload="metadata"></video>' +
+        '<button class="gd-player-x" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>' +
+      '</div>';
+    document.querySelector('#gamePanel').appendChild(box);
+    box.onclick = (ev) => { if (ev.target === box) box.querySelector('.gd-player-x').click(); };
+    box.querySelector('.gd-player-x').onclick = () => closeGamePlayer();
+  }
+  const v = box.querySelector('video');
+  const holder = box.querySelector('.gd-player-inner');
+  if (holder) holder.style.aspectRatio = '';     /* 先用默认 16:9 */
+  v.onloadedmetadata = () => {
+    if (holder && v.videoWidth && v.videoHeight){
+      holder.style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight;
+    }
+  };
+  box.classList.add('show');
+  if (v.__hls){ try{ v.__hls.destroy(); }catch(e){} v.__hls = null; }
+  v.removeAttribute('src');
+  const isHls = /\.m3u8(\?|$)/i.test(url);
+  if (isHls){
+    const ok = await ensureHls();
+    if (ok && window.Hls && window.Hls.isSupported()){
+      const hls = new window.Hls({ maxBufferLength: 20 });
+      hls.loadSource(url);
+      hls.attachMedia(v);
+      v.__hls = hls;
+      hls.on(window.Hls.Events.MANIFEST_PARSED, () => { v.play().catch(()=>{}); });
+    } else if (v.canPlayType('application/vnd.apple.mpegurl')){
+      v.src = url;
+      v.play().catch(()=>{});
+    } else {
+      toast('这个视频格式播不了');
+    }
+  } else {
+    v.src = url;
+    v.play().catch(()=>{});
+  }
+}
+function closeGamePlayer(){
+  const box = document.querySelector('#gdPlayer');
+  if (!box || !box.classList.contains('show')) return false;
+  const v = box.querySelector('video');
+  if (v){
+    try{ v.pause(); }catch(e){}
+    if (v.__hls){ try{ v.__hls.destroy(); }catch(e){} v.__hls = null; }
+  }
+  box.classList.remove('show');
+  return true;
+}
+window.closeGamePlayer = closeGamePlayer;
+
+window.playGameVideo = playGameVideo;
+
+/* ══ 游戏详情面板 ═════════════════════════════════════
+   数据 /api/gameinfo?appid=（/game/get_game_infos 单条） */
+async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
+  if (!fromBack){
+    window.__gameStack = window.__gameStack || [];
+    const top = window.__gameStack[window.__gameStack.length - 1];
+    if (!top || String(top.appid) !== String(appid)){
+      window.__gameStack.push({ appid: String(appid), name: name || '',
+                                online: onlineRaw == null ? '' : onlineRaw,
+                                uid: uid == null ? '' : uid });
+    }
+  }
+  if (!appid) return;
+  const panel = document.querySelector('#gamePanel');
+  const bd = document.querySelector('#gameBackdrop');
+  const inner = document.querySelector('#gamePanelInner');
+  if (!panel || !inner) return;
+  /* 层级：游戏面板盖在资料页(86)与帖子详情(90)之上，遮罩 95 */
+  panel.style.setProperty('z-index', '96', 'important');
+  if (bd) bd.style.setProperty('z-index', '95', 'important');
+  panel.classList.add('show');
+  if (bd) bd.classList.add('show');
+  inner.scrollTop = 0;               /* 换游戏时回到顶部，别停在上一个的滚动位置 */
+  inner.innerHTML = '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
+    '<svg class="ic"><use href="#i-close"/></svg></button></div>' +
+    '<div class="gd-loading"><div class="spinner"></div></div>';
+  try{
+    const d = await get('/api/gameinfo?appid=' + encodeURIComponent(appid), 15000);
+    const g = (d && d.game) || {};
+    if (!g.name){
+      inner.innerHTML = '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
+        '<svg class="ic"><use href="#i-close"/></svg></button></div>' +
+        '<div class="act-empty">没有拿到这个游戏的资料</div>';
+      return;
+    }
+    const pr = g.price || {};
+    const hp = g.heybox_price || {};
+    const disc = Number(pr.discount) || 0;
+    /* 评分块：App 显示的是「拥有这款游戏」玩家的评分人数（comment_scores 里 score_type_name=拥有），
+       不是顶层 comment_stats（那个含全部，数字会偏大） */
+    const ownScore = arr(g.comment_scores).find(x => String(x.score_type_name || '') === '拥有') || {};
+    const scoreVal = ownScore.score || g.score || '';
+    const scoreNum = Number((ownScore.comment_stats || {}).score_comment)
+      || Number((g.comment_stats || {}).score_comment) || 0;
+
+    /* menu_v2 里的开发商 / 发行商 / 系列 / DLC 数 */
+    const mv = t => {
+      const it = arr(g.menu_v2).find(x => x && String(x.type) === t);
+      return it ? String(it.value || '') : '';
+    };
+    const mvi = t => arr(g.menu_v2).find(x => x && String(x.type) === t) || {};
+    const pick = (str2, re2) => { const m2 = String(str2 || '').match(re2); return m2 ? m2[1] : ''; };
+    const devKey = String(mvi('developer').key || '');
+    const pubKey = String(mvi('publisher').key || '');
+    const frId = pick(mvi('franchise').prot, /[?&]fid=(\d+)/);
+    const devName = mv('developer');
+    const pubName = mv('publisher');
+    const frName = mv('franchise');
+    const dlcNum = mv('dlc').replace(/^查看\s*/, '').replace(/款$/, '');
+
+    /* ── 详情顶部需要的数据：分类标签 / 特性 / 数据格子 ── */
+    const chips = arr(g.common_tags).filter(x => x && x.type !== 'steam_aggre' && x.desc)
+      .map(x => String(x.desc)).slice(0, 10);
+    const aggre = arr(g.common_tags).find(x => x && x.type === 'steam_aggre') || {};
+    const feats = (() => {
+      const dl = arr(aggre.detail_list);
+      const get = n => (dl.find(x => String(x.name || '').indexOf(n) >= 0) || {}).desc || '';
+      const out = [];
+      if (get('支持中文') === '是') out.push('<span class="gd-feat ok">中文</span>');
+      const deck = get('Steam Deck');
+      if (deck && deck !== '不支持') out.push('<span class="gd-feat ok">Steam Deck</span>');
+      const ppl = get('支持人数');
+      if (ppl) out.push('<span class="gd-feat">' + esc(ppl) + '</span>');
+      const pad = get('手柄');
+      if (pad && pad !== '不支持') out.push('<span class="gd-feat">手柄</span>');
+      return out.join('');
+    })();
+    const statCells = (() => {
+      const gd = arr((g.user_num || {}).game_data);
+      if (!gd.length) return [];
+      return gd.map(x => {
+        const desc = String(x.desc || '');
+        /* value 只有数字，单位在 hb_rich_text.attrs 里（如 56.5 + 万） */
+        const attrs2 = arr((x.hb_rich_text || {}).attrs);
+        const txt2 = attrs2.length ? attrs2.map(y => String(y.text || '')).join('').trim() : '';
+        const val = txt2 || String(x.value || '');
+        const peaks = arr(x.peak_values);
+        let spark = '';
+        if (peaks.length > 2){
+          const vs = peaks.map(p => Number(p.peak_value) || 0);
+          const mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+          const W = 100, H = 26, PADT = 3;
+          /* 先做一次三点滑动平均，压掉单日毛刺，曲线才顺 */
+          const smoothV = vs.map((v, i) => {
+            const a = vs[Math.max(0, i - 1)], b = v, c = vs[Math.min(vs.length - 1, i + 1)];
+            return (a + b + c) / 3;
+          });
+          /* 纵轴留一点余量（下界取 0.9×最小、上界取 1.05×最大），
+             否则当 15 天数值只差 10% 时会被拉满整格，看着像剧烈震荡 */
+          const rawMn = Math.min.apply(null, smoothV), rawMx = Math.max.apply(null, smoothV);
+          const smn = rawMn - (rawMx - rawMn) * 0.1;
+          const smx = rawMx + (rawMx - rawMn) * 0.05;
+          const xy = smoothV.map((v, i) => [
+            (i / (smoothV.length - 1) * W),
+            (smx === smn ? H / 2 : PADT + (H - PADT) - (v - smn) / (smx - smn) * (H - PADT - PADT))
+          ]);
+          /* Catmull-Rom → 三次贝塞尔，得到圆滑曲线（不是折线） */
+          let d2 = 'M' + xy[0][0].toFixed(2) + ',' + xy[0][1].toFixed(2);
+          for (let i = 0; i < xy.length - 1; i++){
+            const p0 = xy[i - 1] || xy[i];
+            const p1 = xy[i];
+            const p2 = xy[i + 1];
+            const p3 = xy[i + 2] || p2;
+            const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+            const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+            const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+            const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+            d2 += ' C' + c1x.toFixed(2) + ',' + c1y.toFixed(2) +
+                  ' ' + c2x.toFixed(2) + ',' + c2y.toFixed(2) +
+                  ' ' + p2[0].toFixed(2) + ',' + p2[1].toFixed(2);
+          }
+          const area = d2 + ' L' + W + ',' + H + ' L0,' + H + ' Z';
+          spark = '<svg class="gd-spark" viewBox="0 0 100 ' + H + '" preserveAspectRatio="none">' +
+            '<path d="' + area + '" class="gd-spark-fill" stroke="none"/></svg>';
+        }
+        const isTrend = desc.indexOf('趋势') >= 0 && spark;
+        /* 可点开的格子：当前在线 / 史低价格 / 平均游戏时间 */
+        const tapKey = (desc.indexOf('在线') >= 0 && desc.indexOf('峰值') < 0) ? 'online'
+                     : desc.indexOf('平均游戏时间') >= 0 ? 'playtime'
+                     : desc.indexOf('史低价格') >= 0 ? 'price' : '';
+        const arrow = tapKey ? '<i class="gd-ar">▸</i>' : '';
+        return '<div class="gd-stat' + (tapKey || isTrend ? ' tap' : '') + '"' +
+          (tapKey ? ' data-sheet="' + tapKey + '"' : (isTrend ? ' data-sheet="trend"' : '')) + '>' +
+          (isTrend ? spark : '<b>' + esc(val) + '</b>') +
+          '<span>' + esc(desc) + arrow + '</span>' +
+        '</div>';
+      }).join('');
+    })();
+
+    /* 折扣剩余天数 */
+    const daysLeft = (() => {
+      const ts = Number(g.deadline_timestamp || pr.deadline_timestamp || (g.price || {}).deadline_timestamp) || 0;
+      if (!ts) return 0;
+      const d = Math.ceil((ts - Date.now() / 1000) / 86400);
+      return d > 0 ? d : 0;
+    })();
+
+    const priceHtml = g.is_free || pr.is_free
+      ? '<span class="gprice free">免费</span>'
+      : (Number(pr.current) > 0
+        ? '<span class="gprice">¥' + esc(String(pr.current)) + '</span>' +
+          (disc > 0 && pr.initial
+            ? '<span class="gprice-old">¥' + esc(String(pr.initial)) + '</span>' +
+              '<span class="gprice-off">-' + disc + '%</span>' +
+              (Number(pr.is_lowest) ? '<span class="gprice-low">史低</span>' : '')
+            : '')
+        : '');
+    /* 在线人数：没有独立接口，只能从「游戏库」那份数据带过来 */
+    const cnNum2 = (v) => {
+      if (v == null || v === '') return 0;
+      if (typeof v === 'number') return Math.round(v);
+      const t = String(v).trim();
+      let mult = 1, body = t;
+      if (t.endsWith('万')) { mult = 10000; body = t.slice(0, -1); }
+      else if (t.endsWith('亿')) { mult = 100000000; body = t.slice(0, -1); }
+      const n = parseFloat(body);
+      return isFinite(n) ? Math.round(n * mult) : 0;
+    };
+    const onlineTxt = (() => {
+      /* 详情接口自带「当前在线」（user_num.game_data，value 带 万 单位），
+         比从游戏库带过来的更准，优先用它 */
+      /* 优先用列表传进来的同一个值 —— 列表和详情本来就是两个接口，
+         数值天然会差一点；从游戏库点进来时用同一个来源，显示才一致 */
+      if (onlineRaw != null && String(onlineRaw) !== '' && fmtPlayers(onlineRaw)){
+        return fmtPlayers(onlineRaw);
+      }
+      const gd = arr((g.user_num || {}).game_data);
+      const hit = gd.find(x => String(x.desc || '').indexOf('当前在线') >= 0);
+      if (hit && hit.value){
+        /* value 只是数字（8280 就是 8280 人；4.7 万的时候
+           单位在 hb_rich_text.attrs 的第二段里），所以优先拼 attrs */
+        const attrs = arr((hit.hb_rich_text || {}).attrs);
+        const txt = attrs.length ? attrs.map(x => String(x.text || '')).join('').trim() : String(hit.value || '');
+        return fmtPlayers(txt) || txt;
+      }
+      const n = cnNum2(onlineRaw);
+      if (!n) return '';
+      return (typeof onlineRaw === 'string' && /[万亿]/.test(onlineRaw))
+        ? onlineRaw
+        : (n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '万' : String(n));
+    })();
+    /* 平台图标：优先用 platforms_list（每个平台自带 name / platf / img_url）
+       · steam → Steam 商店（用 steam_appid 拼）
+       · 其它平台（epic/xbox/psn…）→ 小黑盒商城的购买页 purchase_url
+         上游没有给各平台的官方商店链接，商城页是能跳的最准确目标 */
+    const steamUrl = g.steam_appid ? 'https://store.steampowered.com/app/' + g.steam_appid + '/' : '';
+    const buyUrl = g.purchase_url || '';
+    const plist = arr(g.platforms_list);
+    const plats = (plist.length
+      ? plist.slice(0, 4).map(pf => {
+          /* 只有 Steam 能拼出可用的商店页；purchase_url 是项目内 JSON 接口，
+             window.open 打开会显示一坨报错，所以其它平台一律不给链接 */
+          const url = pf.platf === 'steam' ? steamUrl : '';
+          const t = pf.platf === 'steam' ? '在 Steam 商店查看'
+                  : (pf.name || '') + '（暂无可用商店链接）';
+          return '<img class="gplat' + (url ? ' gplat-steam' : '') + '"' +
+            (url ? ' data-shop="' + esc(url) + '" title="' + esc(t) + '"' : '') +
+            ' src="' + imgU(pf.img_url || '') + '" loading="lazy" alt="' + esc(pf.name || '') +
+            '" onerror="imgFallback(this)">';
+        }).join('')
+      : arr(g.platforms_icon).slice(0, 4)
+          .map(u => '<img class="gplat' + (steamUrl ? ' gplat-steam' : '') + '"' +
+            (steamUrl ? ' data-shop="' + esc(steamUrl) + '" title="在 Steam 商店查看"' : '') +
+            ' src="' + imgU(u) + '" loading="lazy" alt="" onerror="imgFallback(this)">').join(''));
+    inner.innerHTML =
+      '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
+        '<svg class="ic"><use href="#i-close"/></svg></button></div>' +
+      '<div class="game-detail">' +
+        '<div class="gd-tabs">' +
+          '<button class="on" data-gtab="game">游戏</button>' +
+          '<button data-gtab="stats">统计</button>' +
+        '</div>' +
+        '<div class="gd-pane" data-pane="game">' +
+        /* ── 封面 = 媒体容器：点下面的缩略图，图/视频在封面里显示/播放 ── */
+        (() => {
+          const shots = arr(g.screenshots);
+          const cover = g.image ? imgU(g.image) : '';
+          const strip = shots.length
+            ? '<div class="gd-media-strip" id="gdStrip">' + shots.map((m, i2) => {
+                const th = m.thumbnail || m.url || '';
+                const isV = m.type === 'movie';
+                return '<div class="gd-shot' + (isV ? ' is-video' : '') + (i2 === 0 && !cover ? ' on' : '') + '"' +
+                  ' data-hero="' + esc(String(m.url || th)) + '"' +
+                  ' data-kind="' + (isV ? 'video' : 'image') + '"' +
+                  ' data-vtitle="' + esc(String(m.name || g.name || '游戏视频')) + '">' +
+                  (th ? '<img src="' + imgU(th) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+                  (isV ? '<span class="gd-play">▶</span>' : '') + '</div>';
+              }).join('') + '</div>'
+            : '';
+          if (!cover && !strip) return '';
+          return '<div class="gd-cover-card">' +
+            '<div class="gd-hero-media" id="gdHero">' +
+              (cover ? '<img class="gd-cover" src="' + cover + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+            '</div>' +
+            /* 徽章放在 hero 外面 —— 切视频时会重写 hero 的 innerHTML，放里面会被清掉 */
+            '<span class="gd-hcount" id="gdHCount">1 / ' + Math.max(1, shots.length + (cover ? 1 : 0)) + '</span>' +
+            strip +
+          '</div>';
+        })() +
+
+        /* ── 价格条（紧跟封面，对齐 App） ── */
+        '<div class="gd-pricebar">' +
+          (g.is_free || pr.is_free
+            ? '<div class="pd-main">免费</div>'
+            : '<div class="pd-main"><i>¥</i>' + esc(String(pr.current || '')) + '</div>' +
+              '<div class="pd-right">' +
+                '<div class="pd-top">' +
+                  (Number(pr.is_lowest) === 1 ? '历史最低' : '') +
+                  (daysLeft > 0 ? (Number(pr.is_lowest) === 1 ? ' ' : '') + '剩余' + daysLeft + '天' : '') +
+                '</div>' +
+                /* 只有真打折（折扣>0 且原价≠现价）才显示 -xx% 与划掉的原价，
+                   否则会出现「¥80 ¥80」这种无意义的删除线 */
+                ((Number(pr.discount) > 0 && pr.initial &&
+                  String(pr.initial) !== String(pr.current))
+                  ? '<div class="pd-bot">' +
+                      '<span class="pd-off">-' + esc(String(pr.discount)) + '%</span>' +
+                      '<s class="pd-was">¥' + esc(String(pr.initial)) + '</s>' +
+                    '</div>'
+                  : '') +
+              '</div>') +
+          '<button class="pd-btn" id="gdToPrice">全区价格/趋势 ▸</button>' +
+        '</div>' +
+
+        /* ── 标题区：名称 / 英文名 / 评分块 ── */
+        '<div class="gd-titleblk">' +
+          '<div class="gd-tl">' +
+            '<h1>' + esc(String(g.name || name || '')) + '</h1>' +
+            (g.name_en ? '<div class="gd-en">' + esc(String(g.name_en)) + '</div>' : '') +
+          '</div>' +
+          (g.score ? '<div class="gd-scorebox"><b>' + esc(String(scoreVal || g.score)) + '</b>' +
+            '<span>' + (scoreNum >= 10000
+              ? (scoreNum / 10000).toFixed(1).replace(/\.0$/, '') + '万人评分'
+              : String(scoreNum || '') + '人评分') + '</span></div>' : '') +
+        '</div>' +
+
+        /* ── 平台图标 + 特性（中文 / 人数 / 手柄 / Steam Deck） ── */
+        '<div class="gd-platrow">' + plats + feats + '</div>' +
+
+        /* ── 分类标签 ── */
+        (chips.length ? '<div class="gd-tagchips">' + chips.map(c =>
+            '<span class="gd-chip">' + esc(c) + '</span>').join('') + '</div>' : '') +
+
+        /* ── 数据格子 2×4 ── */
+                (statCells ? '<div class="gd-statgrid">' + statCells + '</div>' : '') +
+
+        /* ── 游戏简介 + 获奖 ── */
+        (g.about_the_game
+          ? '<div class="gd-sec"><div class="gd-sec-t">游戏简介</div>' +
+            (arr(g.game_award).length
+              ? '<div class="gd-awards">' + arr(g.game_award).map(a =>
+                  '<div class="gd-award">' +
+                    '<svg viewBox="0 0 24 24" class="gd-award-ic"><path d="M6 3h12v5a6 6 0 0 1-12 0V3z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 18h6M12 14v4" stroke="currentColor" stroke-width="1.4"/></svg>' +
+                    '<span class="d">' + esc(String(a.desc || '')) + '</span>' +
+                    '<b>' + esc(String(a.detail_name || '')) + '</b>' +
+                  '</div>').join('') + '</div>' : '') +
+            '<p class="gd-about" data-fold="1">' + emojiText(esc(String(g.about_the_game))) + '</p>' +
+            '<button class="gd-more">展开全部</button></div>' : '') +
+
+        /* ── 信息两列 ── */
+        '<div class="gd-info2">' +
+          (g.release_date ? '<div class="i2"><span>发布时间</span><b>' + esc(String(g.release_date)) + '</b></div>' : '') +
+          (devName ? '<div class="i2"><span>开发商</span><b class="tap" data-sheet="dev" data-k="' + esc(devName) +
+            '" data-dv="' + esc(devKey) + '" data-dvpub="' + esc(pubKey) + '">' + esc(devName) + ' ›</b></div>' : '') +
+          (pubName ? '<div class="i2"><span>发行商</span><b class="tap" data-sheet="pub" data-k="' + esc(pubName) +
+            '" data-dv="' + esc(pubKey) + '">' + esc(pubName) + ' ›</b></div>' : '') +
+          (frName ? '<div class="i2"><span>系列</span><b class="tap" data-sheet="fr" data-k="' + esc(frName) +
+            '" data-fid="' + esc(frId) + '">' + esc(frName) + ' ›</b></div>' : '') +
+          /* 发行商下面是 DLCs，系列下面是媒体评分（与 App 版式一致） */
+          '<div class="i2"><span>DLCs</span><b class="tap" data-sheet="dlc">' +
+            (dlcNum ? '查看 DLC ›' : '无') + '</b></div>' +
+          '<div class="i2" id="gdMcCell"><span>媒体评分</span><b class="mcv tap" data-sheet="mc">…</b></div>' +
+        '</div>' +
+
+        /* ── 网络延迟预估（数据来自 /proxy/game_rtt_info） ── */
+
+        /* ── 游戏评价（评分统计 + 评价列表） ─────────── */
+        '<div class="gd-sec gd-review" id="gdReview">' +
+          '<div class="gv-head">' +
+            '<span class="gv-title">游戏评价</span>' +
+            '<div class="gv-drop gv-scope" data-f="comtype">' +
+              '<span class="gv-chip" id="gvScope">拥有 ▾</span>' +
+              '<div class="gv-menu" hidden>' +
+                '<div class="it on" data-v="">全部</div>' +
+                '<div class="it" data-v="1">拥有（玩过）</div>' +
+                '<div class="it" data-v="0">想玩</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="gv-tabs" id="gvTabs">' +
+              '<button class="on" data-t="stat">评分统计</button>' +
+              '<button data-t="impress">印象评分</button>' +
+              '<button data-t="trend">评分趋势</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="gv-score">' +
+            '<div class="gv-big"><b>' + esc(String(scoreVal || g.score || '')) + '</b>' +
+              '<span>' + (scoreNum >= 10000 ? (scoreNum / 10000).toFixed(1).replace(/\.0$/, '') + '万人评分'
+                                             : String(scoreNum || '') + '人评分') + '</span></div>' +
+            '<div class="gv-stars">' + [5,4,3,2,1].map(n => {
+              const v = Number(((g.comment_stats || {})['star_' + n]) || 0);
+              return '<div class="gv-star"><span class="s">' +
+                '<i class="on"></i>'.repeat(n) + '<i></i>'.repeat(5 - n) + '</span>' +
+                '<span class="b"><i style="width:' + Math.min(100, v) + '%"></i></span></div>';
+            }).join('') + '</div>' +
+          '</div>' +
+          '<div class="gv-publish" id="gvPublish">' +
+            '<div class="t">点击发布评价</div>' +
+            '<div class="st">' + '<span></span>'.repeat(5) + '</div>' +
+          '</div>' +
+          '<div class="gv-pane" id="gvImpress" hidden></div>' +
+          '<div class="gv-pane" id="gvTrend" hidden></div>' +
+          '<div class="gv-sorts" id="gvSorts">' +
+            '<button class="on" data-sort="recommend">推荐</button>' +
+            '<button data-sort="new">最新</button>' +
+            '<button data-sort="useful">有用</button>' +
+          '</div>' +
+          '<div class="gv-filters" id="gvFilters">' +
+            '<div class="gv-drop" data-f="score"><span class="gv-chip">评分 <b>全部</b> ▾</span>' +
+              '<div class="gv-menu" hidden>' +
+                [['0','全部'],['5','5 星'],['4','4 星'],['3','3 星'],['2','2 星'],['1','1 星']].map(
+                  ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
+                ).join('') +
+              '</div></div>' +
+            '<div class="gv-drop" data-f="time"><span class="gv-chip">发布时间 <b>全部</b> ▾</span>' +
+              '<div class="gv-menu" hidden>' +
+                [['0','全部'],['7','最近 7 天'],['30','最近 30 天'],['180','半年内'],['365','一年内']].map(
+                  ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
+                ).join('') +
+              '</div></div>' +
+            '<div class="gv-drop" data-f="hot"><span class="gv-chip">评价热度 <b>全部</b> ▾</span>' +
+              '<div class="gv-menu" hidden>' +
+                [['0','全部'],['100','有用 ≥ 100'],['500','有用 ≥ 500'],['1000','有用 ≥ 1000']].map(
+                  ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
+                ).join('') +
+              '</div></div>' +
+            '<div class="gv-drop" data-f="len"><span class="gv-chip">评价长度 <b>全部</b> ▾</span>' +
+              '<div class="gv-menu" hidden>' +
+                [['0','全部'],['short','短评（<50 字）'],['mid','中等（50~200 字）'],['long','长评（>200 字）']].map(
+                  ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
+                ).join('') +
+              '</div></div>' +
+          '</div>' +
+          '<div id="gvList"><div class="spinner"></div></div>' +
+        '</div>' +
+
+        /* ── 最新活动 ─────────────────────────── */
+        (g.latest_event && g.latest_event.title
+          ? '<div class="gd-sec"><div class="gd-sec-t">最新动态</div>' +
+            '<div class="gd-event" data-link="' + esc(String(g.latest_event.link_id || '')) + '">' +
+              '<div class="t">' + esc(String(g.latest_event.title || '')) + '</div>' +
+              '<div class="m">' + esc(String(((g.latest_event.user || {}).username) || '')) +
+                ' · ' + ts(g.latest_event.create_at || 0) +
+                ' · ' + Number(g.latest_event.comment_num || 0) + ' 评论</div>' +
+            '</div></div>' : '') +
+
+        '</div>' +   /* /game pane */
+        '<div class="gd-pane" data-pane="stats" hidden>' +
+          '<div id="gdStats"><div class="gd-loading"><div class="spinner"></div></div></div>' +
+          '<div id="gdExtraStats"></div>' +
+        '</div>' +
+      '</div>';
+    /* Steam 图标 → 商店页（WebView 里用系统浏览器打开，避免把应用导航走） */
+    inner.scrollTop = 0;
+    /* 游戏 / 统计 页签切换 */
+    inner.querySelectorAll('.gd-tabs button').forEach(b => {
+      b.onclick = () => {
+        inner.querySelectorAll('.gd-tabs button').forEach(x => x.classList.toggle('on', x === b));
+        const want = b.dataset.gtab;
+        inner.querySelectorAll('.gd-pane').forEach(pn => {
+          pn.hidden = pn.dataset.pane !== want;
+        });
+        inner.scrollTop = 0;
+      };
+    });
+    /* 查看玩家统计 → 切到统计页签 */
+    (() => {
+      const b = inner.querySelector('#gdToStats');
+      if (!b) return;
+      b.onclick = () => {
+        const t = inner.querySelector('.gd-tabs button[data-gtab="stats"]');
+        if (t) t.click();
+      };
+    })();
+
+    /* ── 底部上滑面板（点信息行里的开发商/发行商/系列/DLCs/媒体评分） ── */
+    (() => {
+      const host = document.querySelector('#gamePanel');
+      if (!host) return;
+      let sheet = host.querySelector('#gdSheet');
+      if (!sheet){
+        sheet = document.createElement('div');
+        sheet.id = 'gdSheet';
+        sheet.className = 'gd-sheet';
+        sheet.innerHTML =
+          '<div class="gd-sheet-back"></div>' +
+          '<div class="gd-sheet-body"><div class="gd-sheet-bar">' +
+            '<span class="t"></span><button class="x" title="关闭">×</button>' +
+          '</div><div class="gd-sheet-cnt"></div></div>';
+        host.appendChild(sheet);
+        sheet.querySelector('.gd-sheet-back').onclick = () => closeSheet();
+        sheet.querySelector('.x').onclick = () => closeSheet();
+      }
+      const titleEl = sheet.querySelector('.t');
+      const cntEl = sheet.querySelector('.gd-sheet-cnt');
+
+      window.closeSheet = () => {
+        sheet.classList.remove('show');
+      };
+      const openSheet = (title) => {
+        titleEl.textContent = title;
+        const oldVer = sheet.querySelector('.gd-sheet-bar .pr-verwrap');
+        if (oldVer) oldVer.remove();
+        cntEl.innerHTML = '<div class="spinner"></div>';
+        sheet.classList.add('show');
+        cntEl.scrollTop = 0;
+      };
+      const fail = (msg) => { cntEl.innerHTML = '<div class="empty" style="padding:24px 0">' + esc(msg) + '</div>'; };
+
+      const priceHtml2 = x => {
+        if (x.free) return '<span class="sh-free">免费</span>';
+        if (!x.now) return '';
+        return '<span class="sh-price">¥' + esc(String(x.now)) + '</span>' +
+          (x.disc ? '<span class="sh-off">-' + x.disc + '%</span>' : '') +
+          (x.was && x.disc ? '<s>¥' + esc(String(x.was)) + '</s>' : '');
+      };
+      const scoreHtml = sc => {
+        const n = Number(sc);
+        if (!n) return '<span class="sh-noscore">暂无评分</span>';
+        const cls = n >= 9 ? 'a' : n >= 8 ? 'b' : 'c';
+        return '<span class="sh-score ' + cls + '">' + esc(String(sc)) + '</span>';
+      };
+
+      /* ── DLC ── */
+      const showDlc = async () => {
+        openSheet('DLC');
+        try {
+          const d = await get('/api/gamedlc?appid=' +
+            encodeURIComponent(String(g.steam_appid || g.appid || appid)), 20000);
+          const list = arr(d && d.dlcs);
+          if (!list.length){
+            return fail(dlcNum
+              ? '小黑盒标注了 ' + dlcNum + ' 款 DLC，但 Steam 没有给出 DLC 明细（这类通常是同系列版本包）'
+              : '这款游戏没有 DLC');
+          }
+          titleEl.textContent = 'DLC · ' + list.length + ' 款';
+          const listed = list.length;
+          const claimed = Number(String(dlcNum || '').replace(/\D/g, '')) || 0;
+          cntEl.innerHTML = '<div class="sh-list">' + list.map(x => {
+            const pr2 = x.price || {};
+            const off = Number(pr2.discount) || 0;
+            return '<div class="sh-row" data-gid="' + esc(String(x.appid)) + '" data-gn="' + esc(String(x.name)) + '">' +
+              (x.image ? '<img src="' + imgU(x.image) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+              '<div class="in"><div class="nm">' + esc(String(x.name)) + '</div>' +
+              '<div class="sub">' + (x.score ? esc(String(x.score)) + ' 分' : '') + '</div></div>' +
+              '<div class="pr">' + (Number(pr2.current) > 0
+                ? '<span class="sh-price">¥' + esc(String(pr2.current)) + '</span>' : '') +
+                (off ? '<span class="sh-off">-' + off + '%</span>' : '') + '</div></div>';
+          }).join('') + '</div>';
+          if (claimed > listed){
+            cntEl.insertAdjacentHTML('beforeend',
+              '<div class="dlc-note">小黑盒标注 ' + claimed + ' 款，其中 ' +
+              (claimed - listed) + ' 款是单独售卖内容（升级包 / 通行证等），' +
+              'Steam 接口没有把它们列进 DLC 明细</div>');
+          }
+          cntEl.querySelectorAll('.sh-row[data-gid]').forEach(el => {
+            el.onclick = () => { closeSheet(); openGame(el.dataset.gid, el.dataset.gn, '', false, uid); };
+          });
+        } catch (e) { fail('DLC 加载失败'); }
+      };
+
+      /* ── 媒体评分 ── */
+      const showMc = async () => {
+        openSheet('媒体评分');
+        try {
+          const d = await get('/api/mc?appid=' +
+            encodeURIComponent(String(g.steam_appid || g.appid || appid)), 15000);
+          if (!d || !d.score) return fail('这款游戏没有媒体评分');
+          const tt = (d.pos + d.neu + d.neg) || 1;
+          const pc = n => Math.round(n / tt * 100);
+          const revs = arr(d.reviews);
+          cntEl.innerHTML =
+            '<div class="mc-head"><span class="logo">Ⓜ</span><b>Metacritic</b></div>' +
+            '<div class="mc-sum">' +
+              '<div class="big">' + esc(String(d.score)) + '<span>' + d.total + '家媒体汇总</span></div>' +
+              '<div class="bars">' +
+                [['好评', pc(d.pos), 'p'], ['中评', pc(d.neu), 'n'], ['差评', pc(d.neg), 'g']].map(([lb, v, cls]) =>
+                  '<div class="brow"><span class="lb">' + lb + '</span>' +
+                  '<span class="track"><i class="' + cls + '" style="width:' + v + '%"></i></span>' +
+                  '<b>' + v + '%</b></div>').join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="mc-thead"><span></span><span>媒体名称</span><span>评分</span><span>发布时间</span><span></span></div>' +
+            '<div class="mc-list">' + revs.map(r2 =>
+              '<div class="mc-item">' +
+                '<div class="mc-line">' +
+                  (r2.icon ? '<img src="' + imgU(r2.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+                  '<span class="nm">' + esc(String(r2.media || '媒体')) + '</span>' +
+                  '<b class="sc">' + esc(String(r2.score)) + '<i>/100</i></b>' +
+                  '<span class="dt">' + (() => {
+                    const dv2 = String(r2.date || '');
+                    if (/^\d{9,}$/.test(dv2)){
+                      const t2 = new Date(Number(dv2) * 1000);
+                      return t2.getFullYear() + '.' + String(t2.getMonth() + 1).padStart(2, '0') + '.' +
+                             String(t2.getDate()).padStart(2, '0');
+                    }
+                    return esc(dv2);
+                  })() + '</span>' +
+                  '<span class="ar">⌄</span>' +
+                '</div>' +
+                '<div class="mc-txt" hidden>' +
+                  emojiText(esc(String(r2.text || r2.text_en || '（暂无译文）'))) +
+                  (r2.text_en ? '<div class="en">' + esc(String(r2.text_en)) + '</div>' : '') +
+                '</div>' +
+              '</div>').join('') + '</div>' +
+            (revs.length < Number(d.total)
+              ? '<div class="mc-note">共 ' + d.total + ' 家媒体，接口可返回 ' + revs.length + ' 条</div>'
+              : '');
+          cntEl.querySelectorAll('.mc-item').forEach(it => {
+            const txt = it.querySelector('.mc-txt');
+            const ar = it.querySelector('.ar');
+            it.querySelector('.mc-line').onclick = () => {
+              txt.hidden = !txt.hidden;
+              ar.textContent = txt.hidden ? '⌄' : '⌃';
+            };
+          });
+        } catch (e) { fail('媒体评分加载失败'); }
+      };
+
+      /* 品牌主色：优先用接口给的色值，没有就从 logo 里取最饱和的主色 */
+      const brandColor = (hex, logo) => new Promise(res => {
+        const norm = v => {
+          const t = String(v || '').trim();
+          if (/^#?[0-9a-fA-F]{6}$/.test(t)) return t[0] === '#' ? t : '#' + t;
+          if (/^#?[0-9a-fA-F]{3}$/.test(t)){
+            const h2 = t.replace('#', '');
+            return '#' + h2[0] + h2[0] + h2[1] + h2[1] + h2[2] + h2[2];
+          }
+          return '';
+        };
+        const given = norm(hex);
+        if (given) return res(given);
+        if (!logo) return res('');
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try{
+            const N = 24;
+            const cv = document.createElement('canvas');
+            cv.width = N; cv.height = N;
+            const cx = cv.getContext('2d');
+            cx.drawImage(img, 0, 0, N, N);
+            const px = cx.getImageData(0, 0, N, N).data;
+            let best = null, bestScore = -1;
+            for (let i = 0; i < px.length; i += 4){
+              const r2 = px[i], g2 = px[i + 1], b2 = px[i + 2], a2 = px[i + 3];
+              if (a2 < 128) continue;
+              const mx2 = Math.max(r2, g2, b2), mn2 = Math.min(r2, g2, b2);
+              const sat = mx2 === 0 ? 0 : (mx2 - mn2) / mx2;
+              const lum = (r2 * 0.299 + g2 * 0.587 + b2 * 0.114) / 255;
+              if (lum > 0.94 || lum < 0.06) continue;
+              const score = sat * 0.8 + (1 - Math.abs(lum - 0.45)) * 0.2;
+              if (score > bestScore){ bestScore = score; best = [r2, g2, b2]; }
+            }
+            if (!best) return res('');
+            const hx = n2 => n2.toString(16).padStart(2, '0');
+            res('#' + hx(best[0]) + hx(best[1]) + hx(best[2]));
+          } catch (e){ res(''); }
+        };
+        img.onerror = () => res('');
+        img.src = logo;
+      });
+
+      /* ── 开发商 / 发行商 / 系列 ── */
+      const showFirm = async (kind, name, dv, fid) => {
+        const label = kind === 'dev' ? '开发商' : kind === 'pub' ? '发行商' : '系列';
+        const isFr = kind === 'fr';
+        openSheet(label + ' · ' + name);
+        try {
+          const qs = dv ? '&dvpid=' + encodeURIComponent(dv) : (fid ? '&fid=' + encodeURIComponent(fid) : '');
+          if (!qs){
+            /* 有些厂商（如 Team Jade）小黑盒没给 dvpid，prot 也是空的：
+               退化成「当前游戏 + 同发行商的其他作品」 */
+            const pubDv = arguments[4] || '';
+            let extra = [];
+            if (pubDv){
+              try{
+                const pd = await get('/api/firm?_=3&dvpid=' + encodeURIComponent(pubDv), 20000);
+                extra = arr(pd && pd.games);
+              } catch (e){ extra = []; }
+            }
+            const cur = { appid: String(g.steam_appid || g.appid || appid), name: String(g.name || name),
+                          image: g.image || g.header_image || cover || '', score: String(g.score || ''),
+                          free: !!g.is_free, now: String((g.price || {}).current || ''),
+                          was: String((g.price || {}).initial || ''), disc: Number((g.price || {}).discount) || 0 };
+            cntEl.innerHTML =
+              '<div class="firm-head"><div class="row"><div class="info">' +
+                '<div class="nm">' + esc(name) + '</div>' +
+                '<div class="ds">小黑盒没有给这家厂商单独的详情页</div>' +
+              '</div></div></div>' +
+              '<div class="fr-count">当前游戏</div><div class="fr-list" id="fbList"></div>' +
+              (extra.length ? '<div class="fr-count" style="margin-top:14px">同发行商作品</div>' +
+                '<div class="fr-list" id="fbList2"></div>' : '');
+            const mk = x2 =>
+              '<div class="fr-row" data-gid="' + esc(String(x2.appid)) + '" data-gn="' + esc(String(x2.name)) + '">' +
+                '<div class="cov">' + (x2.image ? '<img src="' + imgU(x2.image) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') + '</div>' +
+                '<div class="in"><div class="nm">' + esc(String(x2.name)) + '</div>' +
+                  '<div class="pr">' + priceHtml2(x2) + '</div></div>' + scoreHtml(x2.score) + '</div>';
+            const l1 = cntEl.querySelector('#fbList');
+            l1.innerHTML = mk(cur);
+            if (extra.length) cntEl.querySelector('#fbList2').innerHTML = extra.map(mk).join('');
+            cntEl.querySelectorAll('[data-gid]').forEach(el => {
+              if (!el.dataset.gid) return;
+              el.onclick = () => { closeSheet(); openGame(el.dataset.gid, el.dataset.gn, '', false, uid); };
+            });
+            return;
+          }
+          const d = await get('/api/firm?_=1' + qs, 15000);
+          const games = arr(d && d.games);
+          const brand = await brandColor(d.color, d.logo);
+          const head =
+            '<div class="firm-head' + (isFr ? ' fr' : '') + '"' +
+              (brand ? ' style="--brand:' + esc(brand) + '"' : '') + '>' +
+              (d.bg ? '<div class="bg" style="background-image:url(' + esc(imgU(d.bg)) + ')"></div>' : '') +
+              '<div class="row">' +
+                (d.logo ? '<img class="logo" src="' + esc(imgU(d.logo)) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+                '<div class="info"><div class="nm">' + esc(String(d.name || name)) + '</div>' +
+                  (d.desc && !isFr ? '<div class="ds">' + esc(String(d.desc)) + '</div>' : '') +
+                  (d.follows ? '<div class="fs">' + Number(d.follows).toLocaleString() + ' 关注者</div>' : '') +
+                '</div>' +
+              '</div>' +
+            '</div>';
+
+          /* 竖版封面：Steam 的 library_600x900，取不到再用横向图 */
+          const vert = x => (/^\d+$/.test(String(x.appid))
+            ? 'https://steamcdn-a.akamaihd.net/steam/apps/' + x.appid + '/library_600x900.jpg'
+            : (x.image || ''));
+
+          const rowHtml = x =>
+            '<div class="fr-row" data-gid="' + esc(String(x.appid)) + '" data-gn="' + esc(String(x.name)) + '">' +
+              '<div class="cov">' +
+                (x.image ? '<img src="' + imgU(x.image) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+                (x.disc ? '<span class="off">-' + x.disc + '%</span>' : '') +
+              '</div>' +
+              '<div class="in"><div class="nm">' + esc(String(x.name)) + '</div>' +
+                '<div class="pr">' + priceHtml2(x) + '</div></div>' +
+              scoreHtml(x.score) +
+            '</div>';
+
+          const renderList = (el, list, emptyMsg) => {
+            el.innerHTML = list.length ? list.map(rowHtml).join('')
+              : '<div class="empty" style="padding:20px 0">' + esc(emptyMsg) + '</div>';
+            el.querySelectorAll('[data-gid]').forEach(x2 => {
+              if (!x2.dataset.gid) return;
+              x2.onclick = () => { closeSheet(); openGame(x2.dataset.gid, x2.dataset.gn, '', false, uid); };
+            });
+          };
+
+          if (isFr){
+            cntEl.innerHTML = head +
+              '<div class="fr-count">' + (Number(d.total) || games.length) + ' 款游戏</div>' +
+              '<div class="fr-list" id="frList"></div>';
+            renderList(cntEl.querySelector('#frList'), games, '暂无游戏');
+          } else {
+            /* 精选：全部横向铺开（竖版封面） */
+            const picks = arr(d.recommend).length ? arr(d.recommend) : games.slice(0, 6);
+            cntEl.innerHTML = head +
+              '<div class="firm-sub">精选</div>' +
+              '<div class="firm-cards">' + picks.map(x =>
+                '<div class="fcard" data-gid="' + esc(String(x.appid)) + '" data-gn="' + esc(String(x.name)) + '">' +
+                  '<div class="cv">' +
+                    '<img src="' + esc(imgU(vert(x))) + '" loading="lazy" alt="" ' +
+                      'onerror="this.src=\'' + esc(imgU(x.image || '')) + '\'">' +
+                    '<div class="shade"></div>' +
+                    '<div class="ov"><div class="nm">' + esc(String(x.name)) + '</div>' +
+                      '<div class="pr">' + priceHtml2(x) + '</div></div>' +
+                    scoreHtml(x.score) +
+                  '</div>' +
+                  (x.tags && x.tags.length ? '<div class="tg">' + esc(x.tags.join(' | ')) + '</div>' : '') +
+                '</div>').join('') + '</div>' +
+              '<div class="firm-tabs" id="firmTabs">' +
+                [['all', '全部'], ['discount', '折扣'], ['newest', '即将推出']].map(([k2, lb], i2) =>
+                  '<button class="' + (i2 === 0 ? 'on' : '') + '" data-f="' + k2 + '">' + lb + '</button>').join('') +
+              '</div>' +
+              '<div class="firm-list" id="firmList"></div>';
+
+            const listEl = cntEl.querySelector('#firmList');
+            /* 接口按官方 sort key 再拉一次（service 端目前忽略该参数，所以再本地兜底过滤） */
+            const loadTab = async (f, btn) => {
+              cntEl.querySelectorAll('#firmTabs button').forEach(x2 => x2.classList.toggle('on', x2 === btn));
+              listEl.innerHTML = '<div class="spinner"></div>';
+              let list = games;
+              try{
+                const qs2 = (dv ? '&dvpid=' + encodeURIComponent(dv) : '') +
+                            '&sort=' + encodeURIComponent(f);
+                const dd = await get('/api/firm?_=2' + qs2, 20000);
+                if (arr(dd && dd.games).length) list = arr(dd.games);
+              } catch (e){ list = games; }
+              if (f === 'discount') list = list.filter(x => x.disc > 0);
+              if (f === 'newest') list = list.filter(x => !x.free && !x.now);
+              renderList(listEl, list,
+                f === 'discount' ? '暂无可折扣的游戏' : f === 'newest' ? '暂无即将推出的游戏' : '暂无作品');
+            };
+            loadTab('all', cntEl.querySelector('#firmTabs button'));
+            cntEl.querySelectorAll('#firmTabs button').forEach(b => {
+              b.onclick = () => loadTab(b.dataset.f, b);
+            });
+            cntEl.querySelectorAll('.fcard[data-gid]').forEach(el => {
+              if (!el.dataset.gid) return;
+              el.onclick = () => { closeSheet(); openGame(el.dataset.gid, el.dataset.gn, '', false, uid); };
+            });
+          }
+          /* 简介展开/收起 */
+          const ds = cntEl.querySelector('.firm-head .ds');
+          if (ds && ds.scrollHeight > ds.clientHeight + 2){
+            const b = document.createElement('button');
+            b.className = 'ds-toggle';
+            b.textContent = '展开';
+            b.onclick = () => {
+              const on = ds.classList.toggle('open');
+              b.textContent = on ? '收起' : '展开';
+            };
+            ds.insertAdjacentElement('afterend', b);
+          }
+        } catch (e) { fail('加载失败'); }
+      };
+
+      /* ── 当前在线统计 ── */
+      const showOnline = () => {
+        openSheet('当前在线统计');
+        const gd = arr((g.user_num || {}).game_data);
+        const pick = d2 => gd.find(x => String(x.desc || '').indexOf(d2) >= 0) || {};
+        const txt = x => {
+          const a2 = arr((x.hb_rich_text || {}).attrs);
+          return a2.length ? a2.map(y => String(y.text || '')).join('') : String(x.value || '');
+        };
+        const cur = pick('当前在线');
+        const peak = pick('峰值');
+        const trend = gd.find(x => String(x.desc || '').indexOf('趋势') >= 0) || {};
+        const pv = arr(trend.peak_values).map(p2 => ({ t: Number(p2.time) || 0, v: Number(p2.peak_value) || 0 }));
+        if (!pv.length) return fail('没有在线数据');
+        const mn = Math.min.apply(null, pv.map(p2 => p2.v));
+        const mx = Math.max.apply(null, pv.map(p2 => p2.v));
+        const W = 100, H = 46;
+        const pts = pv.map((p2, i2) => [
+          i2 / (pv.length - 1) * W,
+          mx === mn ? H / 2 : 4 + (H - 8) - (p2.v - mn) / (mx - mn) * (H - 8)
+        ]);
+        let d3 = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
+        for (let i2 = 1; i2 < pts.length; i2++){
+          const p0 = pts[i2 - 1], p1 = pts[i2];
+          const cx = (p0[0] + p1[0]) / 2;
+          d3 += ' C' + cx.toFixed(1) + ',' + p0[1].toFixed(1) + ' ' + cx.toFixed(1) + ',' + p1[1].toFixed(1) +
+                ' ' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1);
+        }
+        const area = d3 + ' L' + W + ',' + H + ' L0,' + H + ' Z';
+        const fmt = n2 => n2 >= 10000 ? (n2 / 10000).toFixed(1) + '万' : String(n2);
+        cntEl.innerHTML =
+          '<div class="st-hero">' +
+            '<div class="big">' + esc(txt(cur) || '-') + '<span>当前在线</span></div>' +
+            '<div class="side">' +
+              '<div class="row"><span>今日峰值</span><b>' + fmt(pv[pv.length - 1].v) + '</b></div>' +
+              '<div class="row"><span>15 日最高</span><b>' + fmt(mx) + '</b></div>' +
+              '<div class="row"><span>15 日最低</span><b>' + fmt(mn) + '</b></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="st-title">15 日在线趋势</div>' +
+          '<div class="st-chart"><svg viewBox="0 0 100 ' + H + '" preserveAspectRatio="none">' +
+            '<path d="' + area + '" class="st-fill" stroke="none"/>' +
+            '<path d="' + d3 + '" fill="none" stroke="#6ab6ff" stroke-width="1.6" ' +
+              'vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
+          '</svg></div>' +
+          '<div class="st-axis"><span>' + ts(pv[0].t) + '</span><span>' + ts(pv[pv.length - 1].t) + '</span></div>' +
+          (peak.value ? '<div class="st-note">昨日峰值 ' + esc(txt(peak)) + '</div>' : '');
+      };
+
+      /* ── 时长统计 ── */
+      const showPlaytime = async () => {
+        openSheet('时长统计');
+        try{
+          const d = await get('/api/playtime?appid=' +
+            encodeURIComponent(String(g.steam_appid || g.appid || appid)), 15000);
+          if (!d || d.status !== 'ok') return fail('没有时长数据');
+          const sm = arr(d.summary), tab = arr(d.table), hl = d.hltb || {};
+          const bars = tab.map(x => {
+            const v = Number(x.v) || 0;
+            return '<div class="pt-bar-wrap"><i style="height:' + Math.min(100, v) + '%"></i>' +
+              '<span>' + esc(String(x.h)) + '</span></div>';
+          }).join('');
+          cntEl.innerHTML =
+            '<div class="pt-sum">' + sm.map(x =>
+              '<div class="cell"><b>' + esc(String(x.v)) + '</b><span>' + esc(String(x.k)) + '</span></div>').join('') +
+            '</div>' +
+            '<div class="st-title">小黑盒时长分布图</div>' +
+            '<div class="pt-chart">' + bars + '</div>' +
+            (arr(hl.rows).length
+              ? '<div class="st-title" style="margin-top:16px">通关时长' +
+                '<em class="pt-src">数据来源 HowLongToBeat</em></div>' +
+                '<div class="pt-hltb">' + arr(hl.rows).map(x =>
+                  '<div class="cell"><b>' + esc(String(x.v)) + '</b><span>' + esc(String(x.k)) + '</span></div>').join('') +
+                '</div>'
+              : '');
+        } catch (e){ fail('时长统计加载失败'); }
+      };
+
+      /* ── 全区价格 / 趋势（对齐 App） ── */
+      const REGION_CN = {
+        CN:'中国', HK:'中国香港', TW:'中国台湾', MO:'中国澳门', JP:'日本', KR:'韩国',
+        SG:'新加坡', MY:'马来西亚', TH:'泰国', ID:'印度尼西亚', VN:'越南', PH:'菲律宾',
+        IN:'印度', PK:'巴基斯坦', BD:'孟加拉国', RU:'俄罗斯', UA:'乌克兰', TR:'土耳其',
+        PL:'波兰', CZ:'捷克', HU:'匈牙利', RO:'罗马尼亚', GR:'希腊', DE:'德国',
+        FR:'法国', IT:'意大利', ES:'西班牙', PT:'葡萄牙', NL:'荷兰', BE:'比利时',
+        CH:'瑞士', AT:'奥地利', SE:'瑞典', NO:'挪威', DK:'丹麦', FI:'芬兰', IE:'爱尔兰',
+        GB:'英国', US:'美国', CA:'加拿大', MX:'墨西哥', BR:'巴西', AR:'阿根廷',
+        CL:'智利', CO:'哥伦比亚', PE:'秘鲁', UY:'乌拉圭', AU:'澳大利亚', NZ:'新西兰',
+        ZA:'南非', EG:'埃及', SA:'沙特阿拉伯', AE:'阿联酋', IL:'以色列'
+      };
+      const regionName = x => x.region || REGION_CN[String(x.cc || '').toUpperCase()] ||
+        String(x.cc || '区服').toUpperCase();
+
+      const showPrice = async () => {
+        openSheet('全区价格/趋势');
+        const aid = String(g.steam_appid || g.appid || appid);
+        let base;
+        try{ base = await get('/api/prices?appid=' + encodeURIComponent(aid), 20000); } catch (e){ base = null; }
+        if (!base || base.status !== 'ok') return fail('没有价格数据');
+        const regs = arr(base.regions), vers = arr(base.versions);
+        if (!regs.length){
+          return fail((g.is_free || (g.price || {}).is_free) ? '免费游戏，没有各区定价' : '没有价格数据');
+        }
+
+        /* 版本下拉放进面板标题栏 */
+        const bar = sheet.querySelector('.gd-sheet-bar');
+        let verWrap = bar.querySelector('.pr-verwrap');
+        if (verWrap) verWrap.remove();
+        if (vers.length){
+          verWrap = document.createElement('div');
+          verWrap.className = 'pr-verwrap';
+          const curV = vers.find(v => v.on) || vers[0] || {};
+          verWrap.innerHTML = '<button class="ver" id="prVer">' +
+              esc(String(curV.desc || '选择版本')) + ' ▾</button>' +
+            '<div class="pr-vermenu" id="prVerMenu" hidden>' + vers.map((v, i2) =>
+              '<div class="it' + (v.on ? ' on' : '') + '" data-i="' + i2 + '" data-key="' +
+              esc(String(v.key || '')) + '">' + esc(String(v.desc || '')) + '</div>').join('') +
+            '</div>';
+          bar.insertBefore(verWrap, bar.querySelector('.x'));
+        }
+
+        /* 分区历史缓存 */
+        const histCache = {};
+        const loadHist = async (cc) => {
+          const k = String(cc || 'cn').toLowerCase();
+          if (histCache[k]) return histCache[k];
+          let d2 = null;
+          try{ d2 = await get('/api/prices?_=h&cc=' + encodeURIComponent(k) + '&appid=' + encodeURIComponent(aid), 20000); }
+          catch (e){ d2 = null; }
+          histCache[k] = (d2 && d2.status === 'ok') ? d2 : { history: [], lowest: {} };
+          return histCache[k];
+        };
+
+        /* 阶梯方波：按容器真实像素绘制（圆点不会被拉成椭圆）+ hover 十字提示 */
+        const paintChart = (host, d2, range) => {
+          const hist = arr(d2.history);
+          const now = Math.floor(Date.now() / 1000);
+          const span = range === '6' ? 15552000 : range === '12' ? 31104000 : 0;
+          const pts = hist.filter(x => !span || (now - x.t) <= span);
+          if (pts.length < 2){ host.innerHTML = '<div class="pr-empty">这段时间没有价格记录</div>'; return; }
+
+          const cur = (pts[pts.length - 1].cur || d2.currency || 'CNY');
+          const box = host.querySelector('.pr-chart');
+          const W = Math.max(60, Math.round(box.clientWidth));
+          const H = Math.max(40, Math.round(box.clientHeight));
+          const PADT = 8, PADB = 8;
+          const ps = pts.map(x => x.p);
+          const mn = Math.min.apply(null, ps), mx = Math.max.apply(null, ps);
+          const y = v => mx === mn ? H / 2 : PADT + (H - PADT - PADB) - (v - mn) / (mx - mn) * (H - PADT - PADB);
+          const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+          const x = t => t1 === t0 ? 0 : (t - t0) / (t1 - t0) * W;
+
+          let dp = 'M' + x(t0).toFixed(1) + ',' + y(pts[0].p).toFixed(1);
+          for (let i2 = 1; i2 < pts.length; i2++)
+            dp += ' H' + x(pts[i2].t).toFixed(1) + ' V' + y(pts[i2].p).toFixed(1);
+          dp += ' H' + W;
+
+          const fmtN = v => v >= 10000 ? Math.round(v).toLocaleString('en-US')
+                                       : String(Math.round(v * 100) / 100);
+          const dots = pts.map((p2, i2) => {
+            /* 当前时间点（最后一个）不画点 */
+            if (i2 === pts.length - 1) return '';
+            const prev = pts[i2 - 1], next = pts[i2 + 1];
+            const isLow = (!prev || p2.p <= prev.p) && (!next || p2.p <= next.p);
+            return isLow ? '<circle cx="' + x(p2.t).toFixed(1) + '" cy="' + y(p2.p).toFixed(1) +
+              '" r="3" class="pr-dot"/>' : '';
+          }).join('');
+
+          const grid = [0, 0.5, 1].map(f2 => {
+            const gy = (PADT + (H - PADT - PADB) * f2).toFixed(1);
+            return '<line x1="0" y1="' + gy + '" x2="' + W + '" y2="' + gy + '" class="pr-grid"/>';
+          }).join('');
+
+          box.innerHTML = '<svg class="pr-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' +
+            grid +
+            '<path d="' + dp + ' L' + W + ',' + H + ' L0,' + H + ' Z" class="pr-area" stroke="none"/>' +
+            '<path d="' + dp + '" fill="none" stroke="#e6e9ef" stroke-width="1.4"/>' +
+            dots +
+            '<line class="pr-cross" x1="0" y1="0" x2="0" y2="' + H + '" style="display:none"/>' +
+            '<rect class="pr-hit" x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent"/>' +
+          '</svg>' +
+          '<div class="pr-tip" hidden style="display:none"></div>';
+
+          /* Y 轴刻度 + 货币单位（都贴右对齐） */
+          const yAxis = host.querySelector('.pr-yaxis');
+          yAxis.innerHTML = '<span class="u">' + esc(cur) + '</span>' +
+            [mx, (mx + mn) / 2, mn].map((v, i2) =>
+              '<span class="t" style="top:' + (PADT + (H - PADT - PADB) * i2 / 2) + 'px">' +
+              fmtN(v) + '</span>').join('');
+
+          /* X 轴四段 */
+          const fmtD = t => {
+            const dt = new Date(t * 1000);
+            return (dt.getMonth() + 1) + '-' + String(dt.getDate()).padStart(2, '0');
+          };
+          host.querySelector('.pr-axis').innerHTML =
+            [0, 1 / 3, 2 / 3, 1].map(f2 => '<span>' + fmtD(t0 + (t1 - t0) * f2) + '</span>').join('');
+
+          /* 史低次数：区间内价格等于史低价的次数（末尾「当前时间」那点不算） */
+          let lows = 0;
+          pts.forEach((p2, i2) => {
+            if (i2 === pts.length - 1) return;
+            if (p2.p === mn) lows++;
+          });
+          const spanTxt = range === '6' ? '半年内史低 ' : range === '12' ? '一年内史低 ' : '累计史低 ';
+          host.querySelector('.pr-foot').innerHTML =
+            '<em>史低价格 ' + esc(cur) + esc(fmtN(mn)) + '</em>' +
+            '<span>' + spanTxt + lows + ' 次</span>';
+
+          /* hover：十字线 + 提示框（日期 / 价格 / 折扣 / 本地价） */
+          const svg = box.querySelector('.pr-svg');
+          const cross = svg.querySelector('.pr-cross');
+          const tip = box.querySelector('.pr-tip');
+          svg.onmousemove = (ev) => {
+            const r2 = svg.getBoundingClientRect();
+            const px = ev.clientX - r2.left;
+            const tt = t0 + (px / W) * (t1 - t0);
+            let best = pts[0], bd = Infinity;
+            pts.forEach(p2 => { const dd2 = Math.abs(p2.t - tt); if (dd2 < bd){ bd = dd2; best = p2; } });
+            const bx = x(best.t), by = y(best.p);
+            cross.setAttribute('x1', bx); cross.setAttribute('x2', bx);
+            cross.style.display = '';
+            const dt = new Date(best.t * 1000);
+            const ds = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') +
+                       '-' + String(dt.getDate()).padStart(2, '0');
+            tip.innerHTML = '<div class="d">' + ds + '</div>' +
+              '<div class="p">¥' + esc(String(best.p)) +
+                (best.d ? '<i>-' + best.d + '%</i>' : '') + '</div>' +
+              '<div class="c">' + esc(cur) + ' ' + esc(String(best.p)) + '</div>';
+            tip.hidden = false;
+            tip.style.display = '';
+            const tw = tip.offsetWidth;
+            let left = bx - tw / 2;
+            left = Math.max(2, Math.min(W - tw - 2, left));
+            tip.style.left = left + 'px';
+            tip.style.top = Math.max(0, by - tip.offsetHeight - 10) + 'px';
+          };
+          const hideTip = () => { tip.hidden = true; tip.style.display = 'none'; cross.style.display = 'none'; };
+          svg.onmouseleave = hideTip;
+          box.onmouseleave = hideTip;
+          host.querySelector('.pr-axis').onmouseenter = hideTip;
+          host.querySelector('.pr-foot').onmouseenter = hideTip;
+        };
+
+        /* 图表骨架（分档只在 .pr-body 内重绘，事件不丢） */
+        const chartHtml = () =>
+          '<div class="pr-curwrap"><div class="pr-yaxis"></div>' +
+            '<div class="pr-chart"></div></div>' +
+          '<div class="pr-axis"></div>' +
+          '<div class="pr-foot"></div>';
+
+        /* 区服行：史低标签按「现价 ≤ 该区史低」判断（与 App 一致） */
+        const isLowest = x => {
+          const cur = Number(x.current) || 0;
+          const low = Number(String(x.low_price || '').replace(/[^\d.]/g, '')) || 0;
+          if (!cur) return false;
+          if (low) return cur <= low + 0.01;
+          return !!x.lowest;
+        };
+
+        const rowHtml = (x, idx) =>
+          '<div class="pr-region' + (idx === 0 ? ' open' : '') + '" data-idx="' + idx + '">' +
+            '<div class="pr-head">' +
+              (x.flag ? '<img src="' + imgU(x.flag) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+              '<span class="rg">' + esc(regionName(x)) + '</span>' +
+              '<div class="col now"><b>' + (x.current ? '¥' + esc(String(x.current)) : '—') + '</b>' +
+                (x.disc ? '<i class="off">-' + x.disc + '%</i>' : '') +
+
+                (x.cur_local ? '<span class="sub">' + esc(String(x.cur_local)) + '</span>' : '') +
+              '</div>' +
+              '<div class="col was"><b>' + (x.initial ? '¥' + esc(String(x.initial)) : '') + '</b>' +
+                (x.was_local ? '<span class="sub">' + esc(String(x.was_local)) + '</span>' : '') +
+              '</div>' +
+              '<span class="ar">' + (idx === 0 ? '⌃' : '⌄') + '</span>' +
+            '</div>' +
+            (idx === 0 ? '<div class="pr-trend" data-cc="' + esc(String(x.rcc || 'cn')) + '"></div>' : '') +
+          '</div>';
+
+        cntEl.innerHTML =
+          '<div class="pr-thead"><span>区服</span><span>现价/折扣</span><span>原价</span></div>' +
+          '<div class="pr-list">' + regs.map(rowHtml).join('') + '</div>';
+
+        /* 渲染某行的趋势 */
+        const fillTrend = async (rowEl, cc) => {
+          const wrap = rowEl.querySelector('.pr-trend');
+          if (!wrap) return;
+          wrap.innerHTML = '<div class="pr-empty">加载中…</div>';
+          const d2 = await loadHist(cc);
+          wrap.innerHTML =
+            '<div class="pr-trend-top"><span class="t">价格趋势</span>' +
+              '<div class="pr-seg">' +
+                '<button data-r="6">6个月</button>' +
+                '<button data-r="12" class="on">12个月</button>' +
+                '<button data-r="all">全部</button>' +
+              '</div></div>' +
+            '<div class="pr-body">' + chartHtml() + '</div>';
+          paintChart(wrap.querySelector('.pr-body'), d2, '12');
+          const seg = wrap.querySelector('.pr-seg');
+          seg.onclick = (ev) => {
+            const b = ev.target.closest('button');
+            if (!b) return;
+            ev.stopPropagation();
+            seg.querySelectorAll('button').forEach(x2 => x2.classList.toggle('on', x2 === b));
+            const body = wrap.querySelector('.pr-body');
+            body.innerHTML = chartHtml();
+            paintChart(body, d2, b.dataset.r);
+          };
+        };
+
+        fillTrend(cntEl.querySelector('.pr-region'), regs[0].rcc || 'cn');
+
+        /* 行展开 / 收起 */
+        cntEl.querySelectorAll('.pr-region').forEach((el, i2) => {
+          el.querySelector('.pr-head').onclick = () => {
+            const on = el.classList.toggle('open');
+            el.querySelector('.ar').textContent = on ? '⌃' : '⌄';
+            if (on){
+              if (!el.querySelector('.pr-trend')){
+                const w = document.createElement('div');
+                w.className = 'pr-trend';
+                el.appendChild(w);
+              }
+              fillTrend(el, (regs[i2] || {}).rcc || 'cn');
+            } else {
+              const t2 = el.querySelector('.pr-trend');
+              if (t2) t2.remove();
+            }
+          };
+        });
+
+        /* 版本下拉 */
+        if (verWrap){
+          const vb = verWrap.querySelector('#prVer');
+          const vm = verWrap.querySelector('#prVerMenu');
+          vb.onclick = (ev) => { ev.stopPropagation(); vm.hidden = !vm.hidden; };
+          vm.querySelectorAll('.it').forEach(it => {
+            it.onclick = (ev) => {
+              ev.stopPropagation();
+              vm.hidden = true;
+              const v = vers[Number(it.dataset.i)] || {};
+              vb.textContent = String(v.desc || '') + ' ▾';
+              vm.querySelectorAll('.it').forEach(x2 => x2.classList.toggle('on', x2 === it));
+              if (!v.on) toast('该版本暂无分区价格数据，先展示标准版');
+            };
+          });
+        }
+      };
+
+      inner.querySelectorAll('[data-sheet]').forEach(el => {
+        el.onclick = (ev) => {
+          ev.stopPropagation();
+          const k = el.dataset.sheet;
+          if (k === 'dlc') showDlc();
+          else if (k === 'mc') showMc();
+          else if (k === 'online') showOnline();
+          else if (k === 'playtime') showPlaytime();
+          else if (k === 'price') showPrice();
+          else if (k === 'trend') showOnline();
+          else showFirm(k, el.dataset.k || '', el.dataset.dv || '', el.dataset.fid || '', el.dataset.dvpub || '');
+        };
+      });
+    })();
+
+    /* 媒体评分（信息行最后一格） */
+    (async () => {
+      const cell = inner.querySelector('#gdMcCell');
+      if (!cell) return;
+      const v = cell.querySelector('.mcv');
+      try {
+        const d = await get('/api/mc?appid=' + encodeURIComponent(String(g.steam_appid || g.appid || appid)), 12000);
+        if (!d || !d.score){ cell.remove(); return; }
+        const n = d.total;
+        v.innerHTML = '<span class="mc-badge ' +
+          (Number(d.score) >= 75 ? 'good' : Number(d.score) >= 50 ? 'mid' : 'bad') + '">' +
+          esc(String(d.score)) + '</span>' +
+          (n ? ' <em>' + (n >= 10000 ? (n / 10000).toFixed(1) + '万' : n) + '家综评 ›</em>' : '');
+      } catch (e) { cell.remove(); }
+    })();
+
+    /* 游戏评价列表：/api/gamecomments（小黑盒的游戏评测短评） */
+    (async () => {
+      const box = inner.querySelector('#gvList');
+      if (!box) return;
+      let all = [];
+      const stars = n => {
+        const k = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+        return '<span class="gv-rstar">' + '<i class="on"></i>'.repeat(k) + '<i></i>'.repeat(5 - k) + '</span>';
+      };
+      let curSort2 = 'recommend';
+      const filter = { score: '0', time: '0', len: '0', hot: '0' };
+      const applyFilter = list => {
+        let out = list.slice();
+        if (filter.score !== '0') out = out.filter(x => Math.round(Number(x.score) || 0) === Number(filter.score));
+        if (filter.time !== '0'){
+          const cut = (Date.now() / 1000) - Number(filter.time) * 86400;
+          out = out.filter(x => Number(x.modify_at || x.create_at) >= cut);
+        }
+        if (filter.hot && filter.hot !== '0') out = out.filter(x => Number(x.up) >= Number(filter.hot));
+        if (filter.len === 'short') out = out.filter(x => String(x.text || '').length < 50);
+        else if (filter.len === 'mid'){
+          const n2 = String(filter.len);
+          out = out.filter(x => { const L2 = String(x.text || '').length; return L2 >= 50 && L2 <= 200; });
+        }
+        else if (filter.len === 'long') out = out.filter(x => String(x.text || '').length > 200);
+        return out;
+      };
+      const render = (sort) => {
+        let list = applyFilter(all);
+        if (!list.length && all.length){
+          box.innerHTML = '<div class="empty" style="padding:20px 0">没有符合筛选条件的评价</div>';
+          return;
+        }
+        if (sort === 'new') list.sort((a, b) => (b.modify_at || b.create_at) - (a.modify_at || a.create_at));
+        else if (sort === 'useful') list.sort((a, b) => b.up - a.up);
+        else if (sort === 'happy') list.sort((a, b) => b.happy - a.happy);
+        else list.sort((a, b) => (b.up + b.cmt + b.happy) - (a.up + a.cmt + a.happy));
+        box.innerHTML = list.length ? list.map(r2 => {
+          const when = r2.modify_at ? '修改于 ' + ts(r2.modify_at) : ts(r2.create_at);
+          const txt = String(r2.text || '');
+          const long = txt.length > 160;
+          return '<div class="gv-item" data-lid="' + esc(String(r2.linkid || '')) + '">' +
+            '<div class="gv-u">' +
+              (r2.avatar ? '<img src="' + imgU(r2.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+              '<span class="nm">' + esc(String(r2.username || '匿名玩家')) + '</span>' +
+            '</div>' +
+            '<div class="gv-meta">' + stars(r2.score) +
+              '<span class="tm">' + esc(when) + '</span></div>' +
+            '<div class="gv-text' + (long ? ' fold' : '') + '">' + emojiText(esc(txt)) + '</div>' +
+            (long ? '<button class="gv-more">查看全文</button>' : '') +
+            '<div class="gv-acts">' +
+              '<span>有用 ' + r2.up + '</span>' +
+              '<span>没用 ' + r2.down + '</span>' +
+              '<span>欢乐 ' + r2.happy + '</span>' +
+              '<span>讨论 ' + r2.cmt + '</span>' +
+            '</div>' +
+          '</div>';
+        }).join('') : '<div class="empty" style="padding:20px 0">还没有玩家评价</div>';
+        box.querySelectorAll('.gv-more').forEach(b => {
+          b.onclick = (ev) => {
+            ev.stopPropagation();
+            const t = b.previousElementSibling;
+            if (!t) return;
+            const folded = t.classList.toggle('fold');
+            b.textContent = folded ? '查看全文' : '收起';
+          };
+        });
+        /* 点评价条目 → 打开这条评价的原文帖子
+           （帖子面板 z-index 默认低于游戏面板，这里要把它抬到最上面） */
+        box.querySelectorAll('.gv-item').forEach(it => {
+          it.onclick = () => {
+            const lid = it.dataset.lid;
+            if (!lid) return;
+            if (typeof openPost !== 'function') return;
+            openPost(lid);
+            setTimeout(() => {
+              const pp = document.querySelector('#postPanel');
+              const pb = document.querySelector('#postBackdrop');
+              if (pp) pp.style.setProperty('z-index', '100', 'important');
+              if (pb) pb.style.setProperty('z-index', '99', 'important');
+            }, 60);
+          };
+        });
+        /* 底部哨兵：滚到这里自动加载下一页评价 */
+        const tip = document.createElement('div');
+        tip.className = 'gv-sentinel';
+        tip.id = 'gvSentinel';
+        tip.textContent = doneFlag ? '没有更多评价了' : '上滑加载更多评价';
+        if (doneFlag) tip.classList.add('end');
+        box.appendChild(tip);
+        if (!doneFlag) watchSentinel(tip);
+      };
+
+      /* 哨兵进入视野 → 拉下一页 */
+      let ioReview = null;
+      const watchSentinel = (tip) => {
+        if (!window.IntersectionObserver) return;
+        if (ioReview) ioReview.disconnect();
+        const root = inner.closest('.panel-inner') || null;
+        ioReview = new IntersectionObserver(entries => {
+          entries.forEach(en => {
+            if (en.isIntersecting && !loading && !doneFlag){
+              tip.textContent = '加载中…';
+              loadPage();
+            }
+          });
+        }, { root: root, rootMargin: '200px' });
+        ioReview.observe(tip);
+      };
+      const aid = encodeURIComponent(String(g.steam_appid || g.appid || appid));
+      let offset = 0, doneFlag = false, loading = false, rounds = 0;
+      let comtype = '';         /* '' 全部 / '1' 玩过 / '0' 想玩 */
+      let starFilter = '';      /* '' 全部 / '1'~'5' */
+      let sortType = '';        /* '' 默认推荐 / '1' 最新 / '2' 有用 / '4' 欢乐 */
+      const resetLoad = async () => {
+        all = []; offset = 0; doneFlag = false; rounds = 0;
+        box.innerHTML = '<div class="spinner"></div>';
+        await loadPage();
+      };
+      const PAGE = 10;
+      const loadPage = async () => {
+        if (loading || doneFlag || rounds >= 60) return;
+        loading = true;
+        rounds++;
+        try{
+          let url = '/api/gamecomments?appid=' + aid + '&offset=' + offset + '&limit=' + PAGE;
+          if (comtype) url += '&filter_comtype=' + comtype;
+          if (starFilter) url += '&filter_star=' + starFilter;
+          if (sortType) url += '&sort_type=' + sortType;
+          const d = await get(url, 15000);
+          const got = arr(d && d.list);
+          const seen = new Set(all.map(x => x.linkid));
+          let fresh = 0;
+          got.forEach(x => { if (!seen.has(x.linkid)) { all.push(x); fresh++; } });
+          offset += got.length;
+          /* 这个接口每页条数在 9~10 之间抖动，不能用「不足一页」判结束；
+             真正结束的标志是「这一页全是重复」或「返回空」 */
+          if (!got.length || fresh === 0) doneFlag = true;
+        } catch (e){ doneFlag = true; }
+        loading = false;
+        render(curSort2);
+      };
+      await loadPage();
+
+      /* ── 三个 tab：评分统计 / 印象评分 / 评分趋势 ── */
+      const paneStat = inner.querySelector('.gv-score');
+      const panePub = inner.querySelector('#gvPublish');
+      const paneSorts = inner.querySelector('#gvSorts');
+      const paneFilters = inner.querySelector('#gvFilters');
+      const paneList = inner.querySelector('#gvList');
+      const paneImpress = inner.querySelector('#gvImpress');
+      const paneTrend = inner.querySelector('#gvTrend');
+
+      /* 印象评分：用「维度分数 + 官方 5 档文案」还原印象词（真实数据）；
+         没有维度数据时才退回评价词频统计 */
+      let dimLabels = null;
+      const loadDimLabels = async () => {
+        if (dimLabels !== null) return dimLabels;
+        try{
+          const d = await get('/api/dimlabels?appid=' +
+            encodeURIComponent(String(g.steam_appid || g.appid || appid)), 15000);
+          dimLabels = arr(d && d.dims);
+        } catch (e){ dimLabels = []; }
+        return dimLabels;
+      };
+      const buildImpressByDim = () => {
+        const radar = arr(((g.multidimensional_score_radar || {}).dimension_list));
+        if (!radar.length) return '';
+        /* App 的顶点顺序：视觉画面（上）→ 上手难度 → 优化适配 → 玩法机制 → 音乐音效 */
+        const order = ['视觉画面', '上手难度', '优化适配', '玩法机制', '音乐音效'];
+        const items = order.map(nm => {
+          const it = radar.find(x => x.dimension_name === nm) || {};
+          const sc = Number(it.score) || 0;
+          return { name: nm, score: sc };
+        }).filter(x => x.name);
+        if (items.length < 5) return '';
+        const total = Number(((g.multidimensional_score_radar || {}).total_num) || 0);
+
+        const W = 300, H = 240, cx = W / 2, cy = H / 2 - 4, R = 74;
+        const N = items.length;
+        const ang = i2 => -Math.PI / 2 + i2 * 2 * Math.PI / N;
+        const pt = (i2, r2) => [cx + Math.cos(ang(i2)) * r2, cy + Math.sin(ang(i2)) * r2];
+
+        /* 网格：5 圈 + 5 条轴线 */
+        let grid = '';
+        [0.2, 0.4, 0.6, 0.8, 1].forEach(f2 => {
+          const ps = items.map((_, i2) => pt(i2, R * f2).map(n2 => n2.toFixed(1)).join(',')).join(' ');
+          grid += '<polygon points="' + ps + '" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1"/>';
+        });
+        items.forEach((_, i2) => {
+          const [x2, y2] = pt(i2, R);
+          grid += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x2.toFixed(1) +
+                  '" y2="' + y2.toFixed(1) + '" stroke="rgba(255,255,255,.08)"/>';
+        });
+
+        /* 数据多边形（分数 0~10 映射到半径） */
+        const dpts = items.map((it, i2) => pt(i2, R * Math.max(0.08, Math.min(1, it.score / 10)))
+          .map(n2 => n2.toFixed(1)).join(',')).join(' ');
+        let labels = '';
+        items.forEach((it, i2) => {
+          const [lx, ly] = pt(i2, R + 26);
+          const anchor = Math.abs(lx - cx) < 6 ? 'middle' : (lx > cx ? 'start' : 'end');
+          labels += '<text x="' + lx.toFixed(1) + '" y="' + (ly - 4).toFixed(1) +
+            '" text-anchor="' + anchor + '" class="rv-dim">' + esc(it.name) + '</text>' +
+            '<text x="' + lx.toFixed(1) + '" y="' + (ly + 11).toFixed(1) +
+            '" text-anchor="' + anchor + '" class="rv-val">' + it.score.toFixed(1) + '</text>';
+        });
+
+        return '<div class="rv-radar"><svg viewBox="0 0 ' + W + ' ' + H + '">' +
+            grid +
+            '<polygon points="' + dpts + '" fill="rgba(255,159,67,.22)" stroke="#ff9f43" stroke-width="1.6"/>' +
+            items.map((it, i2) => {
+              const [x2, y2] = pt(i2, R * Math.max(0.08, Math.min(1, it.score / 10)));
+              return '<circle cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) +
+                '" r="2.6" fill="#ff9f43"/>';
+            }).join('') +
+            labels +
+          '</svg></div>' +
+          (total ? '<div class="rv-foot"><b>' + total + '</b> 人参与印象评分</div>' : '');
+      };
+      const buildImpress = () => {
+        const byDim = buildImpressByDim();
+        if (byDim) return byDim;
+        const stop = new Set(['这个','那个','就是','还是','可以','没有','什么','感觉','真的','一个','但是','所以','而且',
+          '因为','已经','我们','你们','他们','自己','时候','现在','非常','比较','特别','有点','一点','不是','这样',
+          '那样','如果','然后','还有','不过','其实','觉得','游戏','玩家','这个游戏']);
+        const freq = new Map();
+        all.forEach(x => {
+          const t = String(x.text || '').replace(/\[cube_[^\]]+\]/g, '').replace(/[^\u4e00-\u9fa5]/g, ' ');
+          t.split(/\s+/).forEach(seg => {
+            for (let n = 2; n <= 4; n++){
+              for (let i = 0; i + n <= seg.length; i++){
+                const w = seg.substr(i, n);
+                if (stop.has(w)) continue;
+                freq.set(w, (freq.get(w) || 0) + 1);
+              }
+            }
+          });
+        });
+        /* 只保留 3~4 字词，去掉被更长词包含的碎片（大镖 / 镖客 / 大镖客 → 只留 大镖客），
+           再按出现次数排序 */
+        /* 含这些虚词/代词的片段直接丢弃（的时候、游戏的、这个游…） */
+        const badChar = /[的了是我你他她它们这那个就在有和也都还很会说要能到过着把被从对给让吧呢啊呀哦嘛]/;
+        let cand = [...freq.entries()].filter(([w, n2]) =>
+          w.length >= 3 && !badChar.test(w) && n2 >= Math.max(2, Math.floor(all.length / 12)));
+        cand.sort((a, b) => b[1] - a[1]);
+        const picked = [];
+        for (const [w, n2] of cand){
+          if (picked.some(([pw]) => pw.includes(w) || w.includes(pw))) continue;
+          picked.push([w, n2]);
+          if (picked.length >= 12) break;
+        }
+        const top = picked;
+        if (!top.length) return '<div class="empty" style="padding:18px 0">评价还不够多，暂无印象词</div>';
+        const max = top[0][1];
+        return '<div class="gv-imp-list">' + top.map(([w, n2]) =>
+          '<div class="gv-imp"><span class="w">' + esc(w) + '</span>' +
+            '<span class="b"><i style="width:' + Math.round(n2 / max * 100) + '%"></i></span>' +
+            '<b>' + n2 + '</b></div>').join('') + '</div>';
+      };
+
+      /* 评分趋势：按月统计好评/差评条数（负向柱向下，和 App 一致） */
+      const buildTrend = () => {
+        const by = new Map();
+        all.forEach(x => {
+          const t = Number(x.create_at || x.modify_at) || 0;
+          if (!t) return;
+          const dt = new Date(t * 1000);
+          const k = dt.getFullYear() * 100 + (dt.getMonth() + 1);
+          if (!by.has(k)) by.set(k, { up: 0, down: 0, n: 0 });
+          const o = by.get(k);
+          const sc = Number(x.score) || 0;
+          if (sc >= 4) o.up++;
+          else if (sc > 0 && sc <= 2) o.down++;
+          o.n++;
+        });
+        const keys = [...by.keys()].sort();
+        if (!keys.length) return '<div class="empty" style="padding:18px 0">暂无评分趋势数据</div>';
+        const last = keys.slice(-12);
+        const mx = Math.max.apply(null, last.map(k => Math.max(by.get(k).up, by.get(k).down, 1)));
+        const W = 320, H = 150, baseY = 92;
+        const bw = Math.min(16, (W - 24) / last.length * 0.62);
+        const step = (W - 24) / last.length;
+        let bars = '', axis = '';
+        last.forEach((k, i2) => {
+          const o = by.get(k);
+          const x2 = 12 + step * i2 + step / 2 - bw / 2;
+          const uh = Math.max(1, o.up / mx * 62);
+          const dh = Math.max(1, o.down / mx * 42);
+          bars += '<rect x="' + x2.toFixed(1) + '" y="' + (baseY - uh).toFixed(1) + '" width="' + bw.toFixed(1) +
+            '" height="' + uh.toFixed(1) + '" rx="2" fill="url(#rvUp)"/>';
+          if (o.down > 0){
+            bars += '<rect x="' + x2.toFixed(1) + '" y="' + baseY + '" width="' + bw.toFixed(1) +
+              '" height="' + dh.toFixed(1) + '" rx="2" fill="rgba(255,255,255,.10)"/>';
+          }
+          const m = k % 100;
+          if (i2 % 2 === 0 || last.length <= 6){
+            axis += '<text x="' + (11 + step * i2 + step / 2).toFixed(1) + '" y="' + (H - 6) +
+              '" text-anchor="middle" class="rv-mo">' + m + '月</text>';
+          }
+        });
+        /* Y 轴刻度 */
+        let yt = '';
+        [0, 0.5, 1].forEach(f2 => {
+          const v = Math.round(mx * f2);
+          const y2 = baseY - 62 * f2;
+          yt += '<text x="2" y="' + (y2 + 3) + '" class="rv-yt">' + v + '</text>';
+          yt += '<line x1="26" y1="' + y2 + '" x2="' + (W - 4) + '" y2="' + y2 +
+            '" stroke="rgba(255,255,255,.06)"/>';
+        });
+        const totalUp = last.reduce((n2, k) => n2 + by.get(k).up, 0);
+        const totalDown = last.reduce((n2, k) => n2 + by.get(k).down, 0);
+        return '<div class="rv-trend"><svg viewBox="0 0 ' + W + ' ' + H + '">' +
+            '<defs><linearGradient id="rvUp" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="#5aa9ff"/><stop offset="100%" stop-color="#2f6fd0"/>' +
+            '</linearGradient></defs>' +
+            yt +
+            '<line x1="26" y1="' + baseY + '" x2="' + (W - 4) + '" y2="' + baseY +
+              '" stroke="rgba(255,255,255,.18)"/>' +
+            bars + axis +
+          '</svg></div>' +
+          '<div class="rv-foot">好评 ' + totalUp + ' 条 · 差评 ' + totalDown + ' 条（近 ' + last.length + ' 个月，基于已加载评价）</div>';
+      };
+
+      const showTab = (t) => {
+        const isStat = t === 'stat';
+        [paneStat, panePub, paneSorts, paneFilters, paneList].forEach(el => { if (el) el.hidden = !isStat; });
+        if (paneImpress) paneImpress.hidden = t !== 'impress';
+        if (paneTrend) paneTrend.hidden = t !== 'trend';
+        if (t === 'impress' && paneImpress){
+          paneImpress.innerHTML = '<div class="spinner"></div>';
+          loadDimLabels().then(() => { paneImpress.innerHTML = buildImpress(); });
+        }
+        if (t === 'trend' && paneTrend){
+          paneTrend.innerHTML = '<div class="spinner"></div>';
+          (async () => {
+            /* 趋势图样本越多越准：先补到 12 页（约 120 条）再画 */
+            let guard = 0;
+            while (all.length < 120 && !doneFlag && guard < 12){ guard++; await loadPage(); }
+            paneTrend.innerHTML = buildTrend();
+          })();
+        }
+      };
+      inner.querySelectorAll('#gvTabs button').forEach(b => {
+        b.onclick = () => {
+          inner.querySelectorAll('#gvTabs button').forEach(x => x.classList.toggle('on', x === b));
+          showTab(b.dataset.t);
+        };
+      });
+
+      /* 排序切换 */
+      let curSort = 'recommend';
+      /* 接口只认 1=最新、2=有用，其它值等同默认（推荐）——所以「欢乐」没法做 */
+      inner.querySelectorAll('#gvSorts button').forEach(b => {
+        b.onclick = async () => {
+          curSort = b.dataset.sort || 'recommend';
+          curSort2 = curSort;
+          inner.querySelectorAll('#gvSorts button').forEach(x => x.classList.toggle('on', x === b));
+          /* 交给接口排序，才能覆盖全部评价（本地只排已加载的几十条） */
+          sortType = curSort === 'new' ? '1' : curSort === 'useful' ? '2' : '';
+          await resetLoad();
+        };
+      });
+
+      /* 拥有范围：全部 / 拥有（玩过）/ 想玩 —— 走接口的 filter_comtype */
+      (() => {
+        const dropEl = inner.querySelector('.gv-scope');
+        if (!dropEl) return;
+        const chip = dropEl.querySelector('.gv-chip');
+        const menu = dropEl.querySelector('.gv-menu');
+        chip.onclick = (ev) => {
+          ev.stopPropagation();
+          inner.querySelectorAll('#gvFilters .gv-menu, .gv-scope .gv-menu').forEach(m => { if (m !== menu) m.hidden = true; });
+          menu.hidden = !menu.hidden;
+        };
+        menu.querySelectorAll('.it').forEach(it => {
+          it.onclick = async (ev) => {
+            ev.stopPropagation();
+            menu.hidden = true;
+            menu.querySelectorAll('.it').forEach(x => x.classList.toggle('on', x === it));
+            comtype = it.dataset.v || '';
+            chip.textContent = (comtype === '1' ? '拥有' : comtype === '0' ? '想玩' : '全部') + ' ▾';
+            await resetLoad();
+          };
+        });
+      })();
+
+      /* 筛选下拉：评分 / 发布时间 / 评价长度 */
+      inner.querySelectorAll('#gvFilters .gv-drop').forEach(dropEl => {
+        const chip = dropEl.querySelector('.gv-chip');
+        const menu = dropEl.querySelector('.gv-menu');
+        const field = dropEl.dataset.f;
+        chip.onclick = (ev) => {
+          ev.stopPropagation();
+          inner.querySelectorAll('#gvFilters .gv-menu').forEach(m => { if (m !== menu) m.hidden = true; });
+          menu.hidden = !menu.hidden;
+        };
+        menu.querySelectorAll('.it').forEach(it => {
+          it.onclick = (ev) => {
+            ev.stopPropagation();
+            menu.querySelectorAll('.it').forEach(x => x.classList.toggle('on', x === it));
+            menu.hidden = true;
+            const label = it.textContent.trim();
+            const name = chip.textContent.trim().split(' ')[0];
+            chip.innerHTML = name + ' <b>' + esc(label) + '</b> ▾';
+            if (field === 'score'){
+              /* 评分走接口的 filter_star，重载列表才能拿到全部数据 */
+              starFilter = (it.dataset.v === '0' ? '' : it.dataset.v);
+              chip.classList.toggle('active', !!starFilter);
+              resetLoad();
+              return;
+            }
+            filter[field] = it.dataset.v;
+            chip.classList.toggle('active', it.dataset.v !== '0');
+            render(curSort);
+          };
+        });
+      });
+      document.addEventListener('click', () => {
+        inner.querySelectorAll('#gvFilters .gv-menu').forEach(m => m.hidden = true);
+      }, { once: true });
+      /* 点击发布评价 */
+      const pub = inner.querySelector('#gvPublish');
+      if (pub){
+        pub.style.cursor = 'pointer';
+        pub.onclick = (ev) => {
+          ev.stopPropagation();
+          toast('发布评价需要在手机 App 里操作');
+        };
+      }
+    })();
+
+    /* 价格条右侧按钮：滑出「全区价格/趋势」面板（复用数据格子那条通路） */
+    (() => {
+      const b = inner.querySelector('#gdToPrice');
+      if (!b) return;
+      b.onclick = () => {
+        const cell = inner.querySelector('.gd-stat[data-sheet="price"]');
+        if (cell) cell.click();
+        else toast('没有价格数据');
+      };
+    })();
+
+    /* 封面 = 媒体容器：点缩略图在封面里切换图片 / 播放视频
+       · 滚出视野自动暂停
+       · 每个视频记住自己的播放进度，切回来接着放 */
+    (() => {
+      const hero = inner.querySelector('#gdHero');
+      const strip = inner.querySelector('#gdStrip');
+      if (!hero || !strip) return;
+      const heroPos = new Map();          /* url → 播放秒数 */
+      let curHls = null;
+      let curUrl = '';
+
+      const savePos = () => {
+        const v = hero.querySelector('video');
+        if (v && curUrl && v.currentTime > 0) heroPos.set(curUrl, v.currentTime);
+      };
+      const resetHero = () => {
+        savePos();
+        if (curHls){ try { curHls.destroy(); } catch (e) {} curHls = null; }
+        const v = hero.querySelector('video');
+        if (v){ try { v.pause(); } catch (e) {} }
+        curUrl = '';
+      };
+      let curImg = '';
+      const card2 = hero.closest('.gd-cover-card');
+      const showImage = (url, el) => {
+        resetHero();
+        if (card2) card2.classList.remove('playing');
+        curImg = url;
+        hero.innerHTML = '<img class="gd-cover" src="' + imgU(url) + '" loading="lazy" alt="" onerror="imgFallback(this)">';
+        strip.querySelectorAll('.gd-shot').forEach(x => x.classList.toggle('on', x === el));
+      };
+      const showVideo = async (url, el) => {
+        resetHero();
+        if (card2) card2.classList.add('playing');
+        curUrl = url;
+        hero.innerHTML = '<video class="gd-cover gd-hero-video" controls autoplay playsinline preload="metadata"></video>';
+        const v = hero.querySelector('video');
+        strip.querySelectorAll('.gd-shot').forEach(x => x.classList.toggle('on', x === el));
+        const doResume = () => {
+          const t = heroPos.get(url) || 0;
+          if (t > 0.5 && isFinite(v.duration) && v.duration > 0 && t < v.duration - 1){
+            try { v.currentTime = t; } catch (e) {}
+          }
+          v.play().catch(() => {});
+        };
+        /* 关键：HLS 在 MANIFEST_PARSED 时 duration 往往还是 NaN，
+           这时 seek 会被忽略。所以等 loadedmetadata / canplay 再定位。 */
+        const resume = () => {
+          if (isFinite(v.duration) && v.duration > 0) { doResume(); return; }
+          v.addEventListener('loadedmetadata', doResume, { once: true });
+          v.addEventListener('canplay', doResume, { once: true });
+        };
+        v.addEventListener('timeupdate', () => {
+          if (v.currentTime > 0) heroPos.set(url, v.currentTime);
+        });
+        if (/\.m3u8(\?|$)/i.test(url)){
+          const ok = await ensureHls();
+          if (ok && window.Hls && window.Hls.isSupported()){
+            const hls = new window.Hls({ maxBufferLength: 20 });
+            hls.loadSource(url); hls.attachMedia(v);
+            curHls = hls;
+            hls.on(window.Hls.Events.MANIFEST_PARSED, resume);
+            return;
+          }
+        }
+        v.addEventListener('loadedmetadata', resume, { once: true });
+        v.src = url;
+      };
+
+      const hcount = inner.querySelector('#gdHCount');
+      const syncCount = el => {
+        if (!hcount) return;
+        const all = [...strip.querySelectorAll('.gd-shot')];
+        const i2 = all.indexOf(el);
+        if (i2 >= 0) hcount.textContent = (i2 + 1) + ' / ' + all.length;
+      };
+      strip.querySelectorAll('.gd-shot').forEach(el => {
+        el.onclick = () => {
+          const url = el.dataset.hero;
+          if (!url) return;
+          syncCount(el);
+          if (el.dataset.kind === 'video') showVideo(url, el);
+          else showImage(url, el);
+        };
+      });
+
+
+      /* 关闭面板 / 切页时调用：彻底停掉视频与 HLS，避免后台还在出声 */
+      window.__gdStopMedia = () => {
+        resetHero();
+        const v = hero.querySelector('video');
+        if (v){
+          try { v.pause(); } catch (e) {}
+          try { v.removeAttribute('src'); v.load(); } catch (e) {}
+        }
+        hero.innerHTML = '';
+        if (card2) card2.classList.remove('playing');
+      };
+
+      /* 滚出视野暂停（保留进度，不自动续播） */
+      let wasPlaying = false;
+      if (window.IntersectionObserver){
+        const io = new IntersectionObserver(entries => {
+          entries.forEach(en => {
+            const v = hero.querySelector('video');
+            if (!v) return;
+            if (!en.isIntersecting){
+              if (!v.paused){ wasPlaying = true; savePos(); try { v.pause(); } catch (e) {} }
+            } else if (wasPlaying){
+              /* 滚回来接着播（只续 因为滚出视野而暂停 的那次） */
+              wasPlaying = false;
+              v.play().catch(() => {});
+            }
+          });
+        }, { threshold: 0.2 });
+        io.observe(hero);
+      }
+
+      /* 点封面大图 → 原图查看器（视频上不响应） */
+      hero.onclick = (ev) => {
+        if (ev.target.tagName === 'VIDEO') return;
+        const img = hero.querySelector('img');
+        if (!img || !img.src) return;
+        try {
+          /* 把这一组图片都带过去，查看器里就能上一张/下一张 */
+          const list = [...strip.querySelectorAll('.gd-shot')]
+            .filter(x => x.dataset.kind === 'image')
+            .map(x => x.dataset.hero)
+            .filter(Boolean);
+          const cur = curImg || (img.src.match(/[?&]url=([^&]+)/) ? decodeURIComponent(img.src.match(/[?&]url=([^&]+)/)[1]) : img.src);
+          openViewer(cur, list.length ? list : [cur]);
+        } catch (e) {}
+      };
+    })();
+
+    /* 指定了起始页签（从游戏卡片点进来默认看「统计」）就直接切过去 */
+    if (startTab){
+      const tb = inner.querySelector('.gd-tabs button[data-gtab="' + startTab + '"]');
+      if (tb) tb.click();
+    }
+    inner.querySelectorAll('[data-shop]').forEach(el => {
+      el.style.cursor = 'pointer';
+      el.onclick = () => { try{ window.open(el.dataset.shop, '_blank'); }catch(err){ toast('打不开这个链接'); } };
+    });
+    /* 简介展开/收起 */
+    const ab = inner.querySelector('.gd-about');
+    const moreBtn = inner.querySelector('.gd-more');
+    if (ab && moreBtn){
+      moreBtn.onclick = () => {
+        const folded = ab.dataset.fold === '1';
+        ab.dataset.fold = folded ? '0' : '1';
+        moreBtn.textContent = folded ? '收起' : '展开全部';
+      };
+    }
+    /* 截图 / 视频：图片走查看器，视频交给系统浏览器 */
+    inner.querySelectorAll('[data-shot]').forEach(el => {
+      el.onclick = () => {
+        const u = el.dataset.shot;
+        if (!u) return;
+        if (el.dataset.kind === 'video'){
+          playGameVideo(u, el.dataset.vtitle || '');
+        } else {
+          try{ openViewer(u); }catch(e){}
+        }
+      };
+    });
+    /* 最新动态 → 打开帖子 */
+    inner.querySelectorAll('.gd-event[data-link]').forEach(el => {
+      el.onclick = () => {
+        const id = el.dataset.link;
+        if (!id) return;
+        /* 不关游戏面板，也不要把它压低 —— 压低会被资料页(86)盖住，
+           看起来就像「游戏卡片被关了」。改成把帖子面板抬到最上面：
+           帖子 100 / 帖子遮罩 99，游戏面板保持 96。 */
+        openPost(id);
+        setTimeout(() => {
+          const pp2 = document.querySelector('#postPanel');
+          const pb2 = document.querySelector('#postBackdrop');
+          if (pp2) pp2.style.setProperty('z-index', '100', 'important');
+          if (pb2) pb2.style.setProperty('z-index', '99', 'important');
+        }, 60);
+      };
+    });
+
+    /* 统计页：我的游玩数据 / 成就进度 / Steam 好友相关 / DLCs / 游戏徽章
+       顺序按产品要求固定，全部来自 /game/stats/overview 的一次请求 */
+    (async () => {
+      try{
+        const appIdStr = String(g.steam_appid || g.appid || appid);
+        const r = await get('/api/gamestats?appid=' + encodeURIComponent(appIdStr) +
+                            (uid ? '&userid=' + encodeURIComponent(uid) : ''), 12000);
+        if (!r || r.status !== 'ok') return;
+        /* 逐条成就（全量 + 是否获得）：小黑盒 App 的 /game/stats/ach_list */
+        const al = await get('/api/gameachlist?appid=' + encodeURIComponent(appIdStr) +
+                             (uid ? '&userid=' + encodeURIComponent(uid) : ''), 15000).catch(() => null);
+        const who = r.is_me ? '我' : (r.nickname || 'TA');
+        const bits = [];
+
+        /* ── ① 我的游玩数据 ─────────────────────────── */
+        const hs = arr(r.headers);
+        if (hs.length){
+          /* 通关信息放在「我的游玩数据」末尾、「成就进度」区块之前 */
+          const cl = r.clear || {};
+          let clHtml = '';
+          if (cl.is_cleared || cl.is_story){
+            const when = cl.year ? (cl.year + '年' + (cl.month ? cl.month + '月' + (cl.day ? cl.day + '日' : '') : '')) : '';
+            clHtml = '<div class="gs-marks">' +
+              (cl.is_story ? '<span class="mk story">剧情通关</span>' : '') +
+              (cl.is_cleared ? '<span class="mk done">已通关</span>' : '') +
+              (when ? '<span class="mk when">' + esc(when) + '</span>' : '') + '</div>';
+          }
+          bits.push('<div class="gd-sec"><div class="gd-sec-t">' + esc(who) + '的游玩数据</div>' +
+            '<div class="gs-rows">' + hs.map(h =>
+              '<div class="gs-row"><span>' + esc(String(h.label || '').replace('：','')) + '</span>' +
+              '<b>' + esc(String(h.value || '')) +
+              (h.per ? '<em>' + esc(String(h.per)) + '</em>' : '') + '</b></div>').join('') +
+            '</div>' + clHtml + '</div>');
+        }
+
+        /* ── ② 成就进度（进度条 + 通关 + 明细） ──────── */
+        /* 成就：优先用 /game/stats/ach_list 的全量逐条数据；
+           拿不到再退回小黑盒统计接口的抽样 */
+        const fullAch = arr(al && al.list);
+        const groups = [];
+        if (fullAch.length){
+          const rare = fullAch.filter(a => a.percent >= 0 && a.percent < 10);
+          const norm = fullAch.filter(a => !(a.percent >= 0 && a.percent < 10));
+          if (rare.length) groups.push({ rarity: '(完成率0~10%)', list: rare,
+            achieved: rare.filter(a => a.got).length, total: rare.length });
+          if (norm.length) groups.push({ rarity: '(完成率10~100%)', list: norm,
+            achieved: norm.filter(a => a.got).length, total: norm.length });
+        } else {
+          arr(r.ach_groups).forEach(g => groups.push(g));
+        }
+        const allAch = [];
+        groups.forEach(g => arr(g.list).forEach(a => allAch.push(a)));
+        const gotCnt = allAch.filter(a => a.got).length;
+        if (r.total || allAch.length){
+          const pct = r.total ? Math.round(r.achieved / r.total * 100) : 0;
+          let inner2 = '';
+          if (r.total){
+            inner2 += '<div class="gs-ach"><span class="lb">' + esc(who) + '已获得的成就</span>' +
+              '<span class="val">' + r.achieved + ' / ' + r.total + '</span>' +
+              '<span class="bar"><i style="width:' + pct + '%"></i></span>' +
+              '<span class="pct">' + pct + '%</span></div>';
+          }
+          if (groups.length){
+            inner2 += '<div class="ga-wrap">' + groups.map((g, gi) => {
+              const gl = arr(g.list);
+              if (!gl.length) return '';
+              /* 完成率 0~10% 的组算稀有成就，给会动的金边框 */
+              /* 取区间起点判断稀有：完成率 0~10% 才算稀有
+                 （不能用 /0~10/ 直接匹配，"10~100%" 里也含 "0~10"） */
+              const mr = String(g.rarity || '').match(/(\d+)\s*[~～-]\s*(\d+)/);
+              const rare = !!mr && Number(mr[1]) === 0;
+              return '<div class="ga-group' + (rare ? ' rare' : '') + '" data-gi="' + gi + '">' +
+                '<div class="ga-head"><span class="rt">' + esc(String(g.rarity || '').replace(/[()（）]/g, '')) +
+                  /* 接口只下发部分明细，补一句提示，免得以为漏了 */
+                  (gl.length < g.total ? '<i class="ga-note">已同步 ' + gl.length + ' 项 / 共 ' + g.total + ' 项</i>' : '') +
+                '</span>' +
+                  '<em>' + g.achieved + ' / ' + g.total + '</em></div>' +
+                '<div class="ga-grid">' + gl.map((a, ai) =>
+                  '<div class="ga-item' + (a.got ? ' got' : '') + (rare ? ' shine' : '') +
+                    '" data-got="' + (a.got ? 1 : 0) + '" title="' +
+                    esc(String(a.name || '')) + (a.desc ? ' / ' + esc(String(a.desc)) : '') +
+                    (a.got && a.time ? ' / 获得于 ' + esc(String(a.time)) : '') + '">' +
+                    (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+                            : '<span class="ph"></span>') +
+                    '<span class="nm">' + esc(String(a.name || '')) + '</span>' +
+                  '</div>').join('') + '</div></div>';
+            }).join('') + '</div>';
+            /* 按钮放到成就列表之后、Steam 好友相关之前 */
+            inner2 += '<button class="ga-all" id="gdAchAll">展开全部成就</button>';
+          }
+          bits.push('<div class="gd-sec"><div class="gd-sec-t">成就进度</div>' + inner2 + '</div>');
+        }
+
+        /* ── ③ Steam 好友相关 ───────────────────────── */
+        const fr = r.friends || {};
+        const bars = arr(fr.bars);
+        if (bars.length || arr(fr.owned_list).length){
+          /* 时长用一条横轴标位置：按最大值归一化，竖线 + 上下标签 */
+          /* 时长跨度可能很大（6 小时 vs 2056 小时），线性刻度会把小数值全挤在左端，
+             所以用对数刻度：把小值拉开，读数仍然标真实小时数 */
+          const hrs = bars.map(b => Math.max(0, Number(b.hour) || 0));
+          /* 下界必须取「真实最小小时数」，不能混进 0 ——
+             混进去会让 lo=0，所有人都被压在刻度右半段 */
+          const minH = Math.min.apply(null, hrs.length ? hrs : [0]);
+          const maxH = Math.max.apply(null, hrs.length ? hrs : [1]);
+          const lo = Math.log(minH + 1);
+          const hi = Math.log(maxH + 1);
+          const span = Math.max(0.0001, hi - lo);
+          let lastX = -100, lane = 0, cluster = 0;
+          const axis = bars.length ? '<div class="gf-axis">' +
+            '<div class="gf-line"></div>' +
+            bars.map(b => {
+              const h = Math.max(0, Number(b.hour) || 0);
+              const raw = (Math.log(h + 1) - lo) / span * 100;
+              const x = Math.min(97, Math.max(3, raw));
+              /* 密集处三行轮换，避免标签互相盖住 */
+              if (x - lastX < 22) cluster = (cluster + 1) % 3; else cluster = 0;
+              lane = cluster;
+              lastX = x;
+              /* 靠边（<22% / >78%）的标签改成向内展开，避免被面板裁掉 */
+              const edge = x > 78 ? ' edge-r' : (x < 22 ? ' edge-l' : '');
+              return '<div class="gf-pt' + (b.is_me ? ' me' : '') +
+                     ' lane' + lane + edge + '" style="left:' + x + '%">' +
+                '<span class="lab">' +
+                  '<i>' + esc(String(b.name || b.desc || '黑盒均值')) + '</i>' +
+                  '<b>' + esc(String(b.hour || '0')) + 'h</b>' +
+                  (b.desc && b.name ? '<em>' + esc(String(b.desc)) + '</em>' : '') +
+                '</span>' +
+                '<span class="dot"></span>' +
+              '</div>';
+            }).join('') + '</div>' : '';
+          const avsOf = list => arr(list).map(x =>
+            x.avatar ? '<img src="' + imgU(x.avatar) + '" loading="lazy" alt="' + esc(String(x.name || '')) +
+                       '" title="' + esc(String(x.name || '')) + '" onerror="imgFallback(this)">' : '').join('');
+          bits.push('<div class="gd-sec"><div class="gd-sec-t">Steam 好友相关</div>' +
+            '<div class="gf-sum">' +
+              '<button class="gf-tab on" data-gfk="owned">拥有这款游戏 <b>' + (fr.owned || 0) + '</b> 人</button>' +
+              (fr.wish ? '<button class="gf-tab" data-gfk="wish">愿望单 <b>' + fr.wish + '</b> 人</button>' : '') +
+            '</div>' +
+            '<div class="gf-avs" data-gfl="owned">' + avsOf(fr.owned_list) + '</div>' +
+            (fr.wish ? '<div class="gf-avs" data-gfl="wish" hidden>' + avsOf(fr.wish_list) + '</div>' : '') +
+            axis +
+            '</div>');
+        }
+
+        /* ── ④ DLCs ─────────────────────────────────── */
+        const dl = r.dlc || {};
+        if (arr(dl.list).length){
+          bits.push('<div class="gd-sec"><div class="gd-sec-t">DLCs · 拥有 ' +
+            dl.owned + ' / ' + dl.total + '</div><div class="gs-dlcs">' +
+            arr(dl.list).map(d => '<div class="gs-dlc' + (d.owned ? ' own' : '') + '">' +
+              (d.thumb ? '<img src="' + imgU(d.thumb) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+              '<span class="nm">' + esc(d.name) + '</span>' +
+              '<span class="st">' + (d.owned ? '已拥有' : '未拥有') + '</span></div>').join('') +
+            '</div></div>');
+        }
+
+        /* ── ⑤ 游戏徽章 ─────────────────────────────── */
+        const bd = r.badge || {};
+        if (bd.name || Number(bd.level) > 0 || bd.cards){
+          bits.push('<div class="gd-sec"><div class="gd-sec-t">游戏徽章</div>' +
+            '<div class="gs-badge">' +
+              (bd.image ? '<img src="' + imgU(bd.image) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+              '<div class="in"><div class="nm">' + esc(bd.name || '未获得徽章') + '</div>' +
+              '<div class="sub">' + (Number(bd.level) > 0 ? '等级 ' + esc(bd.level) + ' · ' : '') +
+                '卡牌 ' + (bd.cards || 0) + ' 张' + (bd.card_types ? ' / ' + bd.card_types + ' 种' : '') + '</div></div>' +
+            '</div></div>');
+        }
+
+        const box = inner.querySelector('#gdStats');
+        if (!box) return;
+        box.innerHTML = bits.length ? bits.join('')
+          : '<div class="act-empty">这款游戏还没有统计数据</div>';
+
+        /* 「全部成就」展开：默认只显示已获得，点一下把未获得的也展开 */
+        const allBtn = box.querySelector('#gdAchAll');
+        box.querySelectorAll('.ga-item').forEach(el => {
+          if (el.dataset.got === '0') el.classList.add('hide');
+        });
+        /* 好友：拥有 / 愿望单 切换 */
+        box.querySelectorAll('.gf-tab').forEach(t => {
+          t.onclick = () => {
+            box.querySelectorAll('.gf-tab').forEach(x => x.classList.toggle('on', x === t));
+            const k = t.dataset.gfk;
+            box.querySelectorAll('.gf-avs[data-gfl]').forEach(el => { el.hidden = el.dataset.gfl !== k; });
+          };
+        });
+        if (allBtn) allBtn.onclick = () => {
+          const opened = allBtn.classList.toggle('on');
+          box.querySelectorAll('.ga-item[data-got="0"]').forEach(el =>
+            el.classList.toggle('hide', !opened));
+          allBtn.textContent = opened ? '收起未获得的成就' : '展开全部成就';
+        };
+      }catch(e){}
+    })();
+
+
+
+  }catch(e){
+    inner.innerHTML = '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
+      '<svg class="ic"><use href="#i-close"/></svg></button></div>' +
+      '<div class="notice">加载失败：' + esc(String((e && e.message) || e)) + '</div>';
+  }
+}
+function closeGame(){
+  const panel = document.querySelector('#gamePanel');
+  const bd = document.querySelector('#gameBackdrop');
+  const st = window.__gameStack || [];
+  /* 有上一级游戏（比如从 DLC 点进来的）就先退回那一张卡片，
+     而不是把整个游戏面板关掉 */
+  if (st.length > 1){
+    st.pop();
+    const prev = st[st.length - 1];
+    openGame(prev.appid, prev.name, prev.online, true, prev.uid);
+    return;
+  }
+  /* 关面板前必须把视频停掉 —— 否则面板隐藏了声音还在放 */
+  try { if (typeof window.__gdStopMedia === 'function') window.__gdStopMedia(); } catch (e) {}
+  window.__gameStack = [];
+  if (panel) panel.classList.remove('show');
+  if (bd) bd.classList.remove('show');
+}
+window.openGame = openGame;
+window.closeGame = closeGame;
+if (document.querySelector('#gameBackdrop')) document.querySelector('#gameBackdrop').onclick = closeGame;
+
+window.closeAct = closeAct;
+/* 主题快捷切换（顶栏按钮已移除，保留守卫避免空引用崩溃） */
+if ($('#themeBtn')) $('#themeBtn').onclick = () => {
+  cfg.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  saveCfg(); applyCfg();
+};
+
+/* 图片查看器 */
+$('#viewerClose').onclick=closeViewer;
+$('#viewerPrev').onclick=()=>stepViewer(-1);
+$('#viewerNext').onclick=()=>stepViewer(1);
+$('#viewer').onclick=e=>{ if(e.target.id==='viewer') closeViewer(); };
+/* 滚轮缩放图片查看器 */
+$('#viewer').addEventListener('wheel', e => {
+  if (!$('#viewer').classList.contains('show')) return;
+  e.preventDefault();
+  const step = e.deltaY < 0 ? 1.12 : 0.89;
+  vScale = Math.min(8, Math.max(0.3, vScale * step));
+  applyVScale();
+}, { passive: false });
+/* 双击复位 */
+$('#viewerImg').addEventListener('dblclick', e => { e.stopPropagation(); vScale = 1; applyVScale(); });
+
+/* ── 启动 ─────────────────────────────────────────── */
+/* 拖动期间关掉毛玻璃：backdrop-filter 每帧重算，是拖动卡顿的主因 */
+(function(){
+  const tb = document.querySelector('#topbar');
+  if (!tb) return;
+  tb.addEventListener('mousedown', e => {
+    if (e.target.closest('button, input, .searchbar, .account')) return;
+    document.body.classList.add('dragging');
+  });
+  window.addEventListener('mouseup', () => document.body.classList.remove('dragging'));
+  window.addEventListener('blur', () => document.body.classList.remove('dragging'));
+})();
+bindWindow();
+syncTopbar();
+window.addEventListener('pywebviewready', bindWindow);
+
+/* 启动后把默认焦点清掉。
+   WebView2 打开页面时会把焦点给第一个可聚焦元素（导航里的「关注」），
+   浏览器随即给它画一圈焦点框，看起来就像「关注被选中了」。
+   键盘用户按 Tab 时仍会正常出现焦点框（下面 CSS 保留 :focus-visible）。 */
+(function clearStartupFocus(){
+  const isTyping = el => el && el.matches && el.matches('input, textarea, [contenteditable]');
+  const clear = () => {
+    const ae = document.activeElement;
+    if (ae && ae !== document.body && !isTyping(ae)) {
+      try { ae.blur(); } catch(e){}
+    }
+  };
+  window.addEventListener('load', () => { setTimeout(clear, 60); setTimeout(clear, 400); });
+})();
+setTimeout(bindWindow, 800);
+
+(async()=>{
+  applyCfg();
+  /* 这两张表要在首次渲染之前就位，否则第一屏的分区图标是空的 */
+  await Promise.all([loadEmojiMap(), loadTopicIcons()]);
+  await refreshMe();
+  renderChorus().then(() => {
+    // 首次使用：默认带 4 个热门分区，避免只有「推荐」
+    if (!Object.keys(freq).length && allTopics.length){
+      allTopics.slice(0, 4).forEach(t => { if (!freq[t.id]) { freq[t.id] = 1; topicOrder.push(String(t.id)); } });
+      saveFreq(); renderChorus();
+    }
+  });
+  loadMore();
+  bindViewer(document);
+  /* 窗口宽度变化后重新算能放几个分区（防抖，别每帧重排） */
+  let chorusRzTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(chorusRzTimer);
+    chorusRzTimer = setTimeout(() => {
+      const cw = $('#chorusWrap');
+      if (cw && !cw.hidden) renderChorus();
+    }, 220);
+  });
+  const m=location.hash.match(/#\/post\/(\d+)/);
+  if(m) setTimeout(()=>openPost(m[1]),400);
+})();
+
+window.closePost=closePost; window.closeUser=closeUser; window.loadSearch=loadSearch;
+
+
+/* ── 顶栏主题切换（太阳/月亮）────────────────────── */
+(function(){
+  const btn = document.getElementById('themeToggle');
+  const icon = document.getElementById('themeIcon');
+  if (!btn || !icon) return;
+  const SUN = '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.2v2.4M12 19.4v2.4' +
+    'M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2.2 12h2.4M19.4 12h2.4' +
+    'M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/>';
+  const MOON = '<path d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.8 6.8 0 0 0 9.7 9.7z"/>';
+  const paint = () => {
+    const dark = document.documentElement.getAttribute('data-theme') !== 'light';
+    /* 当前深色 → 显示太阳（点它去浅色）；当前浅色 → 显示月亮 */
+    icon.innerHTML = dark ? SUN : MOON;
+    btn.title = dark ? '切换到浅色模式' : '切换到深色模式';
+  };
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    const dark = document.documentElement.getAttribute('data-theme') !== 'light';
+    cfg.theme = dark ? 'light' : 'dark';
+    saveCfg();
+    applyCfg();
+    paint();
+  };
+  paint();
+  window.__paintThemeToggle = paint;
+})();
+
+/* 启动后拉一次未读数 */
+try { setTimeout(() => { if (typeof refreshUnreadBadge === 'function') refreshUnreadBadge(); }, 3000); } catch(e){}
