@@ -4859,6 +4859,114 @@ async function refreshMe(){
   }
 }
 
+/* ── 每日信息差日报（实时，只收 24h 内的帖子） ───────── */
+let dailyTimer = null;
+
+async function renderDailyPage(box){
+  if (dailyTimer){ clearInterval(dailyTimer); dailyTimer = null; }
+  box.innerHTML =
+    '<div class="dly">' +
+      '<header class="dly-head">' +
+        '<div>' +
+          '<h2 class="dly-title">信息差日报</h2>' +
+          '<p class="dly-sub" id="dlySub">正在扫描今天的帖子…</p>' +
+        '</div>' +
+        '<button class="dly-refresh" id="dlyRefresh">' +
+          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 5v6h-6"/></svg>' +
+          '<span>刷新</span>' +
+        '</button>' +
+      '</header>' +
+      '<div id="dlyBody"><div class="dly-skel"></div><div class="dly-skel"></div><div class="dly-skel"></div></div>' +
+      '<footer class="dly-foot" id="dlyFoot"></footer>' +
+    '</div>';
+
+  const bodyEl = box.querySelector('#dlyBody');
+  const subEl = box.querySelector('#dlySub');
+  const footEl = box.querySelector('#dlyFoot');
+  const btn = box.querySelector('#dlyRefresh');
+
+  const draw = (d) => {
+    const secs = arr(d.sections);
+    const total = d.total || 0;
+    const t = d.generated_at ? new Date(d.generated_at * 1000) : new Date();
+    const hhmm = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+    subEl.textContent = '更新于 ' + hhmm + ' · 今天 ' + total + ' 条可执行 · 只收 24 小时内';
+    if (d.cached) subEl.textContent += '（缓存）';
+    if (d.msg) subEl.textContent = d.msg;
+
+    if (!total){
+      bodyEl.innerHTML = '<div class="dly-empty">今天的帖子还没筛出可执行的信息差，过一会儿再刷新</div>';
+      return;
+    }
+    bodyEl.innerHTML = secs.map(sec => {
+      const items = arr(sec.items);
+      if (!items.length) return '';
+      return '<section class="dly-sec">' +
+          '<h3 class="dly-sec-t">' + esc(sec.name) + '<i>' + items.length + '</i></h3>' +
+          items.map((it, i) => {
+            const links = arr(it.links), codes = arr(it.codes), steps = arr(it.steps);
+            return '<article class="dly-card" data-id="' + esc(it.id) + '" data-t="' + (i * 40) + '">' +
+                '<div class="dly-card-h">' +
+                  '<span class="dly-kind k-' + esc(it.kind) + '">' + esc(it.kind) + '</span>' +
+                  '<span class="dly-time">' + (it.h < 1 ? Math.round(it.h * 60) + ' 分钟前' : it.h.toFixed(1) + ' 小时前') + '</span>' +
+                  '<span class="dly-risk ' + (it.risk === '低' ? 'low' : 'mid') + '">风险 ' + esc(it.risk || '中') + '</span>' +
+                '</div>' +
+                '<h4 class="dly-card-t">' + esc(it.title) + '</h4>' +
+                (it.body ? '<p class="dly-desc">' + esc(it.body.slice(0, 110)) + '…</p>' : '') +
+                '<div class="dly-steps">' + steps.map((st, si) =>
+                  '<div class="dly-step"><i>' + (si + 1) + '</i><span>' + esc(st) + '</span></div>').join('') + '</div>' +
+                (codes.length || links.length
+                  ? '<div class="dly-extra">' +
+                      codes.map(c => '<button class="dly-code" data-code="' + esc(c) + '">' + esc(c) + ' 复制</button>').join('') +
+                      links.map(u => '<a class="dly-link" href="' + esc(u) + '" target="_blank" rel="noreferrer">打开链接</a>').join('') +
+                    '</div>'
+                  : '') +
+                '<div class="dly-card-f">赞 ' + it.like + ' · 评论 ' + it.cmt + ' · 点开看原帖</div>' +
+              '</article>';
+          }).join('') +
+        '</section>';
+    }).join('');
+
+    bodyEl.querySelectorAll('.dly-card').forEach(card => {
+      card.onclick = (ev) => {
+        if (ev.target.closest('.dly-code, .dly-link')) return;
+        openPost(card.dataset.id);
+      };
+    });
+    bodyEl.querySelectorAll('.dly-code').forEach(b => {
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        const code = b.dataset.code;
+        navigator.clipboard?.writeText(code).then(() => {
+          b.textContent = '已复制';
+          setTimeout(() => b.textContent = code + ' 复制', 1200);
+        }).catch(() => {});
+      };
+    });
+  };
+
+  const load = async (force) => {
+    btn.disabled = true;
+    bodyEl.classList.add('loading');
+    try {
+      const d = await get('/api/daily' + (force ? '?force=1' : ''), 180000);
+      draw(d);
+      footEl.textContent = '每 10 分钟自动更新 · 手动刷新间隔 90 秒';
+    } catch (e){
+      bodyEl.innerHTML = '<div class="dly-empty">加载失败：' + esc(e.message) + '</div>';
+    }
+    btn.disabled = false;
+    bodyEl.classList.remove('loading');
+  };
+
+  btn.onclick = () => load(true);
+  await load(false);
+  dailyTimer = setInterval(() => {
+    if (!document.body.contains(box)) { clearInterval(dailyTimer); dailyTimer = null; return; }
+    load(false);
+  }, 600000);
+}
+
 /* ── 游戏榜单（iOS 风格 · 重做版） ─────────────────────
    结构：标题行（大标题 + 筛选入口）
         平台分段控件 + 排序 pill（一行，可横滑）
@@ -5667,6 +5775,7 @@ function switchTab(tab){
     if (tab === 'wallet') return renderWallet(box);
     if (tab === 'scontent') return renderSearchPage('link', box);
     if (tab === 'rank') return renderRankPage(box);
+    if (tab === 'daily') return renderDailyPage(box);
     if (tab === 'friends') return renderFriends(undefined, box);
     if (tab === 'talks') return renderTalks(box);
     return loadMore(box);

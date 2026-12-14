@@ -442,6 +442,233 @@ def cached(key, ttl, fn):
     return val
 
 
+# ── 每日信息差日报 ─────────────────────────────────────────────
+_DAILY = {"ts": 0, "data": None}
+_DAILY_LOCK = threading.Lock()
+DAILY_TTL = 600           # 缓存 10 分钟
+DAILY_MIN_GAP = 90        # 手动刷新冷却
+
+# 关键词分组：game=游戏羊毛，life=生活/商业
+_DAILY_KW = {
+    "game": ["免费领", "喜加一", "限时免费", "免费入库", "兑换码", "激活码",
+             "史低", "好价", "开抢", "优惠券"],
+    "life": ["积分换", "话费", "返利", "补贴", "副业", "货源",
+             "开店", "涨价", "缺货", "好价"],
+}
+
+_KIND_RULES = [
+    ("兑换码",   ("兑换码", "cdk", "激活码", "邀请码", "礼包码", "送码")),
+    ("限时开抢", ("开抢", "即将开始", "开售", "整点", "秒杀", "抢购", "蹲", "限时活动")),
+    ("积分兑换", ("积分", "兑换商店", "兑换角色", "兑换券")),
+    ("免费领取", ("免费领", "喜加一", "限时免费", "免费入库", "白嫖", "免费玩", "入库")),
+    ("好价史低", ("史低", "低至", "好价", "骨折", "1折", "2折", "3折", "特惠", "折扣")),
+    ("优惠券",   ("优惠券", "领券", "满减", "返利", "补贴", "撸券")),
+    ("生活服务", ("话费", "医保", "公积金", "租房", "装修", "退税", "信用卡", "水电")),
+    ("行情信号", ("涨价", "降价", "缺货", "复产", "断货", "缺芯", "价格上调", "价格下调")),
+    ("生意经",   ("副业", "货源", "开店", "电商", "供应链", "进货", "利润", "创业")),
+]
+
+_STEPS = {
+    "免费领取": ["打开帖子里的商店链接", "点「添加到账户」（不用下载，加进库即永久保留）", "在库里确认已入库"],
+    "兑换码":   ["复制帖子里的兑换码", "打开对应平台的兑换页", "粘贴 → 确认 → 查收库存"],
+    "优惠券":   ["打开帖子里的领券入口（多为二维码/链接）", "先领券再下单，顺序反了券用不上", "结算时确认券已抵扣"],
+    "好价史低": ["打开商店链接核对价格是否仍是帖子里的价", "对比历史低价，确认值得买再下单", "不需要就别囤（Steam 退款窗口 2 小时/14 天）"],
+    "限时开抢": ["提前 5 分钟打开活动页", "整点刷新，页面卡住别反复退出", "抢到先看库存与发货时间，再决定付款"],
+    "积分兑换": ["打开对应 App → 我的 → 积分商城", "优先兑话费/立减券（年底清零）", "兑换后查收短信或券包"],
+    "生活服务": ["先看帖子里的具体渠道与截止时间", "按帖子给的入口进（App/小程序/官网）", "办理前截图留存规则，避免后面不认账"],
+    "生意经":   ["看帖子给的是「方法」还是「渠道」，只有方法就只是参考", "能拿到具体入口/联系人再动手", "小成本先试一笔，跑通再放量"],
+    "行情信号": ["确认涨价/缺货的是哪个具体型号", "查该型号现在的价格与库存（别只看帖子里说）", "如果确实要买，趁未普涨先下单；不买就别囤"],
+    "情报":     ["记下这条信号对应的标的与时间点", "判断它是「已经发生」还是「即将发生」", "即将发生的才值得提前布局"],
+}
+
+_DEAD_WORDS = ("已结束", "已领完", "领不到了", "活动结束", "已过期", "失效了", "已下架")
+_ASK_WORDS = ("求码", "求链接", "还有吗", "怎么领", "能不能领", "有人领到吗")
+
+
+def _daily_kind(text):
+    low = text.lower()
+    for name, words in _KIND_RULES:
+        if any(w in low for w in words):
+            return name
+    return "情报"
+
+
+def _daily_text(raw):
+    """详情里的 text 是富文本 JSON，抽成纯文本"""
+    if not raw:
+        return ""
+    try:
+        obj = json.loads(raw) if isinstance(raw, str) else raw
+    except Exception:
+        obj = None
+    if isinstance(obj, list):
+        parts = []
+        for seg in obj:
+            if isinstance(seg, dict):
+                parts.append(str(seg.get("text") or ""))
+        raw = " ".join(parts)
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(raw)))[:1200]
+
+
+def _daily_links_codes(text):
+    urls = re.findall(r"https?://[^\s\"'<>]+", text)
+    urls = [u.rstrip(".,;)") for u in urls if "max-c.com" not in u and "heybox" not in u][:2]
+    plain = re.sub(r"https?://\S+", " ", text)
+    codes = [c for c in re.findall(r"\b[A-Z0-9]{10,18}\b", plain)
+             if sum(ch.isdigit() for ch in c) >= 3 and sum(ch.isalpha() for ch in c) >= 3]
+    codes += re.findall(r"(?:邀请码|兑换码|礼包码|激活码|口令)[^0-9A-Z]{0,4}([0-9A-Z]{6,16})", plain)
+    codes = list(dict.fromkeys(codes))[:2]
+    return urls, codes
+
+
+def _daily_build():
+    c = client_for("daily")
+    now = int(time.time())
+    seen = {}
+    for group, words in _DAILY_KW.items():
+        for kw in words:
+            try:
+                d = api(c, "/bbs/app/api/general/search/v1",
+                        {"q": kw, "search_type": "link", "offset": "0", "limit": "12",
+                         "is_pull_down": "0", "dw": "600",
+                         "sort_filter": "create_date", "time_range": "1d"}, 600)
+            except Exception:
+                continue
+            if str(d.get("status")) == "show_captcha":
+                break
+            for it in ((d.get("result") or {}).get("items") or []):
+                L = it.get("info") or {}
+                lid = L.get("linkid")
+                if it.get("type") != "link" or not lid:
+                    continue
+                ts = int(L.get("create_at") or 0)
+                if not ts or now - ts > 86400:
+                    continue
+                k = str(lid)
+                if k in seen:
+                    seen[k]["kw"].add(kw)
+                    continue
+                title = re.sub(r"</?em>", "", L.get("title") or "").strip()
+                if len(title) < 6 or title in ("更", "更新", "水"):
+                    continue
+                seen[k] = {
+                    "id": k, "title": title[:70],
+                    "desc": re.sub(r"</?em>", "", L.get("description") or "")[:120],
+                    "ts": ts, "h": round((now - ts) / 3600, 1),
+                    "like": int(L.get("link_award_num") or 0),
+                    "cmt": int(L.get("comment_num") or 0),
+                    "group": group, "kw": {kw},
+                }
+            time.sleep(0.45)
+
+    def score(x):
+        return min(8, (x["like"] + x["cmt"] * 2) / 70) + max(0, 8 - x["h"] / 3) + len(x["kw"]) * 1.5
+
+    rows = sorted(seen.values(), key=lambda x: -score(x))[:12]
+    items, titles = [], []
+    for r in rows:
+        body = ""
+        try:
+            d = api(c, "/bbs/app/link/tree", {"link_id": r["id"], "page": "1", "limit": "1"}, 3600)
+            L = ((d.get("result") or {}).get("link")) or {}
+            body = _daily_text(L.get("text") or L.get("description") or "")
+            dts = int(L.get("create_at") or 0)
+            if dts:
+                r["ts"] = dts
+                r["h"] = round((now - dts) / 3600, 1)
+        except Exception:
+            pass
+        time.sleep(0.4)
+        if r["h"] > 24:
+            continue                                  # 详情时间超过 24h，丢
+        text = r["title"] + " " + body
+        if any(w in text for w in _DEAD_WORDS):
+            continue
+        if any(w in r["title"] for w in _ASK_WORDS):
+            continue
+        # 标题优先判类；标题没线索时，正文需命中两次才算
+        kind = None
+        low_t = r["title"].lower()
+        for name, words in _KIND_RULES:
+            if any(w in low_t for w in words):
+                kind = name
+                break
+        if not kind:
+            low_b = body.lower()
+            for name, words in _KIND_RULES:
+                if sum(low_b.count(w) for w in words) >= 2:
+                    kind = name
+                    break
+        if not kind:
+            kind = "情报"
+        # 同活动去重：标题前 8 字相同视为重复
+        sig = re.sub(r"[\s\[\]【】《》!！?？,，.。]", "", r["title"])[:8]
+        if sig and any(sig == t for t in titles):
+            continue
+        titles.append(sig)
+        urls, codes = _daily_links_codes(body)
+        # 步骤按真实线索细化，而不是套模板
+        steps = list(_STEPS.get(kind, _STEPS["情报"]))
+        if codes:
+            steps = ["复制帖子里的兑换码：%s" % codes[0],
+                     "打开对应平台的兑换页（帖子里的链接或官网）",
+                     "粘贴兑换码 → 确认 → 查收库存/邮件"]
+        elif "扫码" in body or "二维码" in body:
+            steps = ["保存帖子里的二维码或点开链接",
+                     "用对应 App 扫码/打开，先领券再下单",
+                     "领取成功后在账户里确认"]
+        elif urls:
+            steps = ["点帖子里给的链接直接进活动页",
+                     "按页面提示领取（不用下载，加进库/券包即保留）",
+                     "回到账户确认已到账"]
+        r["kw"] = sorted(r["kw"])
+        r.update({
+            "kind": kind, "body": body[:220],
+            "links": urls, "codes": codes,
+            "steps": steps,
+            "risk": "低" if kind in ("免费领取", "兑换码", "积分兑换") else "中",
+            "top": score(r),
+        })
+        items.append(r)
+
+    items.sort(key=lambda x: -x["top"])
+    urgent = [x for x in items if x["kind"] in ("限时开抢", "免费领取", "兑换码")][:4]
+    rest = [x for x in items if x not in urgent]
+    game = [x for x in rest if x["group"] == "game"][:5]
+    life = [x for x in rest if x["group"] == "life"][:5]
+    if not life:
+        life = [x for x in rest if x not in game][:5]
+    return {
+        "status": "ok",
+        "generated_at": now,
+        "total": len(items),
+        "sections": [
+            {"key": "urgent", "name": "今天要动手", "items": urgent},
+            {"key": "game", "name": "游戏羊毛", "items": game},
+            {"key": "life", "name": "生活 · 商业", "items": life},
+        ],
+    }
+
+
+def _daily_payload(force=False):
+    now = time.time()
+    with _DAILY_LOCK:
+        if _DAILY.get("data") and not force and now - _DAILY["ts"] < DAILY_TTL:
+            d = dict(_DAILY["data"])
+            d["cached"] = True
+            d["left"] = int(DAILY_TTL - (now - _DAILY["ts"]))
+            return d
+        if force and _DAILY.get("data") and now - _DAILY["ts"] < DAILY_MIN_GAP:
+            d = dict(_DAILY["data"])
+            d["cached"] = True
+            d["msg"] = "刷新太快，%d 秒后再试" % int(DAILY_MIN_GAP - (now - _DAILY["ts"]))
+            return d
+        data = _daily_build()
+        _DAILY["ts"] = time.time()
+        _DAILY["data"] = data
+        return data
+
+
 def _tree_v2_floors(res):
     """把 link/tree/v2 的嵌套结构摊平成 floors 列表（父楼层 + 子回复数）。"""
     cm = (res.get("comment") or {}) if isinstance(res, dict) else {}
@@ -1453,6 +1680,9 @@ def handle_api(c, route, q):
             if sid in cache:
                 return dict(cache[sid], cached=True)
             return {"status": "error", "msg": str(e)[:80]}
+
+    if route == "/api/daily":
+        return _daily_payload(g("force") == "1")
 
     if route == "/api/gamerank":
         # 游戏榜单：最受欢迎 / 最受期待 / 当前在线 / 商城热销 / 折扣 …（带平台与筛选）
