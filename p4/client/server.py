@@ -1496,6 +1496,18 @@ def handle_api(c, route, q):
                 "is_lowest": price_src.get("is_lowest") or 0,
                 "deadline": price_src.get("deadline_date") or "",
                 "region": price_src.get("region_name") or "",
+                # ── 以下为原先没上卡片的字段 ──
+                "release_date": x.get("release_date") or x.get("release_date_desc") or "",
+                "release_ts": x.get("release_timestamp") or 0,
+                "is_release": bool(x.get("is_release")),
+                "week_change": x.get("week_peak_change") or 0,
+                "peak_max": (x.get("history_peak_max") or {}).get("PeakMax") or 0,
+                "peak_max_time": (x.get("history_peak_max") or {}).get("PeakTime") or 0,
+                "has_achievement": bool(x.get("has_achievement")),
+                "followed": str(x.get("follow_state") or "") in ("following", "followed"),
+                "tags": [t.get("desc") for t in (x.get("special_tags_v2") or []) if t.get("desc")],
+                "platforms": x.get("platforms") or [],
+                "heybox_price": x.get("heybox_price") or {},
                 "owned": str(x.get("is_owned") or "") == "1",
                 "is_free": bool(x.get("is_free")),
             })

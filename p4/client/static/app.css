@@ -15954,3 +15954,57 @@ html[data-theme="glass"] #headTabs #backHero:hover{
   .rkx-meta{ margin-top:4px }
   .rkx-off{ font-size:10px; padding:1px 6px }
 }
+
+/* ══ 榜单：内联筛选行 + 新增字段样式 ═══════════════════ */
+.rkx-filters{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  margin-top:-6px
+}
+.rkx-fwrap{ position:relative }
+.rkx-fbtn{
+  display:inline-flex; align-items:center; gap:5px;
+  height:30px; padding:0 12px; border-radius:999px;
+  border:1px solid transparent;
+  background:rgba(255,255,255,.07); color:var(--text-3);
+  font-size:12.5px; cursor:pointer;
+  transition:background .16s, color .16s, transform .12s
+}
+.rkx-fbtn .cv{ display:inline-flex; width:9px; height:9px; opacity:.6 }
+.rkx-fbtn .cv svg{ width:100%; height:100% }
+.rkx-fbtn:hover{ background:rgba(255,255,255,.13); color:var(--text) }
+.rkx-fbtn:active{ transform:scale(.96) }
+.rkx-fbtn.on{ background:rgba(120,192,255,.22); color:#eaf4ff; font-weight:600 }
+.rkx-fclear{
+  height:30px; padding:0 11px; border-radius:999px; border:0;
+  background:transparent; color:var(--text-3); font-size:12px; cursor:pointer;
+  text-decoration:underline; text-underline-offset:3px
+}
+.rkx-fclear:hover{ color:var(--text) }
+
+/* 大卡：第二行元信息 + 标签 */
+.rkx-meta2{
+  margin-top:4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+  font-size:10.5px; color:var(--text-3); opacity:.9
+}
+.rkx-flag{
+  padding:1px 6px; border-radius:5px;
+  background:rgba(255,255,255,.08); color:var(--text-3)
+}
+.rkx-flag.hey{ background:rgba(120,192,255,.18); color:#9fd2ff }
+.rkx-trend{ font-style:normal; color:#63e29b; margin-left:2px }
+.rkx-fol{
+  position:absolute; right:0; bottom:0; padding:2px 7px;
+  background:rgba(8,11,18,.72); color:#9fd2ff; font-size:10px;
+  border-radius:8px 0 0 0
+}
+/* 紧凑行：第三行小字 */
+.rkx-sub2{
+  margin-top:3px; display:flex; gap:8px; flex-wrap:wrap;
+  font-size:10.5px; color:var(--text-3); opacity:.85
+}
+.rkx-sub2 span{ white-space:nowrap }
+
+/* 涨跌配色 */
+.rkx-trend{ font-style:normal; font-weight:600; font-size:10.5px; margin-left:3px }
+.rkx-trend.up{ color:#63e29b }
+.rkx-trend.down{ color:#ff8a8a }
