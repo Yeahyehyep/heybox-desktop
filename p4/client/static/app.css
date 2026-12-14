@@ -15701,3 +15701,256 @@ html[data-theme="glass"] #backHero:hover,
 html[data-theme="glass"] #headTabs #backHero:hover{
   background:rgba(255,255,255,.15) !important
 }
+
+/* ══════════════════════════════════════════════════════════════
+   游戏榜单 · iOS 风格（重做）
+   ══════════════════════════════════════════════════════════════ */
+.rkx{
+  max-width:1120px; margin:0 auto;
+  padding:6px 4px 60px;
+  display:flex; flex-direction:column; gap:18px
+}
+
+/* ── 标题行 ── */
+.rkx-head{ display:flex; align-items:flex-end; justify-content:space-between; gap:16px }
+.rkx-title{
+  margin:0; font-size:26px; line-height:1.15; font-weight:700;
+  letter-spacing:-.6px; color:var(--text)
+}
+.rkx-sub{
+  margin:6px 0 0; font-size:12.5px; color:var(--text-3);
+  letter-spacing:.2px
+}
+.rkx-filter-btn{
+  display:inline-flex; align-items:center; gap:7px;
+  height:34px; padding:0 14px; border-radius:999px;
+  border:1px solid transparent;
+  background:rgba(255,255,255,.08);
+  color:var(--text-2); font-size:13px; cursor:pointer;
+  transition:background .18s, color .18s, transform .12s;
+  position:relative
+}
+.rkx-filter-btn:hover{ background:rgba(255,255,255,.15); color:var(--text) }
+.rkx-filter-btn:active{ transform:scale(.96) }
+.rkx-fcount{
+  min-width:17px; height:17px; padding:0 4px; border-radius:9px;
+  background:#78c0ff; color:#0a1020; font-style:normal;
+  font-size:11px; font-weight:700; line-height:17px; text-align:center
+}
+
+/* ── 控件行：平台分段 + 排序 pill ── */
+.rkx-controls{ display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+.rkx-seg{
+  display:flex; gap:2px; padding:3px;
+  background:rgba(255,255,255,.07); border-radius:12px;
+  position:relative; isolation:isolate; flex:none
+}
+.rkx-seg button{
+  position:relative; z-index:1;
+  display:inline-flex; align-items:center; gap:6px;
+  height:30px; padding:0 13px; border:0; border-radius:9px;
+  background:transparent; color:var(--text-3);
+  font-size:12.5px; cursor:pointer; white-space:nowrap;
+  transition:color .2s
+}
+.rkx-seg button .rkx-ico{ width:14px; height:14px; display:inline-flex; opacity:.8 }
+.rkx-seg button .rkx-ico svg{ width:100%; height:100% }
+.rkx-seg button.on{ color:#eaf4ff; font-weight:600 }
+.rkx-seg button.on .rkx-ico{ opacity:1; color:#a9d8ff }
+
+.rkx-sorts{
+  display:flex; gap:4px; overflow-x:auto; flex:1 1 auto; min-width:0;
+  scrollbar-width:none; -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent)
+}
+.rkx-sorts::-webkit-scrollbar{ display:none }
+.rkx-sorts.disabled{ opacity:.4; pointer-events:none }
+.rkx-sort{
+  flex:none; height:30px; padding:0 12px; border:0; border-radius:999px;
+  background:transparent; color:var(--text-3);
+  font-size:12.5px; cursor:pointer; white-space:nowrap;
+  transition:background .16s, color .16s
+}
+.rkx-sort:hover{ background:rgba(255,255,255,.07); color:var(--text) }
+.rkx-sort.on{ background:rgba(255,255,255,.14); color:var(--text); font-weight:600 }
+
+/* ── TOP 3 大卡 ── */
+.rkx-top3{
+  display:grid; gap:14px;
+  grid-template-columns:repeat(3, minmax(0,1fr))
+}
+.rkx-hero{
+  border-radius:20px; overflow:hidden; cursor:pointer;
+  background:linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.045));
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 16px 40px -28px rgba(0,0,0,.9);
+  transition:transform .22s cubic-bezier(.22,1.05,.36,1), box-shadow .22s, border-color .22s
+}
+.rkx-hero:hover{
+  transform:translateY(-3px);
+  border-color:rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 26px 60px -30px rgba(0,0,0,.95)
+}
+.rkx-hero-cover{ position:relative; aspect-ratio:16/9; overflow:hidden; background:rgba(255,255,255,.05) }
+.rkx-hero-cover img{ width:100%; height:100%; object-fit:cover; display:block; transition:transform .35s var(--ease, ease) }
+.rkx-hero:hover .rkx-hero-cover img{ transform:scale(1.04) }
+.rkx-medal{
+  position:absolute; left:10px; top:10px;
+  min-width:26px; height:26px; padding:0 7px; border-radius:9px;
+  font-size:13px; font-weight:800; line-height:26px; text-align:center;
+  color:#1a1205; backdrop-filter:blur(6px)
+}
+.rkx-medal.gold{ background:linear-gradient(180deg,#ffd979,#f0ad2f) }
+.rkx-medal.silver{ background:linear-gradient(180deg,#e8edf5,#b7c1cf); color:#1b2028 }
+.rkx-medal.bronze{ background:linear-gradient(180deg,#f0b98a,#c98246); color:#20140a }
+.rkx-off{
+  position:absolute; right:0; top:0; padding:2px 7px;
+  background:rgba(8,11,18,.72); color:#ffd9a0; font-size:11px; font-weight:700;
+  border-radius:0 0 0 8px
+}
+.rkx-own{
+  position:absolute; left:0; bottom:0; padding:2px 8px;
+  background:rgba(8,11,18,.72); color:#cfe0f5; font-size:10.5px;
+  border-radius:0 8px 0 0
+}
+.rkx-hero-body{ padding:11px 13px 13px }
+.rkx-hero-title{
+  margin:0; font-size:14.5px; font-weight:600; color:var(--text);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap
+}
+.rkx-meta{ margin-top:5px; display:flex; gap:9px; font-size:11px; color:var(--text-3) }
+.rkx-hero-foot{ margin-top:9px; display:flex; align-items:center; justify-content:space-between; gap:8px }
+
+/* ── 列表行 ── */
+.rkx-list{
+  display:grid; gap:2px;
+  grid-template-columns:repeat(2, minmax(0,1fr));
+  column-gap:18px
+}
+.rkx-row{
+  display:flex; align-items:center; gap:12px;
+  padding:9px 10px; border-radius:14px; cursor:pointer;
+  transition:background .16s, transform .16s
+}
+.rkx-row:hover{ background:rgba(255,255,255,.07); transform:translateY(-1px) }
+.rkx-no{
+  flex:none; width:26px; text-align:right;
+  font-size:13px; font-weight:600; color:var(--text-3); opacity:.7;
+  font-variant-numeric:tabular-nums
+}
+.rkx-thumb{
+  width:72px; height:40px; border-radius:9px; flex:none; object-fit:cover;
+  background:rgba(255,255,255,.06)
+}
+.rkx-info{ flex:1 1 auto; min-width:0 }
+.rkx-name{
+  font-size:13.5px; color:var(--text);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap
+}
+.rkx-priceline{ margin-top:4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+
+/* ── 价格 / 评分 / 通用 ── */
+.rkx-price{ font-size:13px; font-weight:600; color:var(--text) }
+.rkx-old{ font-size:11px; color:var(--text-3) }
+.rkx-tag{
+  padding:1px 6px; border-radius:5px; font-size:10px; font-weight:600;
+  background:rgba(74,208,125,.18); color:#63e29b
+}
+.rkx-nodata{ font-size:12px; color:var(--text-3); opacity:.75 }
+.rkx-score{
+  flex:none; min-width:44px; padding:4px 0; border-radius:10px;
+  text-align:center; font-size:13.5px; font-weight:700; color:#fff
+}
+.rkx-score.sm{ min-width:38px; font-size:12.5px; padding:3px 0; border-radius:9px }
+.rkx-score.hi{ background:linear-gradient(180deg,#ffb347,#f08a1d) }
+.rkx-score.mid{ background:linear-gradient(180deg,#c77bff,#a84bf0) }
+.rkx-score.low{ background:linear-gradient(180deg,#94a0b3,#6f7b8e) }
+.rkx-score.none{ background:rgba(255,255,255,.08); color:var(--text-3); font-weight:500 }
+
+.rkx-more{ text-align:center; font-size:11.5px; color:var(--text-3); padding:6px 0 0 }
+.rkx-empty{ padding:36px 0; text-align:center; color:var(--text-3); font-size:13px }
+
+/* ── 筛选面板（底部 sheet） ── */
+.rkx-sheet-wrap{ position:fixed; inset:0; z-index:200 }
+.rkx-sheet-mask{
+  position:absolute; inset:0; background:rgba(4,7,13,.55);
+  opacity:0; transition:opacity .22s
+}
+.rkx-sheet{
+  position:absolute; left:50%; bottom:0;
+  width:min(560px, calc(100% - 24px));
+  transform:translate(-50%, 100%);
+  background:linear-gradient(180deg, rgba(28,33,46,.96), rgba(16,20,30,.98));
+  border:1px solid rgba(255,255,255,.14);
+  border-bottom:0;
+  border-radius:22px 22px 0 0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24), 0 -30px 80px -40px rgba(0,0,0,.95);
+  transition:transform .3s cubic-bezier(.22,1.05,.36,1);
+  padding:8px 18px 18px;
+  backdrop-filter:blur(28px) saturate(170%);
+  -webkit-backdrop-filter:blur(28px) saturate(170%)
+}
+.rkx-sheet-wrap.show .rkx-sheet-mask{ opacity:1 }
+.rkx-sheet-wrap.show .rkx-sheet{ transform:translate(-50%, 0) }
+.rkx-sheet-grip{
+  width:36px; height:4px; border-radius:2px; margin:4px auto 10px;
+  background:rgba(255,255,255,.22)
+}
+.rkx-sheet-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px }
+.rkx-sheet-head b{ font-size:16px; color:var(--text) }
+.rkx-sheet-x{
+  width:28px; height:28px; border:0; border-radius:50%;
+  background:rgba(255,255,255,.08); color:var(--text-3); cursor:pointer; font-size:13px
+}
+.rkx-sheet-x:hover{ background:rgba(255,255,255,.16); color:var(--text) }
+.rkx-sheet-body{ max-height:52vh; overflow:auto; padding-right:2px }
+.rkx-fgroup{ padding:12px 0; border-top:1px solid rgba(255,255,255,.08) }
+.rkx-fgroup:first-child{ border-top:0 }
+.rkx-fgroup h4{ margin:0 0 9px; font-size:12px; font-weight:500; color:var(--text-3); letter-spacing:.3px }
+.rkx-chips{ display:flex; flex-wrap:wrap; gap:7px }
+.rkx-chip{
+  padding:6px 13px; border-radius:999px; border:1px solid transparent;
+  background:rgba(255,255,255,.07); color:var(--text-3);
+  font-size:12.5px; cursor:pointer;
+  transition:background .16s, color .16s, transform .12s
+}
+.rkx-chip:hover{ background:rgba(255,255,255,.13); color:var(--text) }
+.rkx-chip:active{ transform:scale(.96) }
+.rkx-chip.on{ background:rgba(120,192,255,.22); color:#eaf4ff; font-weight:600 }
+.rkx-sheet-foot{ display:flex; gap:10px; margin-top:14px }
+.rkx-reset, .rkx-apply{
+  flex:1; height:42px; border:0; border-radius:14px;
+  font-size:14px; font-weight:600; cursor:pointer;
+  transition:transform .12s, background .16s
+}
+.rkx-reset{ background:rgba(255,255,255,.08); color:var(--text-2) }
+.rkx-apply{ background:linear-gradient(180deg,#8ccbff,#5aa9f5); color:#08111e }
+.rkx-reset:active, .rkx-apply:active{ transform:scale(.98) }
+
+/* ── 响应式 ── */
+@media (max-width:1080px){
+  .rkx-top3{ grid-template-columns:1fr 1fr }
+  .rkx-top3 > :nth-child(3){ grid-column:1 / -1 }
+}
+@media (max-width:760px){
+  .rkx{ padding:2px 0 48px; gap:14px }
+  .rkx-title{ font-size:22px }
+  .rkx-top3{ grid-template-columns:1fr }
+  .rkx-top3 > :nth-child(3){ grid-column:auto }
+  .rkx-list{ grid-template-columns:1fr }
+}
+
+/* 窄屏：TOP3 不再用超大封面，改成横向大行，省空间 */
+@media (max-width:760px){
+  .rkx-hero{ display:flex; align-items:stretch; border-radius:16px }
+  .rkx-hero-cover{
+    width:120px; flex:none; aspect-ratio:auto;
+    border-radius:16px 0 0 16px
+  }
+  .rkx-hero-cover img{ height:100% }
+  .rkx-medal{ left:7px; top:7px; min-width:22px; height:22px; border-radius:7px; font-size:11px; line-height:22px }
+  .rkx-hero-body{ flex:1 1 auto; min-width:0; padding:10px 12px; display:flex; flex-direction:column; justify-content:center }
+  .rkx-hero-title{ font-size:14px }
+  .rkx-hero-foot{ margin-top:7px }
+  .rkx-meta{ margin-top:4px }
+  .rkx-off{ font-size:10px; padding:1px 6px }
+}

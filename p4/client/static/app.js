@@ -4859,57 +4859,24 @@ async function refreshMe(){
   }
 }
 
-/* ── 游戏榜单（独立页面，仿 App 布局） ───────────────── */
+/* ── 游戏榜单（iOS 风格 · 重做版） ─────────────────────
+   结构：标题行（大标题 + 筛选入口）
+        平台分段控件 + 排序 pill（一行，可横滑）
+        TOP 3 大卡（宽屏三列 / 窄屏单列）
+        其余名次紧凑行（宽屏两列）
+   筛选收进底部面板，避免顶部堆三排控件。 */
 let rkSort = 'popular', rkPlat = 'pc';
 let rkPrice = [], rkTag = [], rkDisc = [], rkScore = [];
 let rkMenuEl = null;
 
-/* 平台小图标（内联 SVG，跟着文字颜色走） */
 const RK_ICONS = {
   pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>',
   xbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M6.4 6.6c3 2 8.2 7.2 10.6 10.8M17.6 6.6c-3 2-8.2 7.2-10.6 10.8"/></svg>',
   ps4: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3.5 20.5 18.5H3.5L12 3.5Z"/><path d="M8.6 12.6h6.8M12 18.5v-3"/></svg>',
   switch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="8" height="16" rx="4"/><rect x="13" y="4" width="8" height="16" rx="4"/><circle cx="7" cy="9" r="1.2"/><circle cx="17" cy="15" r="1.2"/></svg>',
 };
-/* 下拉小箭头 */
 const RK_CHEV = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.6 6 7.6 9 4.6"/></svg>';
 
-function rkCloseMenu(){
-  if (rkMenuEl){ rkMenuEl.remove(); rkMenuEl = null; }
-}
-document.addEventListener('click', rkCloseMenu);
-window.addEventListener('scroll', rkCloseMenu, true);
-
-/* 通用下拉：挂到 body，避免被 overflow:hidden 的横滑条裁掉 */
-function rkOpenMenu(anchor, items, curKey, onPick){
-  const same = rkMenuEl && rkMenuEl.dataset.anchor === (anchor.dataset.anchorId || '');
-  rkCloseMenu();
-  if (same) return;   /* 再点同一个按钮 = 收起 */
-  const el = document.createElement('div');
-  el.className = 'rk-menu-portal';
-  el.dataset.anchor = anchor.dataset.anchorId || '';
-  el.innerHTML = items.map(it =>
-    '<div class="it' + (String(it.key) === String(curKey) ? ' on' : '') +
-    '" data-k="' + esc(it.key) + '">' + esc(it.desc || it.key) + '</div>').join('');
-  document.body.appendChild(el);
-  const r = anchor.getBoundingClientRect();
-  const w = el.offsetWidth, h = el.offsetHeight;
-  let left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
-  let top = r.bottom + 6;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-  el.style.left = Math.round(left) + 'px';
-  el.style.top = Math.round(top) + 'px';
-  el.querySelectorAll('.it').forEach(node => {
-    node.onclick = (ev) => {
-      ev.stopPropagation();
-      rkCloseMenu();
-      onPick(node.dataset.k);
-    };
-  });
-  rkMenuEl = el;
-}
-
-/* 主机游戏按区服给货币符号：接口只给区服名，不给币种 */
 function rkRegionSign(r){
   if (!r) return '¥';
   if (/香港|HK/i.test(r)) return 'HK$';
@@ -4920,361 +4887,291 @@ function rkRegionSign(r){
   if (/英国|UK/i.test(r)) return '£';
   return r + ' ';
 }
+function rkCloseMenu(){ if (rkMenuEl){ rkMenuEl.remove(); rkMenuEl = null; } }
+document.addEventListener('click', rkCloseMenu);
+window.addEventListener('scroll', rkCloseMenu, true);
 
-function rkScoreCls(v){
-  const n = Number(v) || 0;
-  if (n >= 9) return 'hi';
-  if (n >= 8) return 'mid';
-  return 'low';
+/* 通用下拉（挂在 body，避免被 overflow 裁掉） */
+function rkOpenMenu(anchor, items, curKey, onPick){
+  const same = rkMenuEl && rkMenuEl.dataset.anchor === (anchor.dataset.anchorId || '');
+  rkCloseMenu();
+  if (same) return;
+  const el = document.createElement('div');
+  el.className = 'rk-menu-portal';
+  el.dataset.anchor = anchor.dataset.anchorId || '';
+  el.innerHTML = items.map(it =>
+    '<div class="it' + (String(it.key) === String(curKey) ? ' on' : '') +
+    '" data-k="' + esc(it.key) + '">' + esc(it.desc || it.key) + '</div>').join('');
+  document.body.appendChild(el);
+  const r = anchor.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  el.style.left = Math.round(left) + 'px';
+  el.style.top = Math.round(top) + 'px';
+  el.querySelectorAll('.it').forEach(node => {
+    node.onclick = (ev) => { ev.stopPropagation(); rkCloseMenu(); onPick(node.dataset.k); };
+  });
+  rkMenuEl = el;
 }
 
-function rkItemHTML(x, idx){
+function rkScoreCls(v){ const n = Number(v) || 0; return n >= 9 ? 'hi' : n >= 8 ? 'mid' : 'low'; }
+
+function rkPriceHTML(x, big){
   const cur = String(x.price || '');
   const init = String(x.initial || '');
   const off = Number(x.discount) || 0;
-  const free = x.is_free || cur === '0';
-  const isLow = String(x.is_lowest) === '1';
-  const newLow = isLow && x.lowest_price && String(x.lowest_price) === cur;
+  const unit = rkRegionSign(x.region);
+  if (x.is_free || cur === '0') return '<span class="rkx-price">免费</span>';
+  if (!cur) return '<span class="rkx-nodata">暂无价格</span>';
+  return '<span class="rkx-price">' + unit + esc(cur) + '</span>' +
+    (off > 0 && init && init !== cur ? '<s class="rkx-old">' + unit + esc(init) + '</s>' : '') +
+    (String(x.is_lowest) === '1' ? '<span class="rkx-tag">史低</span>' : '');
+}
+
+/* 第 1–3 名：大卡 */
+function rkHeroCard(x, idx){
   const cover = x.image ? imgU(x.image) : (x.icon ? imgU(x.icon) : '');
-  let priceHtml;
-  if (free){
-    priceHtml = '<span class="rk-cur">免费</span>';
-  } else if (!cur){
-    priceHtml = '<span class="rk-nodata">暂无价格</span>';
-  } else {
-    const unit = rkRegionSign(x.region);
-    priceHtml = '<span class="rk-cur">' + unit + esc(cur) + '</span>' +
-      (off > 0 && init && init !== cur ? '<s class="rk-old">' + unit + esc(init) + '</s>' : '') +
-      (newLow ? '<span class="rk-tag newlow">新史低</span>'
-              : (isLow ? '<span class="rk-tag low">史低</span>' : ''));
-  }
-  return '<div class="rk-item" data-appid="' + esc(x.appid) + '" data-sid="' + esc(x.steam_appid) +
+  const medal = idx === 1 ? 'gold' : idx === 2 ? 'silver' : 'bronze';
+  return '<article class="rkx-hero" data-appid="' + esc(x.appid) + '" data-sid="' + esc(x.steam_appid) +
       '" data-name="' + esc(x.name) + '">' +
-      '<span class="rk-rank' + (idx <= 3 ? ' top' + idx : '') + '">' + (idx || '') + '</span>' +
-      '<div class="rk-cover">' +
+      '<div class="rkx-hero-cover">' +
         (cover ? '<img src="' + cover + '" alt="" loading="lazy" onerror="imgFallback(this)">' : '') +
-        (off > 0 ? '<span class="rk-off">-' + off + '%</span>' : '') +
-        (x.owned ? '<span class="rk-own">已拥有</span>' : '') +
+        '<span class="rkx-medal ' + medal + '">' + idx + '</span>' +
+        (Number(x.discount) > 0 ? '<span class="rkx-off">-' + x.discount + '%</span>' : '') +
+        (x.owned ? '<span class="rkx-own">已拥有</span>' : '') +
       '</div>' +
-      '<div class="rk-info">' +
-        '<div class="rk-title">' + esc(x.name) + '</div>' +
-        '<div class="rk-priceline">' + priceHtml + '</div>' +
+      '<div class="rkx-hero-body">' +
+        '<h3 class="rkx-hero-title">' + esc(x.name) + '</h3>' +
+        '<div class="rkx-meta">' +
+          (x.online ? '<span>在线 ' + esc(String(x.online)) + '</span>' : '') +
+          (x.follow ? '<span>关注 ' + fmtNum(x.follow) + '</span>' : '') +
+        '</div>' +
+        '<div class="rkx-hero-foot">' +
+          '<div class="rkx-priceline">' + rkPriceHTML(x, true) + '</div>' +
+          (x.score ? '<span class="rkx-score ' + rkScoreCls(x.score) + '">' + esc(String(x.score)) + '</span>'
+                   : '<span class="rkx-score none">—</span>') +
+        '</div>' +
       '</div>' +
-      (x.score
-        ? '<div class="rk-score ' + rkScoreCls(x.score) + '">' + esc(String(x.score)) + '</div>'
-        : '<div class="rk-score none" title="暂无评分">—</div>') +
+    '</article>';
+}
+
+/* 第 4 名之后：紧凑行 */
+function rkRow(x, idx){
+  const cover = x.image ? imgU(x.image) : (x.icon ? imgU(x.icon) : '');
+  return '<div class="rkx-row" data-appid="' + esc(x.appid) + '" data-sid="' + esc(x.steam_appid) +
+      '" data-name="' + esc(x.name) + '">' +
+      '<span class="rkx-no">' + idx + '</span>' +
+      (cover ? '<img class="rkx-thumb" src="' + cover + '" alt="" loading="lazy" onerror="imgFallback(this)">'
+             : '<span class="rkx-thumb"></span>') +
+      '<div class="rkx-info">' +
+        '<div class="rkx-name">' + esc(x.name) + '</div>' +
+        '<div class="rkx-priceline">' + rkPriceHTML(x) + '</div>' +
+      '</div>' +
+      (x.score ? '<span class="rkx-score sm ' + rkScoreCls(x.score) + '">' + esc(String(x.score)) + '</span>'
+               : '<span class="rkx-score sm none">—</span>') +
     '</div>';
 }
 
-function rkBind(box){
-  box.querySelectorAll('.rk-item').forEach(r => {
-    r.onclick = () => openGame(r.dataset.appid, r.dataset.name, '', false, r.dataset.sid, 'game');
+function rkBindItems(root){
+  root.querySelectorAll('[data-appid]').forEach(el => {
+    el.onclick = () => openGame(el.dataset.appid, el.dataset.name, '', false, el.dataset.sid, 'game');
   });
 }
 
 async function renderRankPage(box){
   rkCloseMenu();
-  box.innerHTML = '<div class="rk-page">' +
-      '<div class="rk-head"><div class="rk-head-inner">' +
-        '<div class="rk-platbar" id="rkPlatBar"></div>' +
-        '<div class="rk-tabs" id="rkTabs"></div>' +
-        '<div class="rk-chips-row"><div class="rk-chips" id="rkChips"></div></div>' +
-      '</div></div>' +
-      '<div class="rk-list" id="rkList"><div class="spinner"></div></div>' +
-    '</div>';
-  /* 吸顶要躲开顶栏（顶栏是 fixed，高度会随字号动画变化，多测两次） */
-  const head = box.querySelector('.rk-head');
-  let syncHeadTop = null;
-  if (head){
-    syncHeadTop = () => {
-      const tb = document.querySelector('.topbar');
-      const tbH = tb ? Math.round(tb.getBoundingClientRect().height) : 58;
-      head.style.top = tbH + 'px';
-    };
-    /* 固定条：position:fixed 挂在顶栏下方，配一个等高的占位块撑住列表 */
-    const pad = document.createElement('div');
-    pad.className = 'rk-head-pad';
-    head.parentNode.insertBefore(pad, head.nextSibling);
-    const pageEl = box.querySelector('.rk-page');
-    const alignHead = () => {
-      /* 头部嵌在页面里（普通文档流），不吸顶、不浮层 */
-      head.style.position = 'static';
-      head.style.top = '';
-      pad.style.height = '0px';
-      const sc0 = document.querySelector('#scroller');
-      if (sc0) head.style.background = getComputedStyle(sc0).backgroundColor;
-      /* 头部内层在 .rk-page 里，左右边距天然和列表一致，这里清零避免双重缩进 */
-      const innerEl = box.querySelector('.rk-head-inner');
-      if (innerEl){
-        innerEl.style.paddingLeft = '0px';
-        innerEl.style.paddingRight = '0px';
-      }
-      if (pageEl){
-        const tbH = document.querySelector('.topbar')
-          ? Math.round(document.querySelector('.topbar').getBoundingClientRect().height) : 58;
-        /* 自校正：量当前实际位置，差多少补多少（多跑几次收敛） */
-        for (let i = 0; i < 3; i++){
-          const gap = Math.round(pageEl.getBoundingClientRect().top - (tbH + 10));
-          if (Math.abs(gap) <= 1) break;
-          const cur = parseFloat(pageEl.style.marginTop || '0') || 0;
-          pageEl.style.marginTop = (cur - gap) + 'px';
-        }
-      }
-    };
-    alignHead();
-    setTimeout(alignHead, 250);
-    setTimeout(alignHead, 900);
-    window.addEventListener('resize', alignHead);
-    if (window.ResizeObserver){
-      try{ new ResizeObserver(alignHead).observe(head); }catch(e){}
-    }
-  }
-  const platBar = box.querySelector('#rkPlatBar');
-  const tabsEl = box.querySelector('#rkTabs');
-  const chipsEl = box.querySelector('#rkChips');
-  const listEl = box.querySelector('#rkList');
-  const PAGE = 30;
   let rkOffset = 0, rkDone = false, rkBusy = false;
-
-  /* 多选值拼成 "a,b"；只有一个值时要重复一次，否则接口会忽略 */
-  const joinVals = (arr2) => {
-    const v = arr2.filter(Boolean);
-    if (!v.length) return '';
-    return v.length === 1 ? (v[0] + ',' + v[0]) : v.join(',');
-  };
+  const PAGE = 30;
+  const joinVals = a => { const v = a.filter(Boolean); return v.length ? (v.length === 1 ? v[0] + ',' + v[0] : v.join(',')) : ''; };
   const qs = (offset, limit) => {
-    let u = '/api/gamerank?sort=' + encodeURIComponent(rkSort) +
-      '&offset=' + (offset || 0) + '&limit=' + (limit || PAGE);
+    let u = '/api/gamerank?sort=' + encodeURIComponent(rkSort) + '&offset=' + (offset || 0) + '&limit=' + (limit || PAGE);
     if (rkPlat) u += '&platform=' + encodeURIComponent(rkPlat);
     if (rkPrice.length) u += '&price=' + encodeURIComponent(rkPrice.join(','));
-    if (rkTag.length) u += '&tag=' + encodeURIComponent(rkTag[0]);          /* 类型只认单值 */
+    if (rkTag.length) u += '&tag=' + encodeURIComponent(rkTag[0]);
     if (rkDisc.length) u += '&disc=' + encodeURIComponent(joinVals(rkDisc));
-    if (rkScore.length){                     /* 评分是整数 min,max 区间：[N, N+1) = N 分档 */
-      const v = parseInt(rkScore[0], 10);
-      u += '&score=' + encodeURIComponent(v + ',' + Math.min(10, v + 1));
-    }
+    if (rkScore.length) { const v = parseInt(rkScore[0], 10); u += '&score=' + encodeURIComponent(v + ',' + Math.min(10, v + 1)); }
     return u;
   };
 
-  const loadMore = async () => {
-    if (rkBusy || rkDone) return;
-    rkBusy = true;
-    const d = await get(qs(rkOffset, PAGE), 20000).catch(() => null);
-    const list = arr(d && d.list);
-    if (!rkOffset){
-      listEl.innerHTML = list.length ? list.map((x, i) => rkItemHTML(x, i + 1)).join('')
-        : '<div class="empty" style="padding:40px 0">暂无数据</div>';
-    } else {
-      listEl.insertAdjacentHTML('beforeend', list.map((x, i) => rkItemHTML(x, rkOffset + i + 1)).join(''));
-    }
-    rkBind(listEl);
-    rkOffset += list.length;
-    if (!list.length) rkDone = true;
-    const tip = listEl.querySelector('.rk-more');
-    if (tip) tip.textContent = rkDone ? '没有更多了' : '上滑加载更多';
-    rkBusy = false;
-  };
-  const loadList = async () => {
-    rkOffset = 0; rkDone = false; rkBusy = false;
-    listEl.innerHTML = '<div class="spinner"></div>';
-    await loadMore();
-  };
+  box.innerHTML =
+    '<div class="rkx">' +
+      '<header class="rkx-head">' +
+        '<div class="rkx-head-l">' +
+          '<h2 class="rkx-title">游戏榜单</h2>' +
+          '<p class="rkx-sub" id="rkxSub">加载中…</p>' +
+        '</div>' +
+        '<button class="rkx-filter-btn" id="rkxFilter">' +
+          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>' +
+          '<span>筛选</span><i class="rkx-fcount" id="rkxFcount" hidden></i>' +
+        '</button>' +
+      '</header>' +
+      '<div class="rkx-controls">' +
+        '<div class="rkx-seg" id="rkxSeg"></div>' +
+        '<div class="rkx-sorts" id="rkxSorts"></div>' +
+      '</div>' +
+      '<div class="rkx-top3" id="rkxTop3"></div>' +
+      '<div class="rkx-list" id="rkxList"><div class="spinner"></div></div>' +
+      '<div class="rkx-more" id="rkxMore"></div>' +
+    '</div>';
+
+  const segEl = box.querySelector('#rkxSeg');
+  const sortsEl = box.querySelector('#rkxSorts');
+  const top3El = box.querySelector('#rkxTop3');
+  const listEl = box.querySelector('#rkxList');
+  const moreEl = box.querySelector('#rkxMore');
+  const subEl = box.querySelector('#rkxSub');
+  const fcountEl = box.querySelector('#rkxFcount');
 
   let first = null;
   try{ first = await get(qs(0, PAGE), 20000); }catch(e){}
-  const sorts = [];
-  arr(first && first.sorts).forEach(x => {
-    const sub = arr(x.data);
-    if (sub.length) sorts.push({ group: x.data });
-    else sorts.push(x);
-  });
+
+  /* 平台分段 */
   const plats = arr(first && first.platforms);
-  const filters = arr(first && first.filters);
-
-  /* ① 平台分段条 */
-  platBar.innerHTML = plats.map(x =>
-      '<button data-k="' + esc(x.key) + '"' + (x.key === rkPlat ? ' class="on"' : '') + '>' +
-      '<i class="rp-ico">' + (RK_ICONS[x.key] || RK_ICONS.pc) + '</i>' +
-      '<span>' + esc(x.desc || x.key) + '</span></button>').join('');
-  platBar.querySelectorAll('button[data-k]').forEach(b => {
-    b.onclick = (ev) => {
-      ev.stopPropagation();
-      if (rkPlat === b.dataset.k) return;
-      rkPlat = b.dataset.k;
-      rkOffset = 0; rkDone = false;
-      renderRankPage(box);      /* 重画以同步排序条可用状态 */
-    };
+  segEl.innerHTML = plats.map(x =>
+    '<button data-k="' + esc(x.key) + '"' + (x.key === rkPlat ? ' class="on"' : '') + '>' +
+    '<i class="rkx-ico">' + (RK_ICONS[x.key] || RK_ICONS.pc) + '</i><span>' + esc(x.desc || x.key) + '</span></button>').join('');
+  segEl.querySelectorAll('button[data-k]').forEach(b => {
+    b.onclick = () => { if (rkPlat === b.dataset.k) return; rkPlat = b.dataset.k; renderRankPage(box); };
   });
 
-  /* ② 排序文字 tab（接口只有 PC 平台支持排序，其它平台置灰） */
+  /* 排序 pill */
+  const sorts = [];
+  arr(first && first.sorts).forEach(x => { const sub = arr(x.data); sub.length ? sub.forEach(y => sorts.push(y)) : sorts.push(x); });
   const sortable = (rkPlat === 'pc' || rkPlat === '');
-  if (!sortable && rkSort !== 'popular') rkSort = 'popular';
-  tabsEl.classList.toggle('disabled', !sortable);
-  tabsEl.innerHTML = sorts.map((g, gi) => {
-    const isGroup = !!g.group;
-    if (!isGroup){
-      return '<button class="rk-tab' + (g.key === rkSort ? ' on' : '') + '" data-k="' + esc(g.key) + '">' +
-        esc(g.desc || g.key) + '</button>';
-    }
-    const cur = g.group.find(y => y.key === rkSort) || g.group[0];
-    return '<button class="rk-tab rk-tabgrp' + (cur.key === rkSort ? ' on' : '') + '"' +
-      ' data-anchor-id="g' + gi + '">' + esc(cur.desc) +
-      ' <i class="cv">' + RK_CHEV + '</i></button>';
-  }).join('');
-  Array.from(tabsEl.querySelectorAll('.rk-tab')).forEach((b, bi) => {
-    const def = sorts[bi];
-    if (!def) return;
-    if (!def.group){
-      b.onclick = (ev) => {
-        ev.stopPropagation();
-        if (!sortable) return;
-        rkSort = def.key;
-        tabsEl.querySelectorAll('.rk-tab').forEach(x => x.classList.toggle('on', x === b));
-        loadList();
-      };
-      return;
-    }
-    b.onclick = (ev) => {
-      ev.stopPropagation();
-      if (!sortable) return;
-      rkOpenMenu(b, def.group, rkSort, (k) => {
-        rkSort = k;
-        renderRankPage(box);      /* 重画以更新分组标题 */
-      });
+  if (!sortable) rkSort = 'popular';
+  sortsEl.classList.toggle('disabled', !sortable);
+  sortsEl.innerHTML = sorts.map(g =>
+    '<button class="rkx-sort' + (g.key === rkSort ? ' on' : '') + '" data-k="' + esc(g.key) + '">' +
+    esc(g.desc || g.key) + '</button>').join('');
+  sortsEl.querySelectorAll('.rkx-sort').forEach(b => {
+    b.onclick = () => {
+      if (!sortable || rkSort === b.dataset.k) return;
+      rkSort = b.dataset.k;
+      renderRankPage(box);
     };
   });
 
-  /* 平台条 / 排序条：iOS 滑动块 */
-  try{ iosBind(platBar, { active: '.on' }); }catch(e){}
-  try{ iosBind(tabsEl, { active: '.on' }); }catch(e){}
-
-  /* ③ 筛选 chip */
-  const fmap = {};
-  filters.forEach(f => { fmap[f.key] = f; });
-  /* plain=单选（接口只认单值）; range=单选但按区间发送（评分） */
-  const chipDefs = [
-    { label: '付费', src: 'filter_price', get: () => rkPrice, set: v => rkPrice = v, plain: true },
-    { label: '游戏类型', src: 'filter_tag', get: () => rkTag, set: v => rkTag = v, plain: true },
-    { label: '折扣区间', src: 'filter_discount_range', get: () => rkDisc, set: v => rkDisc = v },
-    { label: '评分', src: 'filter_score', get: () => rkScore, set: v => rkScore = v, plain: true, dropKeys: ['10'] },
-  ];
-  const renderChips = () => {
-    chipsEl.innerHTML = chipDefs.map((c, ci) => {
-      const f = fmap[c.src];
-      if (!f) return '';
-      const opts = arr(f.filters);
-      const sel = c.get().filter(Boolean);
-      let text = c.label;
-      if (sel.length === 1){
-        const o = opts.find(x => String(x.key) === String(sel[0]));
-        text = o ? o.desc : c.label;
-      } else if (sel.length > 1){
-        text = c.label + ' ' + sel.length;
-      }
-      return '<button class="rk-chip' + (sel.length ? ' on' : '') + '" data-anchor-id="c' + ci + '">' +
-        esc(text) + ' <i class="cv">' + RK_CHEV + '</i></button>';
-    }).join('');
-
-    Array.from(chipsEl.querySelectorAll('.rk-chip')).forEach((b, bi) => {
-      const c = chipDefs[bi];
-      const f = fmap[c.src];
-      if (!c || !f) return;
-      b.onclick = (ev) => {
-        ev.stopPropagation();
-        openMulti(b, c, arr(f.filters));
-      };
-    });
-  };
-
-  /* 多选菜单：点选项切换勾选，菜单保持打开；点「全部」清空 */
-  const openMulti = (anchor, c, opts) => {
-    const cur = c.get();
-    const items = [{ key: '__all', desc: '全部' }].concat(
-      opts.filter(o => String(o.key) !== 'all')
-          .filter(o => !(c.dropKeys || []).includes(String(o.key))));
-    rkCloseMenu();
-    const el = document.createElement('div');
-    el.className = 'rk-menu-portal rk-menu-multi';
-    el.dataset.anchor = anchor.dataset.anchorId || '';
-    const paint = () => {
-      const s2 = c.get().filter(Boolean);
-      el.innerHTML = items.map(it => {
-        const on = it.key === '__all' ? s2.length === 0 : s2.includes(String(it.key));
-        return '<div class="it' + (on ? ' on' : '') + '" data-k="' + esc(it.key) + '">' +
-          (it.key === '__all' ? '' : '<i class="ck">' + (on ? '✓' : '') + '</i>') +
-          esc(it.desc) + '</div>';
-      }).join('');
-      el.querySelectorAll('.it').forEach(node => {
-        node.onclick = (ev2) => {
-          ev2.stopPropagation();
-          const k = node.dataset.k;
-          if (k === '__all'){ c.set([]); }
-          else if (c.plain){ c.set([k]); }        /* 付费是单选 */
-          else {
-            const s3 = c.get().slice();
-            const i2 = s3.indexOf(k);
-            if (i2 >= 0) s3.splice(i2, 1); else s3.push(k);
-            c.set(s3);
-          }
-          paint();
-          renderChipsMarks();
-          loadList();
-        };
-      });
-    };
-    document.body.appendChild(el);
-    const r = anchor.getBoundingClientRect();
-    const w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
-    const top = (r.bottom + 6 + h > window.innerHeight - 8) ? Math.max(8, r.top - h - 6) : r.bottom + 6;
-    el.style.top = Math.round(top) + 'px';
-    paint();
-    rkMenuEl = el;
-    /* 只更新 chip 的状态文字，不整页重绘，菜单才不会闪 */
-    renderChipsMarksGlobal = () => {
-      if (!chipsEl.isConnected) return;
-      Array.from(chipsEl.querySelectorAll('.rk-chip')).forEach((b2, bi) => {
-        const c2 = chipDefs[bi];
-        if (!c2) return;
-        const f2 = fmap[c2.src];
-        if (!f2) return;
-        const s4 = c2.get().filter(Boolean);
-        const o2 = arr(f2.filters).find(x => String(x.key) === String(s4[0]));
-        let t = c2.label;
-        if (s4.length === 1) t = o2 ? o2.desc : c2.label;
-        else if (s4.length > 1) t = c2.label + ' ' + s4.length;
-        b2.classList.toggle('on', s4.length > 0);
-        b2.childNodes[0].nodeValue = t + ' ';
-      });
-    };
-  };
-  let renderChipsMarksGlobal = null;
-  const renderChipsMarks = () => { if (renderChipsMarksGlobal) renderChipsMarksGlobal(); };
-
-  renderChips();
-
-  /* 首屏列表 */
+  /* 副标题：平台 · 排序 · 名次区间 */
+  const platName = (plats.find(p => p.key === rkPlat) || {}).desc || rkPlat.toUpperCase();
+  const sortName = (sorts.find(s => s.key === rkSort) || {}).desc || rkSort;
+  const fcount = rkPrice.length + rkTag.length + rkDisc.length + rkScore.length;
+  if (fcountEl){ fcountEl.hidden = !fcount; fcountEl.textContent = fcount || ''; }
   const firstList = arr(first && first.list);
-  listEl.innerHTML = (firstList.length ? firstList.map((x, i) => rkItemHTML(x, i + 1)).join('')
-    : '<div class="empty" style="padding:40px 0">暂无数据</div>') +
-    '<div class="rk-more">上滑加载更多</div>';
-  rkBind(listEl);
+  subEl.textContent = platName + ' · ' + sortName +
+    (fcount ? ' · ' + fcount + ' 个筛选' : '') +
+    (firstList.length ? ' · 第 1–' + firstList.length + ' 名' : '');
+
+  /* TOP 3 + 其余 */
+  const top = firstList.slice(0, 3);
+  const rest = firstList.slice(3);
+  top3El.innerHTML = top.map((x, i) => rkHeroCard(x, i + 1)).join('');
+  listEl.innerHTML = rest.length ? rest.map((x, i) => rkRow(x, i + 4)).join('')
+    : (firstList.length ? '<div class="rkx-empty">后面没有了</div>' : '<div class="rkx-empty">没有符合条件的游戏</div>');
+  rkBindItems(box);
   rkOffset = firstList.length;
   if (!firstList.length) rkDone = true;
+  moreEl.textContent = rkDone ? '' : '继续下滑看更多';
 
-  /* 滚到底自动加载 */
+  /* iOS 滑动块 */
+  try{ iosBind(segEl, { active: '.on' }); }catch(e){}
+  try{ iosBind(sortsEl, { active: '.on' }); }catch(e){}
+
+  /* 筛选面板 */
+  const openSheet = () => rkFilterSheet(first, box, renderRankPage);
+  box.querySelector('#rkxFilter').onclick = openSheet;
+
+  /* 滚动加载 */
+  const loadMore = async () => {
+    if (rkBusy || rkDone) return;
+    rkBusy = true;
+    moreEl.textContent = '加载中…';
+    const d = await get(qs(rkOffset, PAGE), 20000).catch(() => null);
+    const list = arr(d && d.list);
+    if (list.length) listEl.insertAdjacentHTML('beforeend', list.map((x, i) => rkRow(x, rkOffset + i + 1)).join(''));
+    rkBindItems(listEl);
+    rkOffset += list.length;
+    if (!list.length) rkDone = true;
+    moreEl.textContent = rkDone ? '已经到底了' : '继续下滑看更多';
+    rkBusy = false;
+  };
   const sc = document.querySelector('#scroller');
   if (sc){
     if (window.__rkScrollOff) { try{ window.__rkScrollOff(); }catch(e){} }
-    const onScroll = () => {
-      /* 头部是 position:fixed，滚动无需校正 */
-      if (rkBusy || rkDone) return;
-      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 500) loadMore();
-    };
+    const onScroll = () => { if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 600) loadMore(); };
     sc.addEventListener('scroll', onScroll, { passive: true });
     window.__rkScrollOff = () => sc.removeEventListener('scroll', onScroll);
-    if (sc.scrollHeight <= sc.clientHeight + 40) loadMore();
   }
+}
+
+/* 底部筛选面板 */
+function rkFilterSheet(first, box, rerender){
+  document.querySelectorAll('.rkx-sheet-wrap').forEach(n => n.remove());
+  const fmap = {};
+  arr(first && first.filters).forEach(f => { fmap[f.key] = f; });
+  const defs = [
+    { label: '付费状态', src: 'filter_price', get: () => rkPrice, set: v => rkPrice = v, single: true },
+    { label: '游戏类型', src: 'filter_tag', get: () => rkTag, set: v => rkTag = v, single: true },
+    { label: '折扣区间', src: 'filter_discount_range', get: () => rkDisc, set: v => rkDisc = v },
+    { label: '评分', src: 'filter_score', get: () => rkScore, set: v => rkScore = v, single: true, drop: ['10'] },
+  ];
+  const wrap = document.createElement('div');
+  wrap.className = 'rkx-sheet-wrap';
+  wrap.innerHTML =
+    '<div class="rkx-sheet-mask"></div>' +
+    '<div class="rkx-sheet">' +
+      '<div class="rkx-sheet-grip"></div>' +
+      '<div class="rkx-sheet-head"><b>筛选</b><button class="rkx-sheet-x" aria-label="关闭">✕</button></div>' +
+      '<div class="rkx-sheet-body">' +
+        defs.map((c, ci) => {
+          const f = fmap[c.src]; if (!f) return '';
+          const opts = arr(f.filters).filter(o => String(o.key) !== 'all' && !(c.drop || []).includes(String(o.key)));
+          return '<section class="rkx-fgroup" data-ci="' + ci + '">' +
+              '<h4>' + esc(c.label) + '</h4>' +
+              '<div class="rkx-chips">' + opts.map(o => {
+                const on = c.get().map(String).includes(String(o.key));
+                return '<button class="rkx-chip' + (on ? ' on' : '') + '" data-k="' + esc(o.key) + '">' + esc(o.desc) + '</button>';
+              }).join('') + '</div>' +
+            '</section>';
+        }).join('') +
+      '</div>' +
+      '<div class="rkx-sheet-foot">' +
+        '<button class="rkx-reset">重置</button>' +
+        '<button class="rkx-apply">查看结果</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  requestAnimationFrame(() => wrap.classList.add('show'));
+
+  const close = () => { wrap.classList.remove('show'); setTimeout(() => wrap.remove(), 220); };
+  wrap.querySelector('.rkx-sheet-mask').onclick = close;
+  wrap.querySelector('.rkx-sheet-x').onclick = close;
+
+  wrap.querySelectorAll('.rkx-fgroup').forEach(sec => {
+    const c = defs[Number(sec.dataset.ci)];
+    sec.querySelectorAll('.rkx-chip').forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.k;
+        if (c.single){ c.set(c.get()[0] === k ? [] : [k]); }
+        else {
+          const cur = c.get().slice();
+          const i = cur.indexOf(k);
+          i >= 0 ? cur.splice(i, 1) : cur.push(k);
+          c.set(cur);
+        }
+        /* 只刷新本组的选中态，不重绘整个面板 */
+        sec.querySelectorAll('.rkx-chip').forEach(b2 =>
+          b2.classList.toggle('on', c.get().map(String).includes(String(b2.dataset.k))));
+      };
+    });
+  });
+  wrap.querySelector('.rkx-reset').onclick = () => {
+    rkPrice = []; rkTag = []; rkDisc = []; rkScore = [];
+    close();
+    setTimeout(() => rerender(box), 120);
+  };
+  wrap.querySelector('.rkx-apply').onclick = () => { close(); setTimeout(() => rerender(box), 120); };
 }
 
 /* ── 用户悬停卡片（鼠标移到别人的账户名也能看账户卡片） ───── */
