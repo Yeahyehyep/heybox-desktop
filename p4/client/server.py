@@ -2104,6 +2104,11 @@ def handle_api(c, route, q):
             p["topic_id"] = g("topic_id")
         if g("filter_tag"):
             p["filter_tag"] = g("filter_tag")
+        # 搜索页的排序与时间筛选（接口返回里 filter_list 就是这个结构）
+        if g("sort"):
+            p["sort_filter"] = g("sort")
+        if g("time"):
+            p["time_range"] = g("time")
         d = api(c, "/bbs/app/api/general/search/v1", p, 60)
         r = d.get("result") or {}
         return {"status": d.get("status"), "items": r.get("items") or [],

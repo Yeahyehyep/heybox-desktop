@@ -3955,6 +3955,7 @@ if ($('#czGame')){
 
 /* ── 搜索 ─────────────────────────────────────────── */
 let sTimer=null, sQ='', sOff=0, sType='link';
+let sSort='default', sTime='';      /* 搜索结果的排序 / 时间筛选 */
 /* 搜索输入框就在顶栏那颗胶囊里（#topSearch），面板只负责挂内容、从它下方延伸出去。
    这样点开前后是同一个输入框，形状/尺寸天然一致。 */
 function placeSearchBox(){
@@ -4152,6 +4153,56 @@ async function doSearch(q){
 }
 
 /* 搜索结果页：内容（帖子卡片）/ 用户（头像行） */
+/* 搜索结果筛选条：排序方式 + 发布时间，选项优先用接口返回的 filter_list */
+const S_FILTER_FALLBACK = [
+  { key: 'sort_filter', desc: '排序方式', filters: [
+    { key: 'default', desc: '默认排序' }, { key: 'create_date', desc: '最新发布' },
+    { key: 'award_num', desc: '最多点赞' }, { key: 'comment_num', desc: '最多评论' } ] },
+  { key: 'time_range', desc: '发布时间', filters: [
+    { key: '', desc: '不限' }, { key: '7d', desc: '本周' }, { key: '30d', desc: '本月' },
+    { key: '180d', desc: '半年内' }, { key: '360d', desc: '一年内' } ] },
+];
+
+function searchFilterBar(d){
+  let groups = arr(d && d.filter_list);
+  if (!groups.length) groups = S_FILTER_FALLBACK;
+  const sortGrp = groups.find(g => g.key === 'sort_filter') || S_FILTER_FALLBACK[0];
+  const timeGrp = groups.find(g => g.key === 'time_range') || S_FILTER_FALLBACK[1];
+  const sorts = arr(sortGrp.filters);
+  const times = arr(timeGrp.filters);
+  const curSort = sSort || 'default';
+  const curTime = sTime || '';
+  return '<div class="s-filters">' +
+      '<div class="s-frow">' + sorts.map(o =>
+        '<button class="s-fpill' + (String(o.key) === String(curSort) ? ' on' : '') +
+        '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') + '</div>' +
+      '<div class="s-frow s-frow-time">' + times.map(o =>
+        '<button class="s-fchip' + (String(o.key) === String(curTime) ? ' on' : '') +
+        '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') + '</div>' +
+    '</div>';
+}
+
+function bindSearchFilters(stage, type){
+  const bar = stage.querySelector('.s-filters');
+  if (!bar) return;
+  bar.querySelectorAll('[data-sort]').forEach(b => {
+    b.onclick = () => {
+      if (sSort === b.dataset.sort) return;
+      sSort = b.dataset.sort;
+      sOff = 0;
+      renderSearchPage(type, stage);
+    };
+  });
+  bar.querySelectorAll('[data-time]').forEach(b => {
+    b.onclick = () => {
+      if (sTime === b.dataset.time) return;
+      sTime = b.dataset.time;
+      sOff = 0;
+      renderSearchPage(type, stage);
+    };
+  });
+}
+
 async function renderSearchPage(type, box){
   const stage = box || $('#stage');
   /* 「内容」页常驻导航栏：没有搜索词时给一个搜索首页（大搜索框 + 黑盒热搜） */
@@ -4303,7 +4354,9 @@ async function renderSearchPage(type, box){
       'stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M15 18l-6-6 6-6"/></svg></button>';
   try{
-    const d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0`);
+    const d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
+      (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
+      (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
     const items = arr(d.items);
 
     if (type === 'user'){
@@ -4333,7 +4386,9 @@ async function renderSearchPage(type, box){
 
     const links = items.filter(i => i.type === 'link' && i.info && i.info.linkid).map(i => i.info);
     if (!links.length){ stage.innerHTML = '<div class="empty">没有找到内容</div>'; return; }
-    stage.innerHTML = '<div class="post-list">' + links.map((x, i) => card(x, i)).join('') + '</div>';
+    stage.innerHTML = searchFilterBar(d) +
+      '<div class="post-list">' + links.map((x, i) => card(x, i)).join('') + '</div>';
+    bindSearchFilters(stage, type);
     /* 搜索结果里的卡片也要挂收藏数懒加载和视频绑定，否则星标后面永远是空的 */
     watchFavour();
     bindVideos(stage);
@@ -4375,7 +4430,9 @@ async function renderSearchPage(type, box){
 }
 async function loadSearch(reset){
   try{
-    const d=await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${sType}&offset=${sOff}`);
+    const d=await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${sType}&offset=${sOff}` +
+    (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
+    (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
     const items=d.items||[];
     const body=$('#searchBody');
     if(reset){

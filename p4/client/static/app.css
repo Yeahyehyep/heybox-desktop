@@ -14788,3 +14788,31 @@ html:not([data-theme="light"]) #gamePanel .gplat{
   background:none; color:var(--text-3); font-size:11.5px; cursor:pointer
 }
 .hist-bar button:hover{ color:var(--text); border-color:var(--text-3) }
+
+/* ══ 搜索结果筛选条（排序 + 发布时间） ═════════════ */
+.s-filters{
+  display:flex; flex-direction:column; gap:8px;
+  padding:2px 0 12px; margin-bottom:4px;
+  border-bottom:1px solid var(--line)
+}
+.s-frow{ display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.s-fpill{
+  padding:6px 14px; border-radius:999px; border:1px solid transparent;
+  background:var(--surface-2); color:var(--text-3);
+  font-size:13px; cursor:pointer; transition:background .16s, color .16s
+}
+.s-fpill:hover{ color:var(--text) }
+.s-fpill.on{
+  background:rgba(255,159,67,.16); color:#ffb15c;
+  font-weight:600; border-color:rgba(255,159,67,.45)
+}
+.s-fchip{
+  padding:4px 11px; border-radius:999px; border:1px solid transparent;
+  background:transparent; color:var(--text-3); font-size:12px; cursor:pointer;
+  transition:background .16s, color .16s
+}
+.s-fchip:hover{ color:var(--text); background:var(--surface-2) }
+.s-fchip.on{
+  background:rgba(106,182,255,.18); color:#9fd2ff;
+  border-color:rgba(106,182,255,.45); font-weight:600
+}
