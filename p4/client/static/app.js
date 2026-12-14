@@ -4194,6 +4194,8 @@ function searchFilterBar(d){
 function bindSearchFilters(stage, type){
   const bar = stage.querySelector('.s-filters');
   if (!bar) return;
+  /* 排序分段：iOS 滑动块 */
+  try{ iosBind(bar.querySelector('.s-seg'), { active: '.on' }); }catch(e){}
   bar.querySelectorAll('[data-sort]').forEach(b => {
     b.onclick = () => {
       if (sSort === b.dataset.sort) return;
@@ -5141,6 +5143,10 @@ async function renderRankPage(box){
       });
     };
   });
+
+  /* 平台条 / 排序条：iOS 滑动块 */
+  try{ iosBind(platBar, { active: '.on' }); }catch(e){}
+  try{ iosBind(tabsEl, { active: '.on' }); }catch(e){}
 
   /* ③ 筛选 chip */
   const fmap = {};
@@ -8799,6 +8805,50 @@ setTimeout(bindWindow, 800);
 window.closePost=closePost; window.closeUser=closeUser; window.loadSearch=loadSearch;
 
 
+/* ── iOS 风格滑动指示块 ────────────────────────────
+   给容器塞一个绝对定位的 .ios-thumb，跟随 .on 按钮移动，
+   CSS 里用弹簧曲线缓动；容器有任何 class 变化都会重算位置。 */
+function iosBind(host, opts){
+  if (!host) return null;
+  opts = opts || {};
+  host.classList.add('ios-host');
+  let thumb = host.querySelector(':scope > .ios-thumb');
+  if (!thumb){
+    thumb = document.createElement('i');
+    thumb.className = 'ios-thumb';
+    host.insertBefore(thumb, host.firstChild);
+  }
+  const place = (animate) => {
+    const active = host.querySelector(opts.active || '.on');
+    if (!active || !active.getBoundingClientRect().width){
+      thumb.style.opacity = '0';
+      return;
+    }
+    const hr = host.getBoundingClientRect();
+    const ar = active.getBoundingClientRect();
+    if (!animate) thumb.style.transition = 'none';
+    thumb.style.opacity = '1';
+    thumb.style.width = Math.round(ar.width) + 'px';
+    thumb.style.height = Math.round(ar.height) + 'px';
+    thumb.style.transform = 'translate(' + Math.round(ar.left - hr.left) + 'px,' +
+                            Math.round(ar.top - hr.top) + 'px)';
+    thumb.style.borderRadius = getComputedStyle(active).borderRadius || '12px';
+    if (!animate){
+      void thumb.offsetWidth;
+      thumb.style.transition = '';
+    }
+  };
+  if (!host.__iosObs){
+    host.__iosObs = new MutationObserver(() => place(true));
+    host.__iosObs.observe(host, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', () => place(false));
+  }
+  host.__iosPlace = place;
+  place(false);
+  setTimeout(() => place(false), 120);
+  return host;
+}
+
 /* ── 顶栏主题切换（太阳/月亮）────────────────────── */
 (function(){
   const btn = document.getElementById('themeToggle');
@@ -8829,6 +8879,14 @@ window.closePost=closePost; window.closeUser=closeUser; window.loadSearch=loadSe
   paint();
   window.__paintThemeToggle = paint;
 })();
+
+/* 顶栏导航：iOS 滑动块 */
+try{
+  const navEl = document.getElementById('nav');
+  if (navEl) iosBind(navEl);
+  const segEl = document.getElementById('segTheme');
+  if (segEl) iosBind(segEl);
+}catch(e){}
 
 /* 启动后拉一次未读数 */
 try { setTimeout(() => { if (typeof refreshUnreadBadge === 'function') refreshUnreadBadge(); }, 3000); } catch(e){}

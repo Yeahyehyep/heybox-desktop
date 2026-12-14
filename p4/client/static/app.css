@@ -15289,3 +15289,415 @@ html[data-theme="glass"] #headTabs .back-hero:hover{
   border-color:rgba(255,255,255,.26) !important;
   color:var(--text) !important
 }
+
+/* ══ 玻璃主题：去掉那些多余的描边（分区/图标/搜索框/头像） ══ */
+html[data-theme="glass"] .chorus-item,
+html[data-theme="glass"] .chorus-item.on,
+html[data-theme="glass"] .tb-act,
+html[data-theme="glass"] .theme-toggle,
+html[data-theme="glass"] .tabs button,
+html[data-theme="glass"] .tb-win,
+html[data-theme="glass"] .rk-platbar button[data-k],
+html[data-theme="glass"] .rk-tab,
+html[data-theme="glass"] .rk-chip,
+html[data-theme="glass"] .s-seg-btn,
+html[data-theme="glass"] .s-time,
+html[data-theme="glass"] .searchbar,
+html[data-theme="glass"] #searchTrigger,
+html[data-theme="glass"] input,
+html[data-theme="glass"] textarea,
+html[data-theme="glass"] .am-body button,
+html[data-theme="glass"] .hist-bar button{
+  border-color:transparent !important;      /* 保留 1px 占位避免抖动，但不画线 */
+  outline:0 !important
+}
+/* 选中态不靠描边，靠内发光 */
+html[data-theme="glass"] .tabs button.on,
+html[data-theme="glass"] .rk-tab.on,
+html[data-theme="glass"] .rk-chip.on,
+html[data-theme="glass"] .s-seg-btn.on,
+html[data-theme="glass"] .s-time.on,
+html[data-theme="glass"] .rk-platbar button[data-k].on,
+html[data-theme="glass"] .chorus-item.on{
+  border-color:transparent !important;
+  box-shadow:inset 0 0 0 1px rgba(150,205,255,.30), inset 0 1px 0 rgba(255,255,255,.28) !important
+}
+/* 头像/账户不加任何框 */
+html[data-theme="glass"] #acct,
+html[data-theme="glass"] .account,
+html[data-theme="glass"] .avatar,
+html[data-theme="glass"] .usr-row .av{
+  border:0 !important; box-shadow:none !important; background-color:transparent !important
+}
+/* 搜索框只留内阴影，不要外圈线 */
+html[data-theme="glass"] .searchbar,
+html[data-theme="glass"] #searchTrigger{
+  background:rgba(255,255,255,.07) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.25) !important
+}
+
+/* ══ iOS 风格滑动指示块 + 弹簧动效 ══════════════════════ */
+.ios-host{ position:relative; isolation:isolate }
+.ios-thumb{
+  position:absolute; left:0; top:0; z-index:0;
+  border-radius:12px; pointer-events:none;
+  background:rgba(255,255,255,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32), 0 6px 18px -10px rgba(0,0,0,.8);
+  transition:transform .44s cubic-bezier(.22,1.12,.36,1),
+             width .44s cubic-bezier(.22,1.12,.36,1),
+             height .30s cubic-bezier(.22,1.12,.36,1),
+             background .24s ease, opacity .2s ease;
+  opacity:0
+}
+html[data-theme="glass"] .ios-thumb{
+  background:linear-gradient(180deg, rgba(120,192,255,.32), rgba(120,192,255,.16)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42), 0 8px 22px -10px rgba(60,140,255,.55) !important
+}
+.ios-host > button{ position:relative; z-index:1; background-image:none !important }
+/* 选中项自身不再铺底色，交给滑动块 */
+html[data-theme="glass"] .ios-host > .on{
+  background:transparent !important;
+  border-color:transparent !important;
+  box-shadow:none !important
+}
+/* 按压回弹 */
+html[data-theme="glass"] .ios-host > button:active,
+html[data-theme="glass"] .tb-act:active,
+html[data-theme="glass"] .theme-toggle:active{
+  transform:scale(.955);
+  transition:transform .12s cubic-bezier(.3,.7,.4,1)
+}
+
+/* 搜索胶囊：连通更高权重的 .topbar-inner 规则一起覆盖 */
+html[data-theme="glass"] .topbar-inner .searchbar,
+html[data-theme="glass"] .topbar-inner #searchTrigger,
+html[data-theme="glass"] #searchTrigger.searchbar{
+  border:1px solid transparent !important;
+  background:rgba(255,255,255,.07) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.25) !important
+}
+html[data-theme="glass"] .topbar-inner .searchbar input{
+  border:0 !important; background:transparent !important; box-shadow:none !important
+}
+
+/* ══ 玻璃：按钮只留材质，不画框；导航靠滑块表示选中 ══ */
+html[data-theme="glass"] .tabs button,
+html[data-theme="glass"] .s-seg-btn,
+html[data-theme="glass"] .rk-platbar button[data-k]{
+  background:transparent !important;
+  box-shadow:none !important;
+  border:1px solid transparent !important
+}
+html[data-theme="glass"] .tabs button:hover,
+html[data-theme="glass"] .s-seg-btn:hover,
+html[data-theme="glass"] .rk-platbar button[data-k]:hover{
+  background:rgba(255,255,255,.07) !important
+}
+/* 图标按钮：无描边、无外阴影，只留极淡填充 */
+html[data-theme="glass"] .tb-act,
+html[data-theme="glass"] .theme-toggle,
+html[data-theme="glass"] .tb-win,
+html[data-theme="glass"] #headTabs .back-hero{
+  background:rgba(255,255,255,.055) !important;
+  border:1px solid transparent !important;
+  box-shadow:none !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important
+}
+html[data-theme="glass"] .tb-act:hover,
+html[data-theme="glass"] .theme-toggle:hover,
+html[data-theme="glass"] .tb-win:hover,
+html[data-theme="glass"] #headTabs .back-hero:hover{
+  background:rgba(255,255,255,.13) !important
+}
+/* 选中项由滑块表达，按钮自身不上色 */
+html[data-theme="glass"] .ios-host > button.on{
+  background:transparent !important;
+  color:#eaf4ff !important;
+  font-weight:600 !important;
+  box-shadow:none !important
+}
+/* 滑块本身贴合按钮圆角 */
+.ios-host .ios-thumb{ border-radius:999px }
+html[data-theme="glass"] .ios-host .ios-thumb{
+  background:linear-gradient(180deg, rgba(120,192,255,.30), rgba(120,192,255,.13)) !important
+}
+
+/* ══════════════════════════════════════════════════════════
+   玻璃主题 · 统一去框（一次性处理）
+   原则：只有「大面材质」（卡片/顶栏胶囊/面板/弹窗）保留 1px 玻璃边，
+   其余控件——图标、头像、标签、分区、输入框、浮动按钮——一律不画框。
+   ══════════════════════════════════════════════════════════ */
+
+/* ① 品牌 logo：去掉描边 */
+html[data-theme="glass"] .brand .mark,
+html[data-theme="glass"] .brand .mark img{
+  border:0 !important; box-shadow:none !important; background:transparent !important
+}
+
+/* ② 分区条：容器和图标都不许有框 */
+html[data-theme="glass"] #chorusWrap,
+html[data-theme="glass"] .chorus-wrap,
+html[data-theme="glass"] .chorus-item,
+html[data-theme="glass"] .chorus-item.on{
+  border:1px solid transparent !important;
+  box-shadow:none !important;
+  background:transparent !important
+}
+html[data-theme="glass"] .chorus-item.on{
+  background:rgba(120,192,255,.16) !important;
+  border-radius:12px !important
+}
+/* 分区图标外圈那两道蓝环 */
+html[data-theme="glass"] .chorus-item .ring,
+html[data-theme="glass"] .chorus-item .ring::after{
+  box-shadow:none !important; border:0 !important; background:none !important
+}
+
+/* ③ 头像：顶栏、账号菜单、列表里的都不加框 */
+html[data-theme="glass"] .av,
+html[data-theme="glass"] .am-av,
+html[data-theme="glass"] .pc-avatar,
+html[data-theme="glass"] .usr-row .av,
+html[data-theme="glass"] .account .av,
+html[data-theme="glass"] #acct .av{
+  border:0 !important;
+  box-shadow:none !important;
+  outline:0 !important
+}
+
+/* ④ 标签（文章/视频/分区小标）不要方框 */
+html[data-theme="glass"] .pc-kind,
+html[data-theme="glass"] .pc-topic{
+  border:1px solid transparent !important;
+  background:rgba(120,192,255,.14) !important;
+  box-shadow:none !important
+}
+
+/* ⑤ 输入框：去掉外圈线，只留内阴影（含分区搜索、发帖选游戏） */
+html[data-theme="glass"] .chorus-search,
+html[data-theme="glass"] #chorusQuery,
+html[data-theme="glass"] #czGame,
+html[data-theme="glass"] #czText,
+html[data-theme="glass"] .login-box input,
+html[data-theme="glass"] .cz-foot,
+html[data-theme="glass"] .login-note{
+  border:1px solid transparent !important;
+  background:rgba(255,255,255,.07) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.22) !important
+}
+html[data-theme="glass"] .cz-foot,
+html[data-theme="glass"] .login-note{
+  background:transparent !important; box-shadow:none !important
+}
+
+/* ⑥ 幽灵按钮 / 浮动按钮 / toast：一律无框 */
+html[data-theme="glass"] .btn-ghost,
+html[data-theme="glass"] #qrRefresh,
+html[data-theme="glass"] #feedRefresh,
+html[data-theme="glass"] #toTop,
+html[data-theme="glass"] #toast{
+  border:1px solid transparent !important;
+  background:rgba(255,255,255,.07) !important;
+  box-shadow:0 8px 24px -12px rgba(0,0,0,.8) !important
+}
+html[data-theme="glass"] .btn-ghost:hover,
+html[data-theme="glass"] #qrRefresh:hover,
+html[data-theme="glass"] #feedRefresh:hover,
+html[data-theme="glass"] #toTop:hover{
+  background:rgba(255,255,255,.14) !important
+}
+
+/* ══════════════════════════════════════════════════════════
+   玻璃主题 · 变量补全 + 去框收尾（一次性）
+   之前只覆盖了 --surface/--line 等 7 个变量，
+   剩下 --line-soft / --surface-3 / --canvas / --outer / --glass* 还是深色，
+   于是 .ac-link、子标签、分区容器上出现了"写死的深色边框"。
+   ══════════════════════════════════════════════════════════ */
+html[data-theme="glass"]{
+  --surface: rgba(255,255,255,.065);
+  --surface-2: rgba(255,255,255,.105);
+  --surface-3: rgba(255,255,255,.16);
+  --line: rgba(255,255,255,.14);
+  --line-soft: rgba(255,255,255,.08);
+  --canvas: transparent;
+  --outer: transparent;
+  --glass: rgba(255,255,255,.07);
+  --glass-border: rgba(255,255,255,.14);
+  --glass-shadow: 0 10px 30px -16px rgba(0,0,0,.8);
+  --text: #eef2f8;
+  --text-2: #c6cddb;
+  --text-3: #98a1b2;
+  --accent: #78c0ff;
+  --accent-2: #a9d8ff;
+  --accent-soft: rgba(120,192,255,.20);
+  --follow-bg: rgba(255,255,255,.12);
+  --follow-bg-hover: rgba(255,255,255,.20);
+  --follow-fg: #eaf2ff;
+  --follow-done-bg: rgba(255,255,255,.06);
+  --follow-done-bd: rgba(255,255,255,.16);
+  --send-bg: rgba(255,255,255,.12);
+  --send-bg-hover: rgba(255,255,255,.20);
+  --send-fg: #eaf2ff;
+  --warm: #ffc66d;
+}
+
+/* 组件级：把仍然带框的补上（无框 + 半透明填充） */
+html[data-theme="glass"] .ac-link,
+html[data-theme="glass"] .ac.msg,
+html[data-theme="glass"] .sub,
+html[data-theme="glass"] .sub.on,
+html[data-theme="glass"] .pc-play,
+html[data-theme="glass"] .hero-chip,
+html[data-theme="glass"] .s-hero-form,
+html[data-theme="glass"] #heroSearch,
+html[data-theme="glass"] .s-hero-hot,
+html[data-theme="glass"] .s-hero-hist,
+html[data-theme="glass"] .rk-platbar,
+html[data-theme="glass"] #rkPlatBar,
+html[data-theme="glass"] .stage-more,
+html[data-theme="glass"] #headTabs .back-hero,
+html[data-theme="glass"] .heroHist-item,
+html[data-theme="glass"] .s-hero-item{
+  border:1px solid transparent !important;
+  box-shadow:none !important
+}
+html[data-theme="glass"] .ac-link{ background:rgba(255,255,255,.05) !important }
+html[data-theme="glass"] .sub{
+  background:rgba(255,255,255,.07) !important; color:var(--text-3) !important
+}
+html[data-theme="glass"] .sub.on{
+  background:rgba(120,192,255,.20) !important; color:#eaf4ff !important; font-weight:600 !important
+}
+html[data-theme="glass"] .pc-play{
+  background:rgba(10,14,22,.55) !important; backdrop-filter:blur(8px) !important
+}
+html[data-theme="glass"] .hero-chip,
+html[data-theme="glass"] .s-hero-form{
+  background:rgba(255,255,255,.08) !important; border-radius:12px !important
+}
+html[data-theme="glass"] .s-hero-hot{
+  background:rgba(255,255,255,.05) !important; border-radius:16px !important
+}
+html[data-theme="glass"] .rk-platbar{
+  background:rgba(255,255,255,.05) !important; border-radius:14px !important; padding:4px !important
+}
+
+/* 幽灵按钮：ID 级覆盖，彻底去框 */
+html[data-theme="glass"] #qrRefresh,
+html[data-theme="glass"] button.stage-more,
+html[data-theme="glass"] .stage-more,
+html[data-theme="glass"] .btn-ghost,
+html[data-theme="glass"] .s-clear,
+html[data-theme="glass"] .hist-bar button{
+  border:1px solid transparent !important;
+  background:rgba(255,255,255,.06) !important;
+  color:var(--text-2) !important;
+  box-shadow:none !important
+}
+html[data-theme="glass"] #qrRefresh:hover,
+html[data-theme="glass"] .stage-more:hover,
+html[data-theme="glass"] .btn-ghost:hover{
+  background:rgba(255,255,255,.13) !important; color:var(--text) !important
+}
+
+/* ══ 玻璃主题：内容级元素统一去框（面板内部的楼层/标签/小按钮） ══ */
+html[data-theme="glass"] .floor,
+html[data-theme="glass"] .floor-head,
+html[data-theme="glass"] .floor-body,
+html[data-theme="glass"] .cm-head,
+html[data-theme="glass"] .cm-item,
+html[data-theme="glass"] .reply,
+html[data-theme="glass"] .more-reply,
+html[data-theme="glass"] .ac-tag,
+html[data-theme="glass"] .ac-link,
+html[data-theme="glass"] .tag,
+html[data-theme="glass"] .chip,
+html[data-theme="glass"] .usr-row,
+html[data-theme="glass"] .sg-row,
+html[data-theme="glass"] .ug-row,
+html[data-theme="glass"] .msg-row,
+html[data-theme="glass"] .talk-row,
+html[data-theme="glass"] .btn-follow,
+html[data-theme="glass"] .btn-back,
+html[data-theme="glass"] .btn-back.icon-only,
+html[data-theme="glass"] button.icon-only,
+html[data-theme="glass"] .cm-send,
+html[data-theme="glass"] .cm-input,
+html[data-theme="glass"] .sug-item,
+html[data-theme="glass"] .am-row,
+html[data-theme="glass"] .am-body button{
+  border:1px solid transparent !important;
+  box-shadow:none !important
+}
+/* 需要一点体积感的，用极淡填充代替描边 */
+html[data-theme="glass"] .ac-tag,
+html[data-theme="glass"] .tag,
+html[data-theme="glass"] .chip{
+  background:rgba(255,255,255,.08) !important;
+  border-radius:999px !important
+}
+html[data-theme="glass"] .floor{
+  background:rgba(255,255,255,.04) !important;
+  border-radius:14px !important
+}
+html[data-theme="glass"] .btn-follow{
+  background:rgba(120,192,255,.22) !important;
+  color:#eaf4ff !important; font-weight:600 !important;
+  border-radius:999px !important
+}
+html[data-theme="glass"] .cm-input{
+  background:rgba(255,255,255,.07) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12) !important
+}
+/* 通用兜底：玻璃下所有 button/input/textarea 不画描边 */
+html[data-theme="glass"] button,
+html[data-theme="glass"] input,
+html[data-theme="glass"] textarea,
+html[data-theme="glass"] select{
+  border-color:transparent !important
+}
+
+/* ══════════════════════════════════════════════════════════
+   玻璃主题·兜底：默认不给任何元素描边，只把「大面材质」重新加回来
+   （用 :not 列表排除卡片/顶栏/面板容器本身，其余一律透明）
+   ══════════════════════════════════════════════════════════ */
+html[data-theme="glass"] *:not(.post-card):not(.topbar-inner):not(.acct-menu):not(.ac):not(#uhCard):not(.toast):not(.rk-head){
+  border-color:transparent !important
+}
+/* 设计上需要玻璃边的地方，显式加回来 */
+html[data-theme="glass"] .panel,
+html[data-theme="glass"] .modal-box,
+html[data-theme="glass"] .search-box,
+html[data-theme="glass"] .ac.post-card,
+html[data-theme="glass"] .ac,
+html[data-theme="glass"] .topbar-inner,
+html[data-theme="glass"] .acct-menu,
+html[data-theme="glass"] #uhCard,
+html[data-theme="glass"] .toast,
+html[data-theme="glass"] .rk-head{
+  border:1px solid rgba(255,255,255,.14) !important
+}
+/* 单边分隔线用小阴影补回来（列表/评论楼层之间） */
+html[data-theme="glass"] .floor + .floor,
+html[data-theme="glass"] .cm-item + .cm-item,
+html[data-theme="glass"] .ac + .ac,
+html[data-theme="glass"] .rk-item + .rk-item,
+html[data-theme="glass"] .usr-row + .usr-row{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06) !important
+}
+
+/* 搜索返回按钮：最后一处带框（ID 级覆盖） */
+html[data-theme="glass"] #backHero,
+html[data-theme="glass"] button#backHero,
+html[data-theme="glass"] #headTabs #backHero,
+html[data-theme="glass"] #headTabs .back-hero{
+  border:1px solid transparent !important;
+  background:rgba(255,255,255,.07) !important;
+  box-shadow:none !important;
+  border-radius:50% !important
+}
+html[data-theme="glass"] #backHero:hover,
+html[data-theme="glass"] #headTabs #backHero:hover{
+  background:rgba(255,255,255,.15) !important
+}
