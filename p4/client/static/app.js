@@ -6543,6 +6543,10 @@ if ($('#toTop')) $('#toTop').onclick = () => {
 /* 刷新推荐：清空列表、回到顶部、重新拉第一页 */
 function refreshFeed(){
   const st = document.querySelector('#stage');
+  /* 当前不在信息流页时，刷新按钮应该重绘当前页，而不是把页面刷成推荐流 */
+  if (state.tab === 'daily'){ renderDailyPage(st); return; }
+  if (state.tab === 'rank'){ renderRankPage(st); return; }
+  if (state.tab === 'scontent'){ renderSearchPage('link', st); return; }
   state.offset = 0;
   state.done = false;
   state.loading = false;
