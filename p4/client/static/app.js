@@ -285,13 +285,20 @@ function applyCfg(){
     const q = new URLSearchParams(location.search).get('theme');
     if (q === 'light' || q === 'dark') cfg.theme = q;
   }catch(e){}
-  const dark = cfg.theme==='light' ? false : cfg.theme==='auto'
-    ? !window.matchMedia('(prefers-color-scheme: light)').matches : true;
-  document.documentElement.dataset.theme = dark ? 'dark':'light';
+  const mode = cfg.theme === 'glass' ? 'glass'
+    : cfg.theme === 'light' ? 'light'
+    : cfg.theme === 'auto'
+      ? (!window.matchMedia('(prefers-color-scheme: light)').matches ? 'dark' : 'light')
+      : 'dark';
+  document.documentElement.dataset.theme = mode;
+  document.documentElement.style.background =
+    mode === 'glass' ? '#080b14' : (mode === 'light' ? '#fafbfc' : '#1e2026');
+  document.documentElement.style.colorScheme = mode === 'light' ? 'light' : 'dark';
+  if (document.body) document.body.style.background = document.documentElement.style.background;
   document.documentElement.style.setProperty('--fs', cfg.fontSize+'px');
   document.documentElement.style.setProperty('--lh', cfg.lineHeight);
   document.body.classList.toggle('noimg', cfg.noImg);
-  syncThemeToShell(dark);
+  syncThemeToShell(mode !== 'light');
   $$('#segTheme button').forEach(b=>b.classList.toggle('on', b.dataset.v===cfg.theme));
   syncThemeThumb();
 }
@@ -8801,16 +8808,20 @@ window.closePost=closePost; window.closeUser=closeUser; window.loadSearch=loadSe
     'M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2.2 12h2.4M19.4 12h2.4' +
     'M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/>';
   const MOON = '<path d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.8 6.8 0 0 0 9.7 9.7z"/>';
+  const DROP = '<path d="M12 3.1c3.5 4.3 5.8 7.3 5.8 9.9a5.8 5.8 0 1 1-11.6 0C6.2 10.4 8.5 7.4 12 3.1z"/>'
+             + '<path d="M9.4 13.4a2.7 2.7 0 0 0 2.4 2.8" opacity=".55"/>';
+  const NAME = { dark:'深色', light:'浅色', glass:'液态玻璃' };
+  const NEXT = { dark:'light', light:'glass', glass:'dark' };
+  const cur = () => document.documentElement.getAttribute('data-theme') || 'dark';
   const paint = () => {
-    const dark = document.documentElement.getAttribute('data-theme') !== 'light';
-    /* 当前深色 → 显示太阳（点它去浅色）；当前浅色 → 显示月亮 */
-    icon.innerHTML = dark ? SUN : MOON;
-    btn.title = dark ? '切换到浅色模式' : '切换到深色模式';
+    const m = cur();
+    icon.innerHTML = m === 'light' ? MOON : (m === 'glass' ? DROP : SUN);
+    btn.title = '当前：' + (NAME[m] || m) + ' — 点击切换到' + (NAME[NEXT[m]] || '');
+    btn.dataset.mode = m;
   };
   btn.onclick = (e) => {
     e.stopPropagation();
-    const dark = document.documentElement.getAttribute('data-theme') !== 'light';
-    cfg.theme = dark ? 'light' : 'dark';
+    cfg.theme = NEXT[cur()] || 'dark';
     saveCfg();
     applyCfg();
     paint();

@@ -14954,3 +14954,338 @@ html:not([data-theme="light"]) #gamePanel .gplat{
   .s-filters{ justify-content:flex-start!important }
   .s-times{ border-left:0!important; padding-left:0!important }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   液态玻璃主题（iOS 26 Liquid Glass · Regular 变体）
+   思路：不是"把背景糊掉"，而是把玻璃当透镜——
+   ① 底下一层会呼吸的壁纸（给模糊提供可折射的内容）
+   ② 半透明材质 + 轻微模糊 + 提饱和
+   ③ 镜面高光：顶部 1px 亮边 + 底部回弹亮边 + 内阴影压出厚度
+   ④ 文字对比靠自适应暗化层兜底
+   ══════════════════════════════════════════════════════════════ */
+html[data-theme="glass"]{
+  /* 材质色板 */
+  --surface: rgba(255,255,255,.065);
+  --surface-2: rgba(255,255,255,.105);
+  --line: rgba(255,255,255,.14);
+  --text: #eef2f8;
+  --text-2: #c6cddb;
+  --text-3: #939cad;
+  --accent: #78c0ff;
+  --accent-2: #a9d8ff;
+  --accent-soft: rgba(120,192,255,.20);
+
+  /* 玻璃专用 */
+  --g-fill: rgba(255,255,255,.075);
+  --g-fill-strong: rgba(255,255,255,.13);
+  --g-edge: rgba(255,255,255,.34);
+  --g-edge-soft: rgba(255,255,255,.12);
+  --g-inner: rgba(255,255,255,.10);
+  --g-dim: rgba(8,11,20,.55);
+  --g-radius: 20px;
+  --g-blur: 26px;
+}
+
+/* ① 壁纸：三团色光 + 暗角，固定不随页面滚动 */
+html[data-theme="glass"] body{ background:#080b14 !important }
+html[data-theme="glass"] body::before{
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(760px 620px at 8% -8%,  rgba(96,142,255,.55), transparent 62%),
+    radial-gradient(680px 560px at 96% 6%,  rgba(255,116,214,.40), transparent 64%),
+    radial-gradient(820px 700px at 62% 108%,rgba(64,232,214,.34), transparent 60%),
+    radial-gradient(520px 420px at 30% 70%, rgba(148,116,255,.28), transparent 66%),
+    linear-gradient(180deg,#080b14 0%,#0b1020 55%,#080b14 100%);
+  filter: saturate(118%)
+}
+html[data-theme="glass"] body::after{   /* 极细颗粒，压掉渐变的塑料感 */
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.035;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>")
+}
+html[data-theme="glass"] .scroller,
+html[data-theme="glass"] .stage,
+html[data-theme="glass"] .content-head,
+html[data-theme="glass"] .page{ background:transparent !important }
+
+/* ② 顶栏胶囊：最厚的一块玻璃 */
+html[data-theme="glass"] .topbar-inner{
+  background:linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.06)) !important;
+  backdrop-filter:blur(var(--g-blur)) saturate(180%) !important;
+  -webkit-backdrop-filter:blur(var(--g-blur)) saturate(180%) !important;
+  border:1px solid var(--g-edge-soft) !important;
+  box-shadow:
+    inset 0 1px 0 var(--g-edge),
+    inset 0 -1px 0 rgba(255,255,255,.07),
+    0 12px 34px -14px rgba(0,0,0,.75) !important
+}
+
+/* ③ 帖子卡片：大面积，省掉 backdrop-filter（几十张会卡），靠透明度+高光出玻璃感 */
+html[data-theme="glass"] .post-card,
+html[data-theme="glass"] .ac{
+  background:linear-gradient(180deg, rgba(255,255,255,.085), rgba(255,255,255,.045)) !important;
+  border:1px solid var(--g-edge-soft) !important;
+  border-radius:var(--g-radius) !important;
+  box-shadow:
+    inset 0 1px 0 var(--g-edge),
+    inset 0 -1px 0 rgba(255,255,255,.05),
+    0 14px 40px -22px rgba(0,0,0,.85) !important;
+  backdrop-filter:saturate(130%);
+  transition:transform .18s var(--ease,ease), box-shadow .18s var(--ease,ease), border-color .18s
+}
+html[data-theme="glass"] .post-card:hover,
+html[data-theme="glass"] .ac:hover{
+  transform:translateY(-2px);
+  border-color:rgba(255,255,255,.22) !important;
+  box-shadow:
+    inset 0 1px 0 var(--g-edge),
+    inset 0 -1px 0 rgba(255,255,255,.06),
+    0 22px 54px -24px rgba(0,0,0,.9) !important
+}
+html[data-theme="glass"] .post-card img,
+html[data-theme="glass"] .ac img,
+html[data-theme="glass"] .pc-media img{
+  border-radius:14px
+}
+
+/* ④ 浮层（面板/菜单/搜索框/悬停卡）：真实模糊，压在内容上才有折射 */
+html[data-theme="glass"] #actPanel,
+html[data-theme="glass"] #acctMenu,
+html[data-theme="glass"] #uhCard,
+html[data-theme="glass"] #searchModal .search-box,
+html[data-theme="glass"] .modal-box,
+html[data-theme="glass"] .rk-menu-portal{
+  background:linear-gradient(180deg, rgba(24,28,40,.86), rgba(16,20,30,.92)) !important;
+  backdrop-filter:blur(30px) saturate(180%) !important;
+  -webkit-backdrop-filter:blur(30px) saturate(180%) !important;
+  border:1px solid rgba(255,255,255,.16) !important;
+  border-radius:18px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(255,255,255,.06),
+    0 26px 70px -24px rgba(0,0,0,.95) !important
+}
+
+/* ⑤ 搜索胶囊 / 输入框 */
+html[data-theme="glass"] .searchbar,
+html[data-theme="glass"] input[type="text"],
+html[data-theme="glass"] input:not([type]),
+html[data-theme="glass"] textarea{
+  background:rgba(255,255,255,.08) !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+  border-radius:12px !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.18) !important;
+  color:var(--text) !important
+}
+
+/* ⑥ 按钮 / 胶囊 / 分段：玻璃小片，选中态用蓝色内发光 */
+html[data-theme="glass"] .tb-act,
+html[data-theme="glass"] .theme-toggle,
+html[data-theme="glass"] .tabs button,
+html[data-theme="glass"] .tb-win,
+html[data-theme="glass"] .rk-platbar button[data-k],
+html[data-theme="glass"] .rk-tab,
+html[data-theme="glass"] .rk-chip,
+html[data-theme="glass"] .s-seg-btn,
+html[data-theme="glass"] .s-time{
+  background:rgba(255,255,255,.06) !important;
+  border:1px solid rgba(255,255,255,.10) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16) !important;
+  border-radius:11px !important;
+  color:var(--text-3) !important;
+  transition:background .16s, color .16s, box-shadow .16s, transform .16s
+}
+html[data-theme="glass"] .tb-act:hover,
+html[data-theme="glass"] .theme-toggle:hover,
+html[data-theme="glass"] .rk-tab:hover,
+html[data-theme="glass"] .rk-chip:hover,
+html[data-theme="glass"] .s-seg-btn:hover,
+html[data-theme="glass"] .s-time:hover{
+  background:rgba(255,255,255,.12) !important;
+  color:var(--text) !important
+}
+html[data-theme="glass"] .tabs button.on,
+html[data-theme="glass"] .rk-tab.on,
+html[data-theme="glass"] .rk-chip.on,
+html[data-theme="glass"] .s-seg-btn.on,
+html[data-theme="glass"] .s-time.on,
+html[data-theme="glass"] .rk-platbar button[data-k].on{
+  background:linear-gradient(180deg, rgba(120,192,255,.30), rgba(120,192,255,.14)) !important;
+  color:#eaf4ff !important;
+  border-color:rgba(150,205,255,.48) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    0 6px 18px -8px rgba(70,150,255,.6) !important;
+  font-weight:600 !important
+}
+
+/* ⑦ 导航/分区条、返回按钮、评分胶囊 */
+html[data-theme="glass"] .chorus-wrap,
+html[data-theme="glass"] .chorus{ background:transparent !important }
+html[data-theme="glass"] .chorus-item{
+  background:rgba(255,255,255,.06) !important;
+  border:1px solid rgba(255,255,255,.10) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14) !important
+}
+html[data-theme="glass"] .back-hero,
+html[data-theme="glass"] .back-feeds{
+  background:rgba(255,255,255,.07) !important;
+  border:1px solid rgba(255,255,255,.12) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18) !important
+}
+
+/* ⑧ 滚动条：细、半透明 */
+html[data-theme="glass"] ::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.16) !important; border-radius:8px
+}
+html[data-theme="glass"] ::-webkit-scrollbar-thumb:hover{ background:rgba(255,255,255,.26) !important }
+
+/* ⑨ 分隔线 / 次要文字微调 */
+html[data-theme="glass"] .am-sep,
+html[data-theme="glass"] hr{ border-color:rgba(255,255,255,.10) !important }
+html[data-theme="glass"] .content-head h1{ text-shadow:0 1px 12px rgba(0,0,0,.5) }
+
+/* 壁纸层级修正：::before 用 z-index:-1 才会待在内容下面
+   （之前是 0，定位层盖住了整页内容，看起来"白屏"） */
+html[data-theme="glass"]{ background:#080b14 !important }
+html[data-theme="glass"] body{
+  background:transparent !important;
+  position:relative;
+  z-index:0
+}
+html[data-theme="glass"] body::before{
+  z-index:-2 !important;
+  opacity:1
+}
+html[data-theme="glass"] body::after{
+  z-index:-1 !important;
+  opacity:.03
+}
+
+/* ══ 修正：全屏遮罩层不能套玻璃（会把整页糊住） ═══════ */
+html[data-theme="glass"] .modal,
+html[data-theme="glass"] .panel-backdrop,
+html[data-theme="glass"] .backdrop,
+html[data-theme="glass"] .mask{
+  background:rgba(6,9,16,.55) !important;
+  backdrop-filter:blur(2px) !important;
+  -webkit-backdrop-filter:blur(2px) !important;
+  border:0 !important;
+  border-radius:0 !important;
+  box-shadow:none !important
+}
+html[data-theme="glass"] .modal:not(.show),
+html[data-theme="glass"] .panel-backdrop:not(.show){
+  background:transparent !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important
+}
+
+/* ══ 统一按钮材质：关闭 / 返回 / 顶栏 / 面板内按钮同一套玻璃片 ══ */
+html[data-theme="glass"] .clo,
+html[data-theme="glass"] .close,
+html[data-theme="glass"] .tb-win,
+html[data-theme="glass"] .back-hero,
+html[data-theme="glass"] .back-feeds,
+html[data-theme="glass"] .theme-toggle,
+html[data-theme="glass"] .tb-act,
+html[data-theme="glass"] .am-body button,
+html[data-theme="glass"] .act-empty,
+html[data-theme="glass"] button[class*="btn"],
+html[data-theme="glass"] .rk-filterall,
+html[data-theme="glass"] .s-clear,
+html[data-theme="glass"] .hist-bar button{
+  background:linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.05)) !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+  border-radius:10px !important;
+  color:var(--text-2) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(255,255,255,.04) !important;
+  backdrop-filter:blur(12px) saturate(150%) !important;
+  -webkit-backdrop-filter:blur(12px) saturate(150%) !important;
+  transition:background .16s, color .16s, transform .16s, box-shadow .16s
+}
+html[data-theme="glass"] .clo:hover,
+html[data-theme="glass"] .close:hover,
+html[data-theme="glass"] .tb-win:hover,
+html[data-theme="glass"] .back-hero:hover,
+html[data-theme="glass"] .back-feeds:hover,
+html[data-theme="glass"] .theme-toggle:hover,
+html[data-theme="glass"] .tb-act:hover{
+  background:linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.10)) !important;
+  color:var(--text) !important
+}
+/* 关闭按钮在玻璃下用系统红，但保留玻璃质感 */
+html[data-theme="glass"] .tb-win.close:hover,
+html[data-theme="glass"] .clo:hover{
+  background:linear-gradient(180deg, rgba(255,110,110,.85), rgba(220,60,60,.85)) !important;
+  color:#fff !important
+}
+
+/* ══ 玻璃主题下按钮材质强制统一（放在最后，压过所有历史规则） ══ */
+html[data-theme="glass"] .back-hero,
+html[data-theme="glass"] .head-tabs .back-hero,
+html[data-theme="glass"] #headTabs .back-hero,
+html[data-theme="glass"] .back-feeds,
+html[data-theme="glass"] .clo,
+html[data-theme="glass"] .close,
+html[data-theme="glass"] .tb-win,
+html[data-theme="glass"] .theme-toggle,
+html[data-theme="glass"] .tb-act{
+  background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)) !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+  color:var(--text-2) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.30),
+    inset 0 -1px 0 rgba(255,255,255,.05) !important;
+  backdrop-filter:blur(14px) saturate(150%) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(150%) !important
+}
+/* 圆形图标按钮保持圆形；文字按钮保持圆角矩形 */
+html[data-theme="glass"] .back-hero,
+html[data-theme="glass"] .clo,
+html[data-theme="glass"] .theme-toggle{
+  border-radius:50% !important
+}
+html[data-theme="glass"] .tb-act,
+html[data-theme="glass"] .tb-win{
+  border-radius:10px !important
+}
+html[data-theme="glass"] .back-hero:hover,
+html[data-theme="glass"] .clo:hover,
+html[data-theme="glass"] .theme-toggle:hover,
+html[data-theme="glass"] .tb-act:hover{
+  background:linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.10)) !important;
+  border-color:rgba(255,255,255,.22) !important;
+  color:var(--text) !important
+}
+/* 关闭类按钮 hover 走系统红，但材质不变 */
+html[data-theme="glass"] .tb-win.close:hover,
+html[data-theme="glass"] #winClose:hover{
+  background:linear-gradient(180deg, rgba(255,116,116,.90), rgba(214,52,52,.90)) !important;
+  border-color:rgba(255,140,140,.55) !important;
+  color:#fff !important
+}
+
+/* ══ 玻璃主题：返回按钮（#headTabs 那级选择器压过历史规则） ══ */
+html[data-theme="glass"] #headTabs #backHero,
+html[data-theme="glass"] #headTabs .back-hero{
+  background:linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06)) !important;
+  border:1px solid rgba(255,255,255,.16) !important;
+  border-radius:50% !important;
+  color:var(--text-2) !important;
+  width:28px !important;
+  height:28px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.34),
+    inset 0 -1px 0 rgba(255,255,255,.05),
+    0 4px 14px -6px rgba(0,0,0,.7) !important;
+  backdrop-filter:blur(14px) saturate(150%) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(150%) !important
+}
+html[data-theme="glass"] #headTabs #backHero:hover,
+html[data-theme="glass"] #headTabs .back-hero:hover{
+  background:linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.12)) !important;
+  border-color:rgba(255,255,255,.26) !important;
+  color:var(--text) !important
+}

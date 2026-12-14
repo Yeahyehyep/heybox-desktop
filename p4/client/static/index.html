@@ -10,6 +10,7 @@
 <style>
   html{background:#1e2026}
   html[data-theme="light"]{background:#fafbfc}
+  html[data-theme="glass"]{background:#080b14}
   body{background:inherit}
 </style>
 <script>
@@ -19,13 +20,14 @@
       var c = {};
       try{ c = JSON.parse(localStorage.getItem('xhh.cfg') || '{}') || {}; }catch(e){}
       var t = c.theme || 'dark';
-      var dark = t === 'light' ? false
-               : t === 'auto' ? !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches)
-               : true;
+      var mode = t === 'glass' ? 'glass'
+               : t === 'light' ? 'light'
+               : t === 'auto' ? (!(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'dark' : 'light')
+               : 'dark';
       var el = document.documentElement;
-      el.setAttribute('data-theme', dark ? 'dark' : 'light');
-      el.style.background = dark ? '#1e2026' : '#fafbfc';
-      el.style.colorScheme = dark ? 'dark' : 'light';
+      el.setAttribute('data-theme', mode);
+      el.style.background = mode === 'glass' ? '#080b14' : (mode === 'light' ? '#fafbfc' : '#1e2026');
+      el.style.colorScheme = mode === 'light' ? 'light' : 'dark';
       document.body && (document.body.style.background = el.style.background);
     }catch(e){}
   }
