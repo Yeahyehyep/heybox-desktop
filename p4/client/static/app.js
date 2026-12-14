@@ -5158,7 +5158,14 @@ async function renderRankPage(box){
   /* 副标题：排序 · 名次区间 */
   const fcount = rkPrice.length + rkTag.length + rkDisc.length + rkScore.length;
 
-  const firstList = rkSane(arr(first && first.list));
+  const seen = new Set();
+  const dedupe = (list) => (list || []).filter(x => {
+    const k = String(x.appid || x.steam_appid || '');
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const firstList = dedupe(rkSane(arr(first && first.list)));
   subEl.textContent = firstList.length ? ('共 ' + firstList.length + ' 款在榜' + (fcount ? ' · ' + fcount + ' 项筛选' : '')) : '暂无结果';
 
   /* TOP 3 + 其余 */
@@ -5168,26 +5175,42 @@ async function renderRankPage(box){
   listEl.innerHTML = rest.length ? rest.map((x, i) => rkRow(x, i + 4)).join('')
     : (firstList.length ? '<div class="rkx-empty">后面没有了</div>' : '<div class="rkx-empty">没有符合条件的游戏</div>');
   rkBindItems(box);
-  rkOffset = firstList.length;
-  if (!firstList.length) rkDone = true;
+  rkOffset = arr(first && first.list).length;   /* 按原始条数推进 */
+  rkDone = !arr(first && first.list).length;
   moreEl.textContent = rkDone ? '' : '继续下滑看更多';
+  if (!firstList.length && !rkDone) setTimeout(() => loadMore(), 60);
 
   /* iOS 滑动块 */
   try{ iosBind(sortsEl, { active: '.on' }); }catch(e){}
 
 
-  /* 滚动加载 */
+  /* 滚动加载：offset 按「接口原始条数」推进，
+     过滤后这一页可能一条不剩 —— 那就接着翻下一��，直到接口真的返空。 */
   const loadMore = async () => {
     if (rkBusy || rkDone) return;
     rkBusy = true;
     moreEl.textContent = '加载中…';
-    const d = await get(qs(rkOffset, PAGE), 20000).catch(() => null);
-    const list = rkSane(arr(d && d.list));
-    if (list.length) listEl.insertAdjacentHTML('beforeend', list.map((x, i) => rkRow(x, rkOffset + i + 1)).join(''));
-    rkBindItems(listEl);
-    rkOffset += list.length;
-    if (!list.length) rkDone = true;
-    moreEl.textContent = rkDone ? '已经到底了' : '继续下滑看更多';
+    let shown = 0;
+    for (let guard = 0; guard < 6; guard++){
+      const d = await get(qs(rkOffset, PAGE), 20000).catch(() => null);
+      const raw = arr(d && d.list);
+      if (!raw.length){ rkDone = true; break; }          /* 接口真的没了 */
+      const list = dedupe(rkSane(raw));
+      if (list.length){
+        listEl.insertAdjacentHTML('beforeend', list.map((x, i) => rkRow(x, rkOffset + i + 1)).join(''));
+        rkBindItems(listEl);
+        shown += list.length;
+      }
+      rkOffset += raw.length;
+      if (shown >= 6) break;                              /* 够一屏了就停手 */
+    }
+    if (!rkDone && shown === 0){
+      rkDone = true;
+      moreEl.textContent = (rkPrice.length + rkTag.length + rkDisc.length + rkScore.length)
+        ? '当前筛选下没有更多了' : '已经到底了';
+    } else {
+      moreEl.textContent = rkDone ? '已经到底了' : '继续下滑看更多';
+    }
     rkBusy = false;
   };
   const sc = document.querySelector('#scroller');
