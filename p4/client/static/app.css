@@ -14816,3 +14816,141 @@ html:not([data-theme="light"]) #gamePanel .gplat{
   background:rgba(106,182,255,.18); color:#9fd2ff;
   border-color:rgba(106,182,255,.45); font-weight:600
 }
+
+/* ══ 搜索结果筛选条 v2：一张工具卡 ═══════════════════ */
+.s-filters{
+  display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+  padding:8px 10px; margin:2px 0 14px;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:14px
+}
+
+/* 排序：分段控件 */
+.s-seg{
+  display:flex; gap:2px;
+  padding:3px;
+  background:var(--surface-2);
+  border-radius:10px
+}
+.s-seg-btn{
+  height:28px; padding:0 14px;
+  border:0; border-radius:8px;
+  background:transparent; color:var(--text-3);
+  font-size:13px; cursor:pointer;
+  transition:background .16s, color .16s, box-shadow .16s;
+  white-space:nowrap
+}
+.s-seg-btn:hover{ color:var(--text) }
+.s-seg-btn.on{
+  background:var(--surface);
+  color:#ffb15c; font-weight:600;
+  box-shadow:0 1px 4px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,159,67,.35)
+}
+
+/* 时间：文字式，前面带个小标签 */
+.s-times{
+  display:flex; align-items:center; gap:2px;
+  padding-left:14px;
+  border-left:1px solid var(--line)
+}
+.s-times-lab{
+  font-size:11.5px; color:var(--text-3); opacity:.8;
+  margin-right:6px; letter-spacing:.5px
+}
+.s-time{
+  height:26px; padding:0 10px;
+  border:0; border-radius:7px;
+  background:transparent; color:var(--text-3);
+  font-size:12.5px; cursor:pointer;
+  transition:background .16s, color .16s
+}
+.s-time:hover{ background:var(--surface-2); color:var(--text) }
+.s-time.on{
+  background:rgba(106,182,255,.16);
+  color:#9fd2ff; font-weight:600
+}
+
+/* 窄窗：时间行换行时不带左边线 */
+@media (max-width:900px){
+  .s-filters{ gap:10px }
+  .s-times{ padding-left:0; border-left:0; width:100% }
+}
+
+/* 覆盖上一版遗留的纵向排列 */
+.s-filters{
+  flex-direction:row!important;
+  justify-content:flex-start!important;
+  align-items:center!important
+}
+.s-filters .s-seg{ flex:none }
+.s-filters .s-times{ flex:none }
+
+/* ══ 搜索结果筛选条 v3：去掉外框，右对齐，统一蓝色强调 ══ */
+.s-filters{
+  display:flex!important;
+  flex-direction:row!important;
+  justify-content:flex-end!important;   /* 右对齐到帖子右边 */
+  align-items:center!important;
+  gap:14px!important;
+  flex-wrap:wrap!important;
+  padding:0 0 12px!important;
+  margin:0!important;
+  background:none!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important
+}
+
+/* 排序：一体式文字段，无底框 */
+.s-seg{
+  display:flex!important; align-items:center!important; gap:2px!important;
+  padding:0!important; background:none!important; border-radius:0!important
+}
+.s-seg-btn{
+  height:28px!important; padding:0 11px!important;
+  border:0!important; border-radius:8px!important;
+  background:transparent!important;
+  color:var(--text-3)!important;
+  font-size:13px!important; font-weight:400!important;
+  cursor:pointer; white-space:nowrap;
+  transition:background .15s, color .15s
+}
+.s-seg-btn:hover{ color:var(--text)!important; background:var(--surface-2)!important }
+.s-seg-btn.on{
+  background:rgba(106,182,255,.16)!important;
+  color:#9fd2ff!important; font-weight:600!important;
+  box-shadow:none!important
+}
+
+/* 时间：细线分隔 + 小号字，选中只看颜色和下划线 */
+.s-times{
+  display:flex!important; align-items:center!important; gap:2px!important;
+  padding-left:14px!important;
+  border-left:1px solid var(--line)!important;
+  background:none!important
+}
+.s-times-lab{
+  font-size:11.5px!important; color:var(--text-3)!important;
+  opacity:.7; margin-right:6px!important; letter-spacing:.4px
+}
+.s-time{
+  height:26px!important; padding:0 9px!important;
+  border:0!important; border-radius:7px!important;
+  background:transparent!important;
+  color:var(--text-3)!important;
+  font-size:12.5px!important; font-weight:400!important;
+  cursor:pointer;
+  transition:background .15s, color .15s
+}
+.s-time:hover{ color:var(--text)!important; background:var(--surface-2)!important }
+.s-time.on{
+  color:#9fd2ff!important; font-weight:600!important;
+  background:rgba(106,182,255,.16)!important
+}
+
+/* 窄窗：允许换行，去掉分隔线 */
+@media (max-width:880px){
+  .s-filters{ justify-content:flex-start!important }
+  .s-times{ border-left:0!important; padding-left:0!important }
+}

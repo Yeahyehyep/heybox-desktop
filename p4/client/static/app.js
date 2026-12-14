@@ -4173,12 +4173,14 @@ function searchFilterBar(d){
   const curSort = sSort || 'default';
   const curTime = sTime || '';
   return '<div class="s-filters">' +
-      '<div class="s-frow">' + sorts.map(o =>
-        '<button class="s-fpill' + (String(o.key) === String(curSort) ? ' on' : '') +
-        '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') + '</div>' +
-      '<div class="s-frow s-frow-time">' + times.map(o =>
-        '<button class="s-fchip' + (String(o.key) === String(curTime) ? ' on' : '') +
-        '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') + '</div>' +
+      '<div class="s-seg" role="tablist">' + sorts.map(o =>
+        '<button role="tab" class="s-seg-btn' + (String(o.key) === String(curSort) ? ' on' : '') +
+        '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') +
+      '</div>' +
+      '<div class="s-times"><span class="s-times-lab">时间</span>' + times.map(o =>
+        '<button class="s-time' + (String(o.key) === String(curTime) ? ' on' : '') +
+        '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') +
+      '</div>' +
     '</div>';
 }
 
