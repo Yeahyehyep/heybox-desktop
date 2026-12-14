@@ -632,21 +632,47 @@ def _daily_build():
         items.append(r)
 
     items.sort(key=lambda x: -x["top"])
-    urgent = [x for x in items if x["kind"] in ("限时开抢", "免费领取", "兑换码")][:4]
-    rest = [x for x in items if x not in urgent]
-    game = [x for x in rest if x["group"] == "game"][:5]
-    life = [x for x in rest if x["group"] == "life"][:5]
-    if not life:
-        life = [x for x in rest if x not in game][:5]
+    used = set()
+
+    def take(pred, limit=5):
+        out = []
+        for it in items:
+            if it["id"] in used:
+                continue
+            if pred(it):
+                used.add(it["id"])
+                out.append(it)
+                if len(out) >= limit:
+                    break
+        return out
+
+    sections = []
+    def add(key, name, arr2):
+        if arr2:
+            sections.append({"key": key, "name": name, "items": arr2})
+
+    # ① 今天要动手：24h 内高时效的（开抢 / 免费领 / 兑换码）
+    add("urgent", "今天要动手", take(lambda x: x["kind"] in ("限时开抢", "免费领取", "兑换码") and x["h"] <= 24, 4))
+    # ② 兑换码：抓到码的直接列
+    add("codes", "兑换码", take(lambda x: x["kind"] == "兑换码" or (x.get("codes") and x["kind"] in ("免费领取", "优惠券")), 5))
+    # ③ 限时开抢
+    add("flash", "限时开抢", take(lambda x: x["kind"] == "限时开抢", 5))
+    # ④ 免费领取
+    add("free", "免费领取", take(lambda x: x["kind"] == "免费领取", 5))
+    # ⑤ 折扣好价（史低/券）
+    add("deal", "折扣好价", take(lambda x: x["kind"] in ("好价史低", "优惠券"), 5))
+    # ⑥ 行情信号（涨价/缺货）
+    add("market", "行情信号", take(lambda x: x["kind"] == "行情信号", 5))
+    # ⑦ 生活 · 商业（话费/公积金/副业/生意经/积分兑换）
+    add("life", "生活 · 商业", take(lambda x: x["group"] == "life" or x["kind"] in ("生活服务", "生意经", "积分兑换"), 5))
+    # ⑧ 情报趋势（预测/爆料/前瞻）
+    add("intel", "情报趋势", take(lambda x: True, 6))
+
     return {
         "status": "ok",
         "generated_at": now,
         "total": len(items),
-        "sections": [
-            {"key": "urgent", "name": "今天要动手", "items": urgent},
-            {"key": "game", "name": "游戏羊毛", "items": game},
-            {"key": "life", "name": "生活 · 商业", "items": life},
-        ],
+        "sections": sections,
     }
 
 
