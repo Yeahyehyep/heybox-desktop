@@ -5008,7 +5008,6 @@ async function renderRankPage(box){
         '</button>' +
       '</header>' +
       '<div class="rkx-controls">' +
-        '<div class="rkx-seg" id="rkxSeg"></div>' +
         '<div class="rkx-sorts" id="rkxSorts"></div>' +
       '</div>' +
       '<div class="rkx-top3" id="rkxTop3"></div>' +
@@ -5016,7 +5015,6 @@ async function renderRankPage(box){
       '<div class="rkx-more" id="rkxMore"></div>' +
     '</div>';
 
-  const segEl = box.querySelector('#rkxSeg');
   const sortsEl = box.querySelector('#rkxSorts');
   const top3El = box.querySelector('#rkxTop3');
   const listEl = box.querySelector('#rkxList');
@@ -5026,15 +5024,6 @@ async function renderRankPage(box){
 
   let first = null;
   try{ first = await get(qs(0, PAGE), 20000); }catch(e){}
-
-  /* 平台分段 */
-  const plats = arr(first && first.platforms);
-  segEl.innerHTML = plats.map(x =>
-    '<button data-k="' + esc(x.key) + '"' + (x.key === rkPlat ? ' class="on"' : '') + '>' +
-    '<i class="rkx-ico">' + (RK_ICONS[x.key] || RK_ICONS.pc) + '</i><span>' + esc(x.desc || x.key) + '</span></button>').join('');
-  segEl.querySelectorAll('button[data-k]').forEach(b => {
-    b.onclick = () => { if (rkPlat === b.dataset.k) return; rkPlat = b.dataset.k; renderRankPage(box); };
-  });
 
   /* 排序 pill */
   const sorts = [];
@@ -5054,12 +5043,11 @@ async function renderRankPage(box){
   });
 
   /* 副标题：平台 · 排序 · 名次区间 */
-  const platName = (plats.find(p => p.key === rkPlat) || {}).desc || rkPlat.toUpperCase();
   const sortName = (sorts.find(s => s.key === rkSort) || {}).desc || rkSort;
   const fcount = rkPrice.length + rkTag.length + rkDisc.length + rkScore.length;
   if (fcountEl){ fcountEl.hidden = !fcount; fcountEl.textContent = fcount || ''; }
   const firstList = arr(first && first.list);
-  subEl.textContent = platName + ' · ' + sortName +
+  subEl.textContent = sortName +
     (fcount ? ' · ' + fcount + ' 个筛选' : '') +
     (firstList.length ? ' · 第 1–' + firstList.length + ' 名' : '');
 
@@ -5075,7 +5063,6 @@ async function renderRankPage(box){
   moreEl.textContent = rkDone ? '' : '继续下滑看更多';
 
   /* iOS 滑动块 */
-  try{ iosBind(segEl, { active: '.on' }); }catch(e){}
   try{ iosBind(sortsEl, { active: '.on' }); }catch(e){}
 
   /* 筛选面板 */
