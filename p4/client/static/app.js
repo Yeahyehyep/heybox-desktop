@@ -4935,6 +4935,32 @@ function rkTrend(v){
   return '<i class="rkx-trend ' + dir + '">' + txt + '</i>';
 }
 
+/* 接口的评分筛选会把「无评分」的游戏也塞进来，这里再兜一次底 */
+function rkSane(list){
+  const hasScore = rkScore.length > 0;
+  const lo = hasScore ? parseInt(rkScore[0], 10) : null;
+  return (list || []).filter(x => {
+    if (hasScore){
+      const sc = Number(x.score);
+      if (!isFinite(sc) || !x.score) return false;
+      if (!(sc >= lo && sc < lo + 1)) return false;
+    }
+    if (rkPrice.length){
+      const cur = String(x.price || '');
+      const free = x.is_free || cur === '' || cur === '0';
+      const disc = Number(x.discount) || 0;
+      if (rkPrice.includes('free') && !free) return false;
+      if (rkPrice.includes('discount') && !(disc > 0)) return false;
+      if ((rkPrice.includes('lowest_price') || rkPrice.includes('new_lowest')) && String(x.is_lowest) !== '1') return false;
+    }
+    if (rkDisc.length){
+      const want = rkDisc.map(v => parseInt(v, 10) * 10);
+      if (!want.includes(Number(x.discount) || 0)) return false;
+    }
+    return true;
+  });
+}
+
 function rkScoreCls(v){ const n = Number(v) || 0; return n >= 9 ? 'hi' : n >= 8 ? 'mid' : 'low'; }
 
 function rkPriceHTML(x, big){
@@ -5130,13 +5156,10 @@ async function renderRankPage(box){
   }
 
   /* 副标题：排序 · 名次区间 */
-  const sortName = (sorts.find(s => s.key === rkSort) || {}).desc || rkSort;
   const fcount = rkPrice.length + rkTag.length + rkDisc.length + rkScore.length;
 
-  const firstList = arr(first && first.list);
-  subEl.textContent = sortName +
-    (fcount ? ' · ' + fcount + ' 个筛选' : '') +
-    (firstList.length ? ' · 第 1–' + firstList.length + ' 名' : '');
+  const firstList = rkSane(arr(first && first.list));
+  subEl.textContent = firstList.length ? ('共 ' + firstList.length + ' 款在榜' + (fcount ? ' · ' + fcount + ' 项筛选' : '')) : '暂无结果';
 
   /* TOP 3 + 其余 */
   const top = firstList.slice(0, 3);
@@ -5159,7 +5182,7 @@ async function renderRankPage(box){
     rkBusy = true;
     moreEl.textContent = '加载中…';
     const d = await get(qs(rkOffset, PAGE), 20000).catch(() => null);
-    const list = arr(d && d.list);
+    const list = rkSane(arr(d && d.list));
     if (list.length) listEl.insertAdjacentHTML('beforeend', list.map((x, i) => rkRow(x, rkOffset + i + 1)).join(''));
     rkBindItems(listEl);
     rkOffset += list.length;
