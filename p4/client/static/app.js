@@ -9111,3 +9111,150 @@ function bindLoginWall(root){
     try { openLogin(); } catch(e){ setTimeout(() => { try { openLogin(); } catch(_){} }, 60); }
   };
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   V2 · iOS Liquid Glass 壳层逻辑（侧栏 / 分段 / 右栏 / 滚动收起）
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  if (!document.documentElement.classList.contains('v2')) return;
+  const q = s => document.querySelector(s);
+  const page = q('#v2Page'), rail = q('#v2Rail'), seg = q('#v2Seg');
+  const sc = q('#scroller');
+
+  /* 顶部：分段控件 */
+  if (seg){
+    seg.querySelectorAll('button').forEach(b => {
+      b.onclick = () => { try { switchTab(b.dataset.tab); } catch(e){} };
+    });
+  }
+  /* 刷新按钮 */
+  const rf = q('#v2Refresh');
+  if (rf) rf.onclick = () => { try { refreshFeed(); } catch(e){} };
+
+  /* 同步高亮 + 右栏显隐 */
+  function syncV2(tab){
+    document.querySelectorAll('#v2Seg button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    const showRail = (tab === 'feeds');
+    if (page) page.classList.toggle('no-rail', !showRail);
+    if (rail) rail.hidden = !showRail;
+    document.documentElement.setAttribute('data-tab', tab || '');
+    if (tab === 'feeds') ensureRail();
+  }
+  /* 包一层 switchTab */
+  const origSwitch = window.switchTab;
+  if (typeof origSwitch === 'function'){
+    window.switchTab = function(tab){
+      const r = origSwitch.apply(this, arguments);
+      try { syncV2(tab); } catch(e){}
+      return r;
+    };
+  }
+
+  /* 滚动收起大标题（HIG：Large title → compact） */
+  if (sc){
+    let raf = 0;
+    sc.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        document.documentElement.classList.toggle('v2-scrolled', sc.scrollTop > 46);
+      });
+    }, { passive: true });
+  }
+
+  /* ── 右栏 ─────────────────────────────────────────── */
+  let railStarted = false;
+  function skel(n){ return new Array(n||3).fill('<div class="v2-skel"></div>').join(''); }
+  function railCard(id, title, body, more){
+    return '<section class="v2-card" id="' + id + '"><div class="v2-w-h"><i></i>' + title +
+      (more ? '<span class="v2-more" data-v2more="' + more + '">' + (more === 'daily' ? '全部 ›' : '') + '</span>' : '') +
+      '</div><div class="v2-w-b">' + body + '</div></section>';
+  }
+  async function ensureRail(){
+    if (!rail || railStarted) return;
+    railStarted = true;
+    rail.innerHTML =
+      railCard('v2WDaily', '今日信息差日报', skel(3), 'daily') +
+      railCard('v2WHot', '黑盒热榜', skel(4)) +
+      railCard('v2WGame', '我的游戏', skel(1), 'games') +
+      railCard('v2WTopic', '热门分区', '<div class="v2-topics">' + new Array(6).fill('<span class="v2-skel" style="width:64px;height:26px;border-radius:13px;display:inline-block"></span>').join('') + '</div>');
+    rail.querySelectorAll('[data-v2more]').forEach(el => el.onclick = () => {
+      const k = el.dataset.v2more;
+      try { closeAct && closeAct(); } catch(e){}
+      switchTab(k);
+    });
+    // 日报
+    loadRail('v2WDaily', '/api/daily', d => {
+      const items = [];
+      arr(d.sections).forEach(s => arr(s.items).forEach(it => items.push(it)));
+      if (!items.length) return '<div class="v2-di-s" style="padding:10px 0">今天还没筛出可执行的信息</div>';
+      const KG = { '免费领取': ['免费', 'g'], '兑换码': ['兑换码', 'o'], '限时开抢': ['开抢', 'r'], '好价史低': ['史低', 'g'], '优惠券': ['券', 'o'], '积分兑换': ['积分', 'g'], '行情信号': ['行情', 'o'], '生活服务': ['生活', 'g'], '生意经': ['生意', 'o'], '情报': ['情报', 'g'] };
+      return items.slice(0, 4).map(it => {
+        const k = KG[it.kind] || [String(it.kind || '情报').slice(0, 2), 'o'];
+        const h = it.h != null ? (it.h < 1 ? Math.round(it.h * 60) + ' 分钟前' : it.h.toFixed(1) + ' 小时前') : '';
+        return '<div class="v2-di" data-post="' + esc(String(it.id)) + '"><span class="v2-k ' + k[1] + '">' + esc(k[0]) + '</span><div><div class="v2-di-t">' + esc(it.title || '') + '</div><div class="v2-di-s">' + esc(h) + '</div></div></div>';
+      }).join('');
+    }, () => '<div class="v2-di-s" style="padding:10px 0">日报加载失败</div>', 'daily');
+    // 热榜
+    loadRail('v2WHot', '/api/hot', d => {
+      const items = arr(d.items).slice(0, 4);
+      if (!items.length) return '<div class="v2-di-s" style="padding:10px 0">暂无热榜</div>';
+      return items.map((it, i) =>
+        '<div class="v2-rk" data-post="' + esc(String(it.id || '')) + '"><b class="' + (i > 1 ? 'n' : '') + '">' + (i + 1) + '</b><span>' + esc(it.title || '') + '</span></div>').join('');
+    });
+    // 我的游戏
+    loadRail('v2WGame', '/api/mygames', d => {
+      const gs = arr(d.games).slice(0, 1);
+      if (!gs.length) return '<div class="v2-di-s" style="padding:10px 0">' + (me && me.logged ? '还没有游戏记录' : '登录后显示游戏库') + '</div>';
+      return gs.map(g => '<div class="v2-game" data-appid="' + esc(String(g.id)) + '" data-name="' + esc(g.name || '') + '">' +
+        (g.pic ? '<img src="' + imgU(g.pic) + '" alt="" loading="lazy" onerror="imgFallback(this)">' : '<span class="ph"></span>') +
+        '<div style="min-width:0"><b>' + esc(g.name || '') + '</b><span>我的游戏库</span></div></div>').join('');
+    });
+    // 热门分区
+    loadRail('v2WTopic', '/api/subtopics', d => {
+      const ts = arr(d.topics).slice(0, 6);
+      if (!ts.length) return '<div class="v2-di-s" style="padding:10px 0">暂无分区</div>';
+      return '<div class="v2-topics">' + ts.map(t => '<span class="v2-topic" data-tid="' + esc(String(t.id)) + '" data-tname="' + esc(t.name || '') + '">' + esc(t.name || '') + '</span>').join('') + '</div>';
+    });
+  }
+  function loadRail(id, url, build, fallback, moreTo){
+    const host = () => document.querySelector('#' + id + ' .v2-w-b');
+    get(url, 40000).then(d => {
+      const h = host(); if (!h) return;
+      h.innerHTML = build(d || {});
+      h.querySelectorAll('[data-post]').forEach(el => el.onclick = () => {
+        const pid = el.dataset.post; if (pid) { try { openPost(pid); } catch(e){} }
+      });
+      h.querySelectorAll('[data-appid]').forEach(el => el.onclick = () => {
+        try { openGame(el.dataset.appid, el.dataset.name); } catch(e){}
+      });
+      h.querySelectorAll('[data-tid]').forEach(el => el.onclick = () => {
+        try { switchTab('feeds'); openCommunity(el.dataset.tid, el.dataset.tname); } catch(e){}
+      });
+    }).catch(() => {
+      const h = host(); if (!h) return;
+      h.innerHTML = fallback ? fallback() : '<div class="v2-di-s" style="padding:10px 0">加载失败</div>';
+    });
+  }
+
+  /* 账号卡文字（#acct 只有头像，文字由这里维护） */
+  {
+    setInterval(() => {
+      const n = q('#v2MeName'), s = q('#v2MeSub');
+      if (!n || !s) return;
+      try {
+        if (typeof me !== 'undefined' && me && me.logged){
+          n.textContent = me.name || ('用户 ' + (me.uid || ''));
+          s.textContent = '已登录 · Lv 信息见菜单';
+        } else {
+          n.textContent = '未登录';
+          s.textContent = '点击扫码登录';
+        }
+      } catch(e){}
+    }, 800);
+  }
+
+  /* 启动 */
+  try { syncV2((typeof state !== 'undefined' && state && state.tab) || 'feeds'); } catch(e){}
+})();
