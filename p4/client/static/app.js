@@ -8975,7 +8975,13 @@ function iosBind(host, opts){
   if (!host.__iosObs){
     host.__iosObs = new MutationObserver(() => place(true));
     host.__iosObs.observe(host, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    window.addEventListener('resize', () => place(false));
+    /* resize 监听全局只挂一次，避免每次重绘都往 window 上叠一个闭包 */
+    if (!window.__iosResizeBound){
+      window.__iosResizeBound = true;
+      window.addEventListener('resize', () => {
+        document.querySelectorAll('.ios-host').forEach(h => { try { h.__iosPlace && h.__iosPlace(false); } catch(e){} });
+      });
+    }
   }
   host.__iosPlace = place;
   place(false);

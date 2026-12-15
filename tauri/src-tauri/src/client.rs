@@ -67,13 +67,18 @@ pub struct ApiClient {
 }
 
 impl ApiClient {
+    /// 共享连接池：reqwest::Client 克隆很便宜，连接会复用
+    pub fn with_http(http: reqwest::Client, cookie: &str, heybox_id: &str) -> Self {
+        ApiClient { http, cookie: cookie.to_string(), heybox_id: heybox_id.to_string() }
+    }
+
     pub fn new(cookie: &str, heybox_id: &str) -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(25))
             .gzip(true)
             .build()
             .expect("build reqwest client");
-        ApiClient { http, cookie: cookie.to_string(), heybox_id: heybox_id.to_string() }
+        ApiClient::with_http(http, cookie, heybox_id)
     }
 
     /// 发一次签名请求（GET 业务参数放 query；POST 业务参数放 body）
@@ -156,7 +161,13 @@ pub async fn api(c: &ApiClient, path: &str, params: &[(String, String)], ttl: u6
     if status == "show_captcha" {
         mark_captcha();
     }
-    cache_map().lock().unwrap().insert(key, (Instant::now(), v.clone()));
+    {
+        let mut cm = cache_map().lock().unwrap();
+        if cm.len() > 500 {
+            cm.retain(|_, (t, _)| t.elapsed().as_secs() < 3600);
+        }
+        cm.insert(key, (Instant::now(), v.clone()));
+    }
     v
 }
 

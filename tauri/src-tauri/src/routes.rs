@@ -173,7 +173,8 @@ pub struct AppState {
 impl AppState {
     pub fn client(&self) -> crate::client::ApiClient {
         let c = self.cfg.lock().unwrap();
-        crate::client::ApiClient::new(&c.cookie, &c.heybox_id)
+        // 关键：复用共享连接池，不要每次请求都新建 reqwest::Client
+        crate::client::ApiClient::with_http(self.http.clone(), &c.cookie, &c.heybox_id)
     }
     pub fn logged_in(&self) -> bool { !self.cfg.lock().unwrap().cookie.is_empty() }
     pub fn heybox_id(&self) -> String { self.cfg.lock().unwrap().heybox_id.clone() }

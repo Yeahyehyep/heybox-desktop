@@ -70,31 +70,54 @@ fn win_action(window: tauri::Window, action: String) -> Value {
     }
 }
 
-fn img_cache() -> &'static Mutex<HashMap<String, (Vec<u8>, String)>> {
-    static C: OnceLock<Mutex<HashMap<String, (Vec<u8>, String)>>> = OnceLock::new();
-    C.get_or_init(|| Mutex::new(HashMap::new()))
+static IMG_HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+
+fn img_http() -> &'static reqwest::Client {
+    IMG_HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+            .build()
+            .expect("img http")
+    })
 }
 
-fn fetch_image(url: &str) -> Option<(Vec<u8>, String)> {
-    if let Some((b, ct)) = img_cache().lock().unwrap().get(url) {
+type ImgEntry = (std::sync::Arc<Vec<u8>>, String);
+
+fn img_cache() -> &'static Mutex<(HashMap<String, ImgEntry>, usize)> {
+    static C: OnceLock<Mutex<(HashMap<String, ImgEntry>, usize)>> = OnceLock::new();
+    C.get_or_init(|| Mutex::new((HashMap::new(), 0)))
+}
+
+const IMG_CACHE_MAX_BYTES: usize = 64 * 1024 * 1024;
+
+fn fetch_image(url: &str) -> Option<ImgEntry> {
+    if let Some((b, ct)) = img_cache().lock().unwrap().0.get(url) {
         return Some((b.clone(), ct.clone()));
     }
-    let http = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
-        .build()
-        .ok()?;
-    let url = url.to_string();
-    let url2 = url.clone();
+    let http = img_http().clone();
+    let url2 = url.to_string();
     let res = tauri::async_runtime::block_on(async move {
         let resp = http.get(&url2).header("Referer", "https://www.xiaoheihe.cn/").send().await.ok()?;
         let ct = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("image/jpeg").to_string();
-        let bytes = resp.bytes().await.ok()?.to_vec();
-        Some((bytes, ct))
+        let bytes = resp.bytes().await.ok()?;
+        // 超过 8MB 的单图不缓存（也不太可能是正常头像/配图）
+        if bytes.len() > 8 * 1024 * 1024 { return None; }
+        Some((std::sync::Arc::new(bytes.to_vec()), ct))
     })?;
-    let mut c = img_cache().lock().unwrap();
-    if c.len() > 400 { c.clear(); }
-    c.insert(url, res.clone());
+    {
+        let mut g = img_cache().lock().unwrap();
+        let (ref mut map, ref mut used) = *g;
+        if !map.contains_key(url) {
+            *used += res.0.len();
+            map.insert(url.to_string(), res.clone());
+            if *used > IMG_CACHE_MAX_BYTES {
+                // 简单粗暴：超上限就整体清空（比无限涨好）
+                map.clear();
+                *used = 0;
+            }
+        }
+    }
     Some(res)
 }
 
@@ -269,7 +292,7 @@ pub fn run() {
                     .status(200)
                     .header("Content-Type", ct)
                     .header("Cache-Control", "max-age=86400")
-                    .body(bytes)
+                    .body(bytes.as_ref().clone())
                     .unwrap_or_else(|_| tauri::http::Response::new(vec![])),
                 None => tauri::http::Response::builder()
                     .status(404)

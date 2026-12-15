@@ -77,7 +77,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, _bo
             if pc_cookie.is_empty() { return Some(json!({"ok": false, "stage": "no_cookie", "msg": "还没有 PC cookie"})); }
             let mut out = json!({"ok": false, "stage": "", "msg": ""});
             // 1) 用 pc_cookie 探网页接口
-            let web = crate::client::ApiClient::new(&pc_cookie, "0");
+            let web = crate::client::ApiClient::with_http(st.http.clone(), &pc_cookie, "0");
             let w = web.request("/bbs/app/user/msg_unread_num", &[], "GET").await;
             out["web_status"] = w.get("status").cloned().unwrap_or(json!(""));
             out["cookie_is_login"] = json!(w.get("status").and_then(|v| v.as_str()) == Some("ok"));
@@ -628,7 +628,7 @@ async fn gameachlist(st: &AppState, q: &HashMap<String, String>) -> Value {
     ];
     if !g(q, "rarity", "").is_empty() { p.push(("filter_rarity".into(), g(q, "rarity", ""))); }
     if !g(q, "progress", "").is_empty() { p.push(("filter_progress".into(), g(q, "progress", ""))); }
-    let cli = crate::client::ApiClient::new(&app_ck, &st.heybox_id());
+    let cli = crate::client::ApiClient::with_http(st.http.clone(), &app_ck, &st.heybox_id());
     let d = cli.request("/game/stats/ach_list", &p, "GET").await;
     let r = d.get("result").cloned().unwrap_or(json!({}));
     let mut out = vec![];
@@ -736,7 +736,7 @@ async fn steamoverview(st: &AppState, q: &HashMap<String, String>) -> Value {
         return json!({"status": "error", "msg": "该用户未绑定 Steam"});
     }
     let app_ck = { let a = st.app_cookie(); if a.is_empty() { st.cookie() } else { a } };
-    let cli = crate::client::ApiClient::new(&app_ck, &st.heybox_id());
+    let cli = crate::client::ApiClient::with_http(st.http.clone(), &app_ck, &st.heybox_id());
     let mut p = vec![
         ("heybox_id".into(), uid.clone()), ("userid".into(), uid.clone()), ("steam_id".into(), sid.clone()),
         ("x_app".into(), "heybox".into()), ("x_os_type".into(), "iOS".into()),
