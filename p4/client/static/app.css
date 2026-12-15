@@ -16920,3 +16920,184 @@ html.v2[data-theme="glass"] body{
     radial-gradient(760px 480px at 70% 105%, rgba(20,150,170,.20), transparent 62%),
     #070a12 !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V6 · 三套主题整体重配色：高对比、去掉灰蒙蒙
+   ═══════════════════════════════════════════════════════════════ */
+/* —— 深色：深蓝黑底 + 亮白字，不再灰 —— */
+html.v2[data-theme="dark"]{
+  --canvas:#06080f; --outer:#04060b; --surface:#0f1522; --surface-2:#151d2d; --surface-3:#1c2638;
+  --line:#1f2a3d; --line-soft:#18202f;
+  --text:#f5f8fd; --text-2:#cbd5e6; --text-3:#93a2ba;
+  --accent:#5fb6ff; --accent-2:#8ed0ff; --accent-soft:rgba(95,182,255,.16);
+  --v2-win:#06080f; --v2-card:#0f1522; --v2-card-2:#151d2d; --v2-line:rgba(255,255,255,.10);
+  --v2-glass:rgba(255,255,255,.075); --v2-glass-brd:rgba(255,255,255,.16); --v2-glass-hi:rgba(255,255,255,.30);
+}
+html.v2[data-theme="dark"] body{
+  background:
+    radial-gradient(900px 520px at 10% -6%, rgba(64,128,255,.22), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgba(150,80,255,.16), transparent 62%),
+    radial-gradient(760px 480px at 72% 106%, rgba(20,160,180,.14), transparent 62%),
+    #06080f !important;
+  color:var(--text);
+}
+
+/* —— 浅色：干净白卡 + 深墨字 —— */
+html.v2[data-theme="light"]{
+  --canvas:#eef2f8; --outer:#e4eaf3; --surface:#ffffff; --surface-2:#f1f5fb; --surface-3:#e5edf8;
+  --line:#d3dcea; --line-soft:#e3eaf5;
+  --text:#0d1521; --text-2:#3c4a5f; --text-3:#67768d;
+  --accent:#1565d8; --accent-2:#0f54ba; --accent-soft:rgba(21,101,216,.10);
+  --v2-win:#eef2f8; --v2-card:#ffffff; --v2-card-2:#f3f7fc; --v2-line:rgba(18,32,58,.14);
+  --v2-glass:rgba(255,255,255,.90); --v2-glass-brd:rgba(18,32,58,.16); --v2-glass-hi:#ffffff;
+}
+html.v2[data-theme="light"] body{
+  background:
+    radial-gradient(900px 520px at 10% -6%, rgba(70,135,255,.14), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgba(150,95,255,.10), transparent 62%),
+    #eef2f8 !important;
+  color:var(--text);
+}
+
+/* —— 液态玻璃：极光底 + 深海色玻璃卡 + 白字 —— */
+html.v2[data-theme="glass"]{
+  --canvas:transparent; --outer:transparent;
+  --surface:rgba(255,255,255,.09); --surface-2:rgba(255,255,255,.14); --surface-3:rgba(255,255,255,.19);
+  --line:rgba(255,255,255,.22); --line-soft:rgba(255,255,255,.12);
+  --text:#f9fcff; --text-2:#dbe5f6; --text-3:#b2c0d8;
+  --accent:#7ec8ff; --accent-2:#b6e0ff; --accent-soft:rgba(126,200,255,.22);
+  --v2-win:#050810; --v2-card:rgba(11,17,29,.66); --v2-card-2:rgba(18,26,42,.66);
+  --v2-line:rgba(255,255,255,.18); --v2-glass:rgba(255,255,255,.09);
+  --v2-glass-brd:rgba(255,255,255,.22); --v2-glass-hi:rgba(255,255,255,.38);
+}
+html.v2[data-theme="glass"] body{
+  background:
+    radial-gradient(920px 620px at 8% 0%, rgba(58,120,255,.55), transparent 60%),
+    radial-gradient(860px 600px at 98% 4%, rgba(168,72,255,.48), transparent 60%),
+    radial-gradient(820px 560px at 70% 108%, rgba(16,190,190,.38), transparent 62%),
+    radial-gradient(620px 520px at 0% 100%, rgba(255,64,150,.26), transparent 60%),
+    #04070e !important;
+  background-attachment:fixed;
+  color:var(--text);
+}
+html.v2[data-theme="glass"] .post-card,
+html.v2[data-theme="glass"] .v2-gcard{
+  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 22px 50px -30px rgba(0,0,0,.9) !important;
+}
+
+/* —— 公共：文字对比度拉起来 —— */
+html.v2 .post-card .pc-title{ color:var(--text) !important }
+html.v2 .post-card .pc-desc{ color:var(--text-2) !important }
+html.v2 .post-card .pc-foot{ color:var(--text-2) !important; opacity:1 !important }
+html.v2 .post-card .pc-time,
+html.v2 .post-card .pc-ip,
+html.v2 .post-card .pc-edited{ color:var(--text-3) !important; opacity:1 !important }
+html.v2 .post-card .pc-author{ color:var(--text) !important }
+html.v2 .content-head .head-meta, html.v2 #feedSub{ color:var(--text-2) !important }
+html.v2 .v2-gcard b{ color:var(--text) !important }
+html.v2 .v2-gmeta{ color:var(--text-2) !important }
+html.v2 .v2-glast{ color:var(--text-3) !important; opacity:1 !important }
+html.v2 .actpage #actPanel .act-head .cnt{ color:var(--text-2) !important }
+html.v2 .actpage .ac .ac-title, html.v2 .actpage .msg-row{ color:var(--text) !important }
+
+/* 浅色下的控件字再压深一点 */
+html.v2[data-theme="light"] #nav.v2-seg button,
+html.v2[data-theme="light"] #nav .tb-act{ color:#25324a !important }
+html.v2[data-theme="light"] .v2-seg button.on,
+html.v2[data-theme="light"] #nav .tb-act.on{ color:#0b57c2 !important }
+html.v2[data-theme="light"] .v2-search input{ color:#0d1521 !important }
+html.v2[data-theme="light"] .chorus-item .name{ color:#243149 !important }
+html.v2[data-theme="light"] .chorus-item.on .name{ color:#0b57c2 !important }
+html.v2[data-theme="light"] .post-card .pc-desc{ color:#3a475c !important }
+html.v2[data-theme="light"] .post-card .pc-time,
+html.v2[data-theme="light"] .post-card .pc-foot{ color:#4c5b71 !important }
+
+/* 深色/玻璃下的控件字 */
+html.v2[data-theme="dark"] #nav.v2-seg button,
+html.v2[data-theme="dark"] #nav .tb-act{ color:#c7d2e4 }
+html.v2[data-theme="dark"] .v2-seg button.on,
+html.v2[data-theme="dark"] #nav .tb-act.on{ color:#fff }
+html.v2[data-theme="glass"] #nav.v2-seg button,
+html.v2[data-theme="glass"] #nav .tb-act{ color:#e4ecfa }
+
+
+/* V6 补充：玻璃主题的极光背景要铺满整屏，别中间一片死黑 */
+html.v2[data-theme="glass"] body{
+  background:
+    radial-gradient(1300px 900px at 18% 6%, rgba(58,120,255,.55), transparent 64%),
+    radial-gradient(1200px 900px at 88% 2%, rgba(160,74,255,.48), transparent 64%),
+    radial-gradient(1100px 820px at 60% 108%, rgba(14,176,190,.42), transparent 64%),
+    radial-gradient(800px 640px at 2% 96%, rgba(255,70,150,.26), transparent 62%),
+    linear-gradient(140deg, #0b1533 0%, #0a0a20 46%, #06141a 100%) !important;
+  background-attachment: fixed !important;
+  color:var(--text);
+}
+html.v2[data-theme="glass"]{ --v2-card: rgba(14,22,38,.66); --v2-card-2: rgba(20,30,50,.66) }
+html.v2[data-theme="glass"] .post-card{ background: rgba(14,22,38,.66) !important }
+html.v2[data-theme="glass"] .v2-gcard{ background: rgba(14,22,38,.66) !important }
+html.v2[data-theme="glass"] .post-card .pc-desc{ color:#dbe5f6 !important }
+
+
+/* V6 再修：玻璃主题极光背景用百分比铺满视口 */
+html.v2[data-theme="glass"] body{
+  background:
+    radial-gradient(120% 105% at 10% 0%, rgba(64,128,255,.78), transparent 62%),
+    radial-gradient(115% 100% at 94% 0%, rgba(164,72,255,.66), transparent 62%),
+    radial-gradient(130% 110% at 60% 112%, rgba(0,190,190,.58), transparent 64%),
+    radial-gradient(80% 80% at 0% 100%, rgba(255,72,150,.30), transparent 62%),
+    linear-gradient(140deg, #0c1840 0%, #0a0a24 48%, #05161c 100%) !important;
+  background-attachment: fixed !important;
+}
+
+
+/* V6 三修：玻璃主题直接把底色做亮（深蓝紫青渐变），保证整屏有颜色 */
+html.v2[data-theme="glass"] body{
+  background:
+    radial-gradient(58% 52% at 18% 10%, rgba(90,150,255,.85), transparent 72%),
+    radial-gradient(55% 50% at 86% 6%, rgba(186,92,255,.78), transparent 72%),
+    radial-gradient(62% 56% at 60% 104%, rgba(22,204,204,.68), transparent 72%),
+    radial-gradient(50% 46% at 2% 96%, rgba(255,80,158,.42), transparent 72%),
+    linear-gradient(135deg, #18337f 0%, #2b196c 42%, #0d3352 76%, #08182a 100%) !important;
+  background-attachment: fixed !important;
+}
+html.v2[data-theme="glass"]{ --v2-card: rgba(12,20,36,.58); --v2-card-2: rgba(18,28,48,.58) }
+html.v2[data-theme="glass"] .post-card,
+html.v2[data-theme="glass"] .v2-gcard{ background: rgba(12,20,36,.58) !important }
+html.v2[data-theme="glass"] .content-head h1{ color:#ffffff !important; text-shadow:0 2px 18px rgba(0,0,0,.35) }
+html.v2[data-theme="glass"] #feedSub{ color:#d6e2f6 !important }
+
+
+/* V6 四修：WebView2 对 background-attachment:fixed 的合成有问题，改回 scroll（内层滚动容器本来就不动背景） */
+html.v2[data-theme="glass"] body{
+  background-attachment: scroll !important;
+  background-size: auto !important;
+}
+
+
+/* V6 五修：玻璃主题的背景直接铺到 .v2-app（WebView2 下 body 背景表现不一致） */
+html.v2[data-theme="glass"] .v2-app{
+  background:
+    radial-gradient(58% 52% at 18% 10%, rgba(90,150,255,.85), transparent 72%),
+    radial-gradient(55% 50% at 86% 6%, rgba(186,92,255,.78), transparent 72%),
+    radial-gradient(62% 56% at 60% 104%, rgba(22,204,204,.68), transparent 72%),
+    radial-gradient(50% 46% at 2% 96%, rgba(255,80,158,.42), transparent 72%),
+    linear-gradient(135deg, #18337f 0%, #2b196c 42%, #0d3352 76%, #08182a 100%) !important;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V7 · 关键修复：搜索弹层 #searchModal 是「透明全屏容器」(opacity:1)，
+   之前被 .modal 的暗色遮罩铺满全屏 → 三套主题都被压暗发灰
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 #searchModal,
+html.v2 #searchModal.show{
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.v2 .modal:not(#searchModal){
+  background: rgba(4,6,12,.60) !important;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+html.v2[data-theme="light"] .modal:not(#searchModal){ background: rgba(20,30,50,.35) !important }
