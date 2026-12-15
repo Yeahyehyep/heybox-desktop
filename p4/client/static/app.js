@@ -1766,6 +1766,7 @@ function bindPostVideoProgress(retry){
 
 async function openPost(id, fromEl){
   const panel=$('#postPanel'), bd=$('#postBackdrop'), inner=$('#postPanelInner');
+  try { panel.classList.remove('verify-mode'); } catch(e){}
   const cur = window.__curView;
   /* 从别处进入帖子：把当前视图压栈（同一帖子重复打开则不压） */
   if (!(cur && cur.type === 'post' && String(cur.id) === String(id))){
@@ -1806,6 +1807,7 @@ async function openPost(id, fromEl){
   try{
     const d=await get(`/api/post?link_id=${id}&limit=20&pages=2`);
     if(d.need_login||d.status==='show_captcha'){
+      try { panel.classList.add('verify-mode'); } catch(e){}
       inner.innerHTML='<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' + verifyHTML(d.cooldown || 180) + '</div>';
       bindVerify(inner.querySelector('.verify-view'), () => { try { openPost(id); } catch(e){} });
       return;
@@ -2701,6 +2703,7 @@ function closePost(){
 }
 
 function closePostPanel(){
+  try { const _vp = $('#postPanel'); if (_vp) _vp.classList.remove('verify-mode'); } catch(e){}
   const _dv = document.querySelector('#postVideo');
   if (_dv) vSaveProgress(_dv, _dv.currentSrc || _dv.src);
   const _dlid = _dv ? vKeyOf(_dv.currentSrc || _dv.src) : null;
