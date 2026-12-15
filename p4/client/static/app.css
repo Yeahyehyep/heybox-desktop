@@ -17580,3 +17580,27 @@ html.v2 #nav.v2-seg button:hover{
 html.v2 .v2-icon:hover, html.v2 #themeToggle:hover{ background: rgba(127,127,127,.14) !important }
 html.v2[data-theme="light"] .v2-icon:hover,
 html.v2[data-theme="light"] #themeToggle:hover{ background: #ffffff !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V22 · 去掉选中胶囊的内描边与外框高光（消除"叠了一层"的观感）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 #nav > .ios-thumb{ box-shadow: none !important; background-clip: border-box !important }
+html.v2 #nav.v2-seg{ box-shadow: none !important }
+html.v2 #nav.v2-seg button.on:hover,
+html.v2 #nav.v2-seg .tb-act.on:hover{
+  background: transparent !important; box-shadow: none !important;
+}
+
+
+/* V22b：主题限定的 V21/V17 内描边权重更高，用同权重收尾 */
+html.v2[data-theme="light"] #nav > .ios-thumb,
+html.v2[data-theme="dark"] #nav > .ios-thumb,
+html.v2[data-theme="glass"] #nav > .ios-thumb{
+  box-shadow: none !important;
+}
+html.v2[data-theme="light"] #nav.v2-seg,
+html.v2[data-theme="dark"] #nav.v2-seg,
+html.v2[data-theme="glass"] #nav.v2-seg{
+  box-shadow: none !important;
+}
