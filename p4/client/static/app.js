@@ -359,9 +359,9 @@ function vApplyProgress(v, url){
   }catch(e){}
 }
 
-const vidU = (u, lid) => lid
-  ? '/video?link_id=' + encodeURIComponent(String(lid))
-  : '/video?url=' + encodeURIComponent(String(u || ''));
+const vidU = (u, lid) => (window.__VID_BASE__ || '/video') + (lid
+  ? '?link_id=' + encodeURIComponent(String(lid))
+  : '?url=' + encodeURIComponent(String(u || '')));
 
 /* 点击反馈动画：加个类，动画结束自动摘掉（下次点击才能重新触发） */
 function playPop(el){

@@ -164,6 +164,96 @@ async fn fetch_image_async(url: &str) -> Option<ImgEntry> {
     Some(entry)
 }
 
+
+static VIDEO_HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+
+fn video_http() -> &'static reqwest::Client {
+    VIDEO_HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(300))
+            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+            .build()
+            .expect("video http")
+    })
+}
+
+async fn resolve_video_url(link_id: &str, direct: &str) -> Option<String> {
+    if !direct.is_empty() {
+        return Some(direct.to_string());
+    }
+    if link_id.is_empty() {
+        return None;
+    }
+    let st = CORE.get()?;
+    let client = st.client();
+    let params = vec![
+        ("link_id".to_string(), link_id.to_string()),
+        ("page".to_string(), "1".to_string()),
+        ("limit".to_string(), "1".to_string()),
+    ];
+    let d = crate::client::api(&client, "/bbs/app/link/tree", &params, 0, "GET").await;
+    let link = d.pointer("/result/link")?;
+    let mut u = link
+        .get("video_url")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if u.is_empty() {
+        u = link
+            .pointer("/video_info/url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+    }
+    if u.is_empty() { None } else { Some(u) }
+}
+
+async fn handle_video_request(uri: &str, range: Option<String>) -> tauri::http::Response<Vec<u8>> {
+    let parsed = url::Url::parse(uri).ok();
+    let mut link_id = String::new();
+    let mut direct = String::new();
+    if let Some(u) = &parsed {
+        for (k, v) in u.query_pairs() {
+            if k == "link_id" { link_id = v.to_string(); }
+            else if k == "url" { direct = v.to_string(); }
+        }
+    }
+    let vurl = match resolve_video_url(&link_id, &direct).await {
+        Some(u) => u,
+        None => return tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_else(|_| tauri::http::Response::new(Vec::new())),
+    };
+    let mut req = video_http()
+        .get(&vurl)
+        .header("Referer", "https://www.xiaoheihe.cn/");
+    if let Some(r) = &range {
+        req = req.header("Range", r.as_str());
+    }
+    let resp = match req.send().await {
+        Ok(r) => r,
+        Err(_) => return tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_else(|_| tauri::http::Response::new(Vec::new())),
+    };
+    let status = resp.status().as_u16();
+    let content_range = resp
+        .headers()
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+    let body = match resp.bytes().await {
+        Ok(b) => b.to_vec(),
+        Err(_) => return tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_else(|_| tauri::http::Response::new(Vec::new())),
+    };
+    let mut b = tauri::http::Response::builder()
+        .status(status)
+        .header("Content-Type", "video/mp4")
+        .header("Accept-Ranges", "bytes")
+        .header("Content-Length", body.len().to_string())
+        .header("Cache-Control", "no-store");
+    if let Some(cr) = content_range {
+        b = b.header("Content-Range", cr);
+    }
+    b.body(body).unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
 fn build_selftest() -> bool {
     std::env::var("XHH_SELFTEST").map(|v| v == "1").unwrap_or(false)
 }
@@ -346,6 +436,18 @@ pub fn run() {
                         .body(Vec::new())
                         .unwrap_or_else(|_| tauri::http::Response::new(vec![])),
                 };
+                responder.respond(resp);
+            });
+        })
+        .register_asynchronous_uri_scheme_protocol("xhhvid", |_ctx, request, responder| {
+            let uri = request.uri().to_string();
+            let range = request
+                .headers()
+                .get("range")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string());
+            tauri::async_runtime::spawn(async move {
+                let resp = handle_video_request(&uri, range).await;
                 responder.respond(resp);
             });
         })

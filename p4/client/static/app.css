@@ -17228,3 +17228,101 @@ html.v2 .post-card{
 }
 /* 列表容器避免无谓重排扩散 */
 html.v2 .post-list{ contain: layout style }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V11 · 按反馈：帖子去外框直接展示 / 分区栏重设计+修推荐火花 /
+         顶栏分段去外框（只剩按钮）
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 帖子：无边框无卡片底，直接摊在页面上，行间一条细分割线 */
+html.v2 .post-card{
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--v2-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 18px 4px 18px !important;
+}
+html.v2 .post-card:last-child{ border-bottom: 0 !important }
+html.v2 .post-card:hover{ border-color: var(--v2-line) !important; box-shadow: none !important }
+html.v2 .post-card:active{ transform: none !important }
+
+/* 2) 分区栏：更轻的胶囊，无外框、选中态用强调色 */
+html.v2 .chorus-wrap{
+  background: transparent !important; border: 0 !important; padding: 2px 0 12px !important; height: auto !important;
+  align-items: center; margin: 0 !important; border-radius: 0 !important;
+}
+html.v2 .chorus{ gap: 8px !important; align-items: center !important; padding: 0 !important }
+html.v2 .chorus-item{
+  height: 34px !important; min-height: 34px !important; padding: 0 15px 0 8px !important;
+  border-radius: 17px !important; gap: 7px !important;
+  background: var(--v2-card) !important; border: 1px solid var(--v2-line) !important;
+  box-shadow: none !important; transition: border-color .15s ease, background .15s ease !important;
+}
+html.v2 .chorus-item:hover{ background: var(--v2-card) !important; border-color: var(--accent) !important }
+html.v2 .chorus-item .ring{
+  width: 20px !important; height: 20px !important; border-radius: 50% !important; flex: none;
+  background: rgba(95,182,255,.16) !important; display: flex !important; align-items: center !important; justify-content: center !important;
+  overflow: hidden;
+}
+html.v2 .chorus-item .ring img{ width: 100%; height: 100%; object-fit: cover; border-radius: 50% }
+html.v2 .chorus-item .ring .hbi{ font-size: 11px !important; line-height: 1 !important; color: var(--text-2) !important }
+/* 「推荐」的小火花图标：原来 26px 塞进 20px 圆圈被裁，改成 14px 居中、去掉滤镜和闪烁动画 */
+html.v2 .chorus-item .spark-ic{
+  width: 14px !important; height: 14px !important; display: block !important;
+  filter: none !important; animation: none !important; opacity: 1 !important;
+}
+html.v2 .chorus-item.on{
+  background: rgba(95,182,255,.16) !important; border-color: rgba(95,182,255,.55) !important;
+}
+html.v2 .chorus-item.on .name{ color: #d6ecff !important; font-weight: 600 }
+html.v2[data-theme="light"] .chorus-item{ background: #fff !important; border-color: rgba(18,32,58,.12) !important }
+html.v2[data-theme="light"] .chorus-item .ring{ background: rgba(21,101,216,.10) !important }
+html.v2[data-theme="light"] .chorus-item .ring .hbi{ color: #2a3b55 !important }
+html.v2[data-theme="light"] .chorus-item.on{ background: rgba(21,101,216,.10) !important; border-color: rgba(21,101,216,.45) !important }
+html.v2[data-theme="light"] .chorus-item.on .name{ color: #0b57c2 !important }
+html.v2[data-theme="light"] .chorus-item.on .ring{ background: rgba(21,101,216,.16) !important }
+html.v2 .chorus-more{
+  height: 34px !important; padding: 0 14px !important; border-radius: 17px !important;
+  background: var(--v2-card) !important; border: 1px solid var(--v2-line) !important;
+  display: inline-flex !important; align-items: center !important; gap: 6px !important;
+}
+html.v2 .chorus-more .mglyph{ width: 20px !important; height: 20px !important; background: transparent !important; box-shadow: none !important }
+
+/* 3) 顶栏分段：去掉外框，只保留按钮本身（选中的按钮仍有高亮胶囊） */
+html.v2 #nav.v2-seg{
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  padding: 0 !important; gap: 4px !important; border-radius: 0 !important;
+}
+html.v2 #nav.v2-seg button{
+  height: 36px !important; border-radius: 12px !important; width: 62px !important;
+}
+html.v2 #nav.v2-seg button:hover{ background: rgba(127,127,127,.10) !important }
+html.v2 #nav.v2-seg button.on{
+  background: linear-gradient(180deg, rgba(120,192,255,.26), rgba(120,192,255,.10)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24) !important;
+}
+html.v2[data-theme="light"] #nav.v2-seg button.on{
+  background: #fff !important; color: #0b57c2 !important; box-shadow: 0 2px 8px -4px rgba(15,25,50,.28) !important;
+}
+html.v2[data-theme="light"] #nav.v2-seg button:hover{ background: rgba(18,32,58,.06) !important }
+
+
+/* V11b：三主题下的最终覆盖（主题限定规则权重更高，这里补同权重收尾） */
+html.v2[data-theme="light"] #nav.v2-seg,
+html.v2[data-theme="dark"] #nav.v2-seg,
+html.v2[data-theme="glass"] #nav.v2-seg{
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+}
+html.v2[data-theme="light"] .post-card,
+html.v2[data-theme="dark"] .post-card,
+html.v2[data-theme="glass"] .post-card{
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--v2-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html.v2[data-theme="light"] .post-card:last-child,
+html.v2[data-theme="dark"] .post-card:last-child,
+html.v2[data-theme="glass"] .post-card:last-child{ border-bottom: 0 !important }
