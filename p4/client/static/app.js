@@ -9281,3 +9281,19 @@ window.renderGames = async function(box){
     stage.innerHTML = '<div class="v2-empty">加载失败：' + esc(e.message) + '</div>';
   }
 };
+
+/* V4：顶栏「回到顶部」按钮（取代底部悬浮按钮） */
+(function(){
+  const btn = document.querySelector('#v2Top');
+  const sc = document.querySelector('#scroller');
+  if (!btn || !sc) return;
+  btn.onclick = () => sc.scrollTo({ top: 0, behavior: 'smooth' });
+  let raf = 0;
+  sc.addEventListener('scroll', () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      btn.classList.toggle('show', sc.scrollTop > 260);
+    });
+  }, { passive: true });
+})();
