@@ -17213,3 +17213,18 @@ html.v2 .s-hero-item{
 html.v2 .s-hero-item:hover{ background: transparent !important }
 html.v2 #heroHot{ padding: 4px 20px 6px !important }
 html.v2 .s-hero-hot .s-hero-tip{ margin: 22px 4px 10px !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V10 · 刷新卡顿修复（前端）：关掉整列入场动画 + 分帧插入 + 卡片 containment
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .post-card, html.v2 .ac, html.v2 .dly-card, html.v2 .card-block,
+html.v2 .rkx-hero, html.v2 .rkx-row, html.v2 .v2-gcard{
+  animation: none !important;
+}
+html.v2 .post-card{
+  transition: border-color .15s ease !important;
+  contain: layout style;
+}
+/* 列表容器避免无谓重排扩散 */
+html.v2 .post-list{ contain: layout style }

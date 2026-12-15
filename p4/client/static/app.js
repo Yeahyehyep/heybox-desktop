@@ -1583,6 +1583,26 @@ function sortCommunityStage(stage){
   applyCardOrder(cards);
 }
 
+
+/* 分帧插入：每帧只放 2 张卡，避免刷新/加载时一次性布局+绘制 10 张大卡把主线程占死 */
+function insertCardsChunked(list, htmls, per){
+  per = per || 2;
+  return new Promise(function(resolve){
+    let i = 0;
+    const step = function(){
+      if (!list || !list.isConnected) return resolve();
+      const end = Math.min(i + per, htmls.length);
+      list.insertAdjacentHTML('beforeend', htmls.slice(i, end).join(''));
+      i = end;
+      if (i < htmls.length){
+        if (window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(step, 0); });
+        else setTimeout(step, 16);
+      } else resolve();
+    };
+    step();
+  });
+}
+
 async function loadMore(box){
   if(state.loading||state.done) return;
   state.loading=true;
@@ -1621,7 +1641,7 @@ async function loadMore(box){
     }
     let list=stage.querySelector('.post-list');
     if(!list){ list=el('div','post-list'); stage.appendChild(list); }
-    list.insertAdjacentHTML('beforeend', items.map((it,i)=>card(it, state.offset?0:i)).join(''));
+    await insertCardsChunked(list, items.map((it,i)=>card(it, state.offset?0:i)));
     if (state.tab === 'community') sortCommunityStage(stage);
     state.offset+=items.length;
     state.forceRefresh = false;   /* 只在刷新那一次生效 */

@@ -125,34 +125,43 @@ fn img_cache() -> &'static Mutex<(HashMap<String, ImgEntry>, usize)> {
 
 const IMG_CACHE_MAX_BYTES: usize = 64 * 1024 * 1024;
 
-fn fetch_image(url: &str) -> Option<ImgEntry> {
-    if let Some((b, ct)) = img_cache().lock().unwrap().0.get(url) {
-        return Some((b.clone(), ct.clone()));
+async fn fetch_image_async(url: &str) -> Option<ImgEntry> {
+    let cached = { img_cache().lock().unwrap().0.get(url).cloned() };
+    if let Some((b, ct)) = cached {
+        return Some((b, ct));
     }
     let http = img_http().clone();
     let url2 = url.to_string();
-    let res = tauri::async_runtime::block_on(async move {
-        let resp = http.get(&url2).header("Referer", "https://www.xiaoheihe.cn/").send().await.ok()?;
-        let ct = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("image/jpeg").to_string();
-        let bytes = resp.bytes().await.ok()?;
-        // 超过 8MB 的单图不缓存（也不太可能是正常头像/配图）
-        if bytes.len() > 8 * 1024 * 1024 { return None; }
-        Some((std::sync::Arc::new(bytes.to_vec()), ct))
-    })?;
+    let resp = http
+        .get(&url2)
+        .header("Referer", "https://www.xiaoheihe.cn/")
+        .send()
+        .await
+        .ok()?;
+    let ct = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("image/jpeg")
+        .to_string();
+    let bytes = resp.bytes().await.ok()?;
+    if bytes.len() > 8 * 1024 * 1024 {
+        return None;
+    }
+    let entry: ImgEntry = (std::sync::Arc::new(bytes.to_vec()), ct);
     {
         let mut g = img_cache().lock().unwrap();
         let (ref mut map, ref mut used) = *g;
         if !map.contains_key(url) {
-            *used += res.0.len();
-            map.insert(url.to_string(), res.clone());
+            *used += entry.0.len();
+            map.insert(url.to_string(), entry.clone());
             if *used > IMG_CACHE_MAX_BYTES {
-                // 简单粗暴：超上限就整体清空（比无限涨好）
                 map.clear();
                 *used = 0;
             }
         }
     }
-    Some(res)
+    Some(entry)
 }
 
 fn build_selftest() -> bool {
@@ -314,25 +323,31 @@ pub fn run() {
 
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![api_route, win_action, drag_window, js_log, open_external, set_theme_icon])
-        .register_uri_scheme_protocol("xhhimg", |_app, request| {
+        .register_asynchronous_uri_scheme_protocol("xhhimg", |_ctx, request, responder| {
             let uri = request.uri().to_string();
-            let parsed = url::Url::parse(&uri).ok();
-            let target = parsed.as_ref().and_then(|u| {
-                u.query_pairs().find(|(k, _)| k == "url").map(|(_, v)| v.to_string())
+            tauri::async_runtime::spawn(async move {
+                let parsed = url::Url::parse(&uri).ok();
+                let target = parsed.as_ref().and_then(|u| {
+                    u.query_pairs().find(|(k, _)| k == "url").map(|(_, v)| v.to_string())
+                });
+                let some = match target {
+                    Some(u) => fetch_image_async(&u).await,
+                    None => None,
+                };
+                let resp = match some {
+                    Some((bytes, ct)) => tauri::http::Response::builder()
+                        .status(200)
+                        .header("Content-Type", ct)
+                        .header("Cache-Control", "max-age=86400")
+                        .body(bytes.as_ref().clone())
+                        .unwrap_or_else(|_| tauri::http::Response::new(vec![])),
+                    None => tauri::http::Response::builder()
+                        .status(404)
+                        .body(Vec::new())
+                        .unwrap_or_else(|_| tauri::http::Response::new(vec![])),
+                };
+                responder.respond(resp);
             });
-            let some = target.and_then(|u| fetch_image(&u));
-            match some {
-                Some((bytes, ct)) => tauri::http::Response::builder()
-                    .status(200)
-                    .header("Content-Type", ct)
-                    .header("Cache-Control", "max-age=86400")
-                    .body(bytes.as_ref().clone())
-                    .unwrap_or_else(|_| tauri::http::Response::new(vec![])),
-                None => tauri::http::Response::builder()
-                    .status(404)
-                    .body(Vec::new())
-                    .unwrap_or_else(|_| tauri::http::Response::new(vec![])),
-            }
         })
         .setup(|app| {
             let _ = app.get_webview_window("main");
