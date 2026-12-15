@@ -2,7 +2,7 @@
 """把 p4/client/static 同步成 Tauri 的 dist，并注入 Tauri 桥。
    python sync_frontend.py
 """
-import os, shutil, sys
+import os, shutil, sys, re, hashlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..'))
@@ -33,5 +33,14 @@ a = a.replace("`/img?url=${encodeURIComponent(u)}${w ? '&w=' + w : ''}`",
 a = a.replace("const url = '/img?url=' + encodeURIComponent(a.avatar);",
               "const url = (window.__IMG_ORIGIN__||'') + '/img?url=' + encodeURIComponent(a.avatar);")
 open(ap, 'w', encoding='utf-8').write(a)
+# cache-bust：WebView2 会按 URL 缓存 CSS/JS，内容变了必须换 ?v= 才生效
+def _bust(html_text, fname):
+    fp = os.path.join(DST_STATIC, fname)
+    h = hashlib.md5(open(fp, 'rb').read()).hexdigest()[:8]
+    return re.sub(r'/static/' + re.escape(fname) + r'\?v=[0-9A-Za-z]+',
+                  '/static/' + fname + '?v=' + h, html_text)
+html = _bust(html, 'app.css')
+html = _bust(html, 'app.js')
+open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8').write(html)
 print('dist 已同步:', DIST)
 

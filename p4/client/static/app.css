@@ -17328,3 +17328,85 @@ html.v2 .v2-win.winctl{
 html.v2 #winMin, html.v2 #winMax, html.v2 #winClose{ border-radius: 10px !important }
 html.v2 .v2-win .tb-win{ display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important }
 html.v2 .v2-win .tb-win .ic{ display: block }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V16 · 导航栏选中态要一眼看清：实心蓝胶囊 + 白字
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 #nav.v2-seg button.on,
+html.v2 #nav.v2-seg .tb-act.on{
+  background: linear-gradient(180deg, #4a9bf5, #2f7fe0) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 3px 10px -3px rgba(47,127,224,.6), inset 0 1px 0 rgba(255,255,255,.35) !important;
+}
+html.v2[data-theme="light"] #nav.v2-seg button.on,
+html.v2[data-theme="light"] #nav.v2-seg .tb-act.on{
+  background: linear-gradient(180deg, #2b7bf0, #1560d0) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -3px rgba(21,96,208,.5), inset 0 1px 0 rgba(255,255,255,.30) !important;
+}
+html.v2[data-theme="glass"] #nav.v2-seg button.on,
+html.v2[data-theme="glass"] #nav.v2-seg .tb-act.on{
+  background: linear-gradient(180deg, #5cb0ff, #2f7fe0) !important;
+  color: #ffffff !important;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V17 · 导航选中态改成 iOS 分段样式（灰轨道 + 白色滑块 + 弹性滑动）
+   ═══════════════════════════════════════════════════════════════ */
+/* 轨道：浅色用淡灰、深色/玻璃用半透明白 */
+html.v2[data-theme="light"] #nav.v2-seg{
+  background: rgba(18,32,58,.06) !important; border-color: transparent !important;
+  box-shadow: inset 0 1px 0 rgba(18,32,58,.04) !important;
+}
+html.v2[data-theme="dark"] #nav.v2-seg{
+  background: rgba(255,255,255,.06) !important; border-color: transparent !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+html.v2[data-theme="glass"] #nav.v2-seg{
+  background: rgba(255,255,255,.10) !important; border-color: transparent !important; box-shadow: none !important;
+}
+/* 按钮自身 .on 不再画底：高亮交给滑动滑块 */
+html.v2 #nav.v2-seg button.on,
+html.v2 #nav.v2-seg .tb-act.on{
+  background: transparent !important; box-shadow: none !important; font-weight: 700 !important;
+  color: #ffffff !important;
+}
+html.v2[data-theme="light"] #nav.v2-seg button.on,
+html.v2[data-theme="light"] #nav.v2-seg .tb-act.on{ color: #0b57c2 !important }
+html.v2[data-theme="dark"] #nav.v2-seg button.on,
+html.v2[data-theme="dark"] #nav.v2-seg .tb-act.on{ color: #ffffff !important }
+html.v2[data-theme="glass"] #nav.v2-seg button.on,
+html.v2[data-theme="glass"] #nav.v2-seg .tb-act.on{ color: #ffffff !important }
+/* 恢复并美化 #nav 的滑动滑块（.ios-thumb，带 .44s 弹簧曲线） */
+html.v2 #nav > .ios-thumb{ display: block !important; z-index: 0 !important }
+html.v2[data-theme="light"] #nav > .ios-thumb{
+  background: #ffffff !important;
+  box-shadow: 0 1px 4px rgba(15,25,50,.20), 0 0 0 0.5px rgba(15,25,50,.07) !important;
+}
+html.v2[data-theme="dark"] #nav > .ios-thumb{
+  background: rgba(255,255,255,.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 2px 8px -3px rgba(0,0,0,.6) !important;
+}
+html.v2[data-theme="glass"] #nav > .ios-thumb{
+  background: rgba(255,255,255,.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.32) !important;
+}
+/* 文字压在滑块之上 */
+html.v2 #nav > button, html.v2 #nav > .tb-act{ position: relative; z-index: 1 }
+html.v2 #nav.v2-seg button:hover{ background: rgba(127,127,127,.08) !important }
+html.v2 #nav.v2-seg button.on:hover{ background: transparent !important }
+
+
+/* V17b：主题限定的 .on 底色也要清零（否则 V16 的浅色蓝色渐变仍胜出） */
+html.v2[data-theme="light"] #nav.v2-seg button.on,
+html.v2[data-theme="light"] #nav.v2-seg .tb-act.on,
+html.v2[data-theme="dark"] #nav.v2-seg button.on,
+html.v2[data-theme="dark"] #nav.v2-seg .tb-act.on,
+html.v2[data-theme="glass"] #nav.v2-seg button.on,
+html.v2[data-theme="glass"] #nav.v2-seg .tb-act.on{
+  background: transparent !important;
+  box-shadow: none !important;
+}
