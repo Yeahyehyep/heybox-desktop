@@ -17101,3 +17101,115 @@ html.v2 .modal:not(#searchModal){
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
 html.v2[data-theme="light"] .modal:not(#searchModal){ background: rgba(20,30,50,.35) !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V8 · 性能（去掉滚动路径上的毛玻璃/悬浮动画）+ 内容页重设计
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 顶栏控件不再逐个 backdrop-filter（glass 主题的卡片也不要 blur） */
+html.v2 .v2-seg, html.v2 #nav.v2-seg, html.v2 .v2-search,
+html.v2 .v2-icon, html.v2 #themeToggle, html.v2 #acct, html.v2 .v2-toplogo{
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.v2 .post-card, html.v2 .v2-gcard{
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.v2[data-theme="glass"] .post-card,
+html.v2[data-theme="glass"] .v2-gcard{ background: rgba(14,22,38,.86) !important }
+html.v2[data-theme="glass"] .v2-seg,
+html.v2[data-theme="glass"] .v2-search,
+html.v2[data-theme="glass"] .v2-icon,
+html.v2[data-theme="glass"] #themeToggle,
+html.v2[data-theme="glass"] #acct{ background: rgba(255,255,255,.10) !important }
+html.v2[data-theme="glass"] .v2-toplogo{ box-shadow: 0 6px 16px -8px rgba(0,0,0,.7) }
+
+/* 2) 卡片悬停不做位移（滚动时指针经过卡片不再反复建立合成层） */
+html.v2 .post-card:hover, html.v2 .v2-gcard:hover, html.v2 .chorus-item:hover{ transform: none !important }
+html.v2 .post-card{ transition: border-color .15s ease !important }
+html.v2 .post-card:hover{ border-color: var(--accent-soft) !important; box-shadow: 0 12px 30px -24px rgba(0,0,0,.5) }
+
+/* 3) 取消 content-visibility 在等高栅格里的反复重算 */
+html.v2 .post-card, html.v2 .dly-card, html.v2 .rkx-row{ content-visibility: visible !important; contain: none !important }
+
+/* 4) 内容页（搜索首页）重设计：Spotlight 风 */
+html.v2 .s-hero{
+  display: flex !important; flex-direction: column; align-items: stretch;
+  max-width: 860px; margin: 0 auto; padding: 34px 12px 60px; box-sizing: border-box;
+}
+html.v2 .s-hero-brand{ display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 26px; user-select: none }
+html.v2 .s-hero-logo{ width: 66px; height: 66px; border-radius: 18px; object-fit: cover; box-shadow: 0 16px 34px -16px rgba(0,0,0,.55) }
+html.v2 .s-hero-brand::after{ content: "搜索"; font-size: 32px; font-weight: 700; letter-spacing: -.6px; color: var(--text) }
+html.v2 .s-hero-form{
+  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 56px;
+  border-radius: 28px; padding: 0 6px 0 22px; box-sizing: border-box;
+  background: var(--v2-card); border: 1px solid var(--v2-line);
+  box-shadow: 0 22px 50px -32px rgba(0,0,0,.55);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+html.v2 .s-hero-form:focus-within{ border-color: var(--accent); box-shadow: 0 0 0 4px rgba(95,182,255,.16), 0 22px 50px -32px rgba(0,0,0,.55) }
+html.v2 .s-hero-form input{ flex: 1; min-width: 0; height: 100%; font-size: 16px; color: var(--text); background: transparent; border: 0; outline: 0 }
+html.v2 .s-hero-form input::placeholder{ color: var(--text-3) }
+html.v2 .s-hero-form button{
+  flex: none; height: 44px; padding: 0 26px; border-radius: 22px; border: 0;
+  background: var(--accent); color: #fff; font-size: 14px; font-weight: 650; cursor: pointer;
+  transition: filter .14s ease, transform .12s ease;
+}
+html.v2 .s-hero-form button:hover{ filter: brightness(1.08) }
+html.v2 .s-hero-form button:active{ transform: scale(.97) }
+html.v2[data-theme="dark"] .s-hero-form button,
+html.v2[data-theme="glass"] .s-hero-form button{ color: #04121f }
+
+html.v2 .s-hero-tip{ font-size: 13px; font-weight: 700; color: var(--text); margin: 26px 4px 10px; letter-spacing: .2px }
+html.v2 .s-hero-hist{ width: 100% }
+html.v2 .s-hero-chips{ display: flex; flex-wrap: wrap; gap: 8px }
+html.v2 .hero-chip{
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; box-sizing: border-box;
+  border-radius: 16px; background: var(--v2-card); border: 1px solid var(--v2-line);
+  font-size: 12.5px; color: var(--text-2); cursor: pointer; transition: border-color .15s ease, color .15s ease;
+}
+html.v2 .hero-chip:hover{ border-color: var(--accent); color: var(--text) }
+html.v2 .hero-chip-x{ border: 0; background: transparent; color: var(--text-3); cursor: pointer; padding: 0; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center }
+html.v2 .s-hero-hot{ width: 100% }
+html.v2 #heroHot{
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px;
+  background: var(--v2-card); border: 1px solid var(--v2-line); border-radius: 22px;
+  padding: 8px 20px; box-shadow: 0 22px 50px -34px rgba(0,0,0,.5);
+}
+html.v2 .s-hero-item{ display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--v2-line); cursor: pointer }
+html.v2 .s-hero-item .n{ width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11.5px; background: rgba(255,255,255,.07); flex: none }
+html.v2[data-theme="light"] .s-hero-item .n{ background: rgba(18,32,58,.06) }
+html.v2 .s-hero-item .t{ font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+html.v2 .s-hero-item:hover .t{ color: var(--accent-2) }
+html.v2[data-theme="light"] .s-hero-item:hover .t{ color: var(--accent) }
+html.v2 .s-hero-empty{ color: var(--text-3); padding: 16px 4px; font-size: 12.5px }
+@media (max-width: 760px){
+  html.v2 #heroHot{ grid-template-columns: 1fr }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V9 · 按反馈：去掉滚动时顶栏出现的背景；去掉顶栏搜索框
+   ═══════════════════════════════════════════════════════════════ */
+/* 顶栏任何状态下都不要背景 / 毛玻璃 / 边框 / 投影 */
+html.v2 #topbar,
+html.v2 #topbar.scrolled,
+html.v2 .v2-top{
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  height: 54px !important;
+  transition: none !important;
+}
+/* 顶栏搜索框去掉（JS 仍保留 #topSearch 元素以便联想逻辑不报错） */
+html.v2 .v2-search{ display: none !important }
+
+
+/* V9 小修：内容页热搜行不要做成一个个圆角块 */
+html.v2 .s-hero-item{
+  border: 0 !important; border-bottom: 1px solid var(--v2-line) !important; border-radius: 0 !important;
+  margin: 0 !important; padding: 11px 2px !important; background: transparent !important;
+}
+html.v2 .s-hero-item:hover{ background: transparent !important }
+html.v2 #heroHot{ padding: 4px 20px 6px !important }
+html.v2 .s-hero-hot .s-hero-tip{ margin: 22px 4px 10px !important }

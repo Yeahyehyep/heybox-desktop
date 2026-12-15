@@ -9353,3 +9353,34 @@ window.renderGames = async function(box){
     });
   }, { passive: true });
 })();
+
+/* ═══════════════════════════════════════════════════════════════
+   V8 · 主题自适应图标（顶栏 logo + 窗口图标） / 内容页 logo 同步
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  if (!document.documentElement.classList.contains('v2')) return;
+  const LOGO = {
+    light: '/static/icon/app-icon-light.png',
+    dark:  '/static/icon/app-icon-dark.png',
+    glass: '/static/icon/app-icon-glass.png'
+  };
+  const curKey = () => {
+    const t = document.documentElement.getAttribute('data-theme') || 'dark';
+    return LOGO[t] ? t : 'dark';
+  };
+  function applyIcon(){
+    const key = curKey();
+    const img = document.getElementById('v2TopLogo');
+    if (img && !img.src.endsWith(LOGO[key])) img.src = LOGO[key];
+    const hl = document.querySelector('.s-hero-logo');
+    if (hl && !hl.src.endsWith(LOGO[key])) hl.src = LOGO[key];
+    try {
+      const inv = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+      if (inv) inv('set_theme_icon', { theme: key }).catch(function(){});
+    } catch(e){}
+  }
+  new MutationObserver(applyIcon).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const stage = document.getElementById('stage');
+  if (stage) new MutationObserver(applyIcon).observe(stage, { childList: true });
+  applyIcon();
+})();

@@ -52,6 +52,28 @@ fn open_external(url: String) -> Value {
 }
 
 #[tauri::command]
+fn set_theme_icon(theme: String, app: tauri::AppHandle) -> Value {
+    let bytes: &'static [u8] = match theme.as_str() {
+        "light" => include_bytes!("../icons/icon-light.png"),
+        "glass" => include_bytes!("../icons/icon-glass.png"),
+        _ => include_bytes!("../icons/icon-dark.png"),
+    };
+    let png = bytes.to_vec();
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(win) = handle.get_webview_window("main") {
+            if let Ok(dec) = image::load_from_memory(&png) {
+                let rgba = dec.to_rgba8();
+                let (w, h) = rgba.dimensions();
+                let img = tauri::image::Image::new_owned(rgba.into_raw(), w, h);
+                let _ = win.set_icon(img);
+            }
+        }
+    });
+    json!({"ok": true})
+}
+
+#[tauri::command]
 fn drag_window(window: tauri::Window) -> Value {
     let _ = window.start_dragging();
     json!({"ok": true})
@@ -291,7 +313,7 @@ pub fn run() {
     }
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![api_route, win_action, drag_window, js_log, open_external])
+        .invoke_handler(tauri::generate_handler![api_route, win_action, drag_window, js_log, open_external, set_theme_icon])
         .register_uri_scheme_protocol("xhhimg", |_app, request| {
             let uri = request.uri().to_string();
             let parsed = url::Url::parse(&uri).ok();
