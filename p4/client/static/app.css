@@ -16545,3 +16545,115 @@ html.v2 .follow-bar-wrap[hidden], html.v2 #followBarWrap[hidden]{ display:none !
 html.v2 .rkx-hero{ background:var(--v2-card) !important; border-color:var(--v2-line) !important; box-shadow:0 18px 40px -30px rgba(0,0,0,.8) !important }
 html.v2 .rkx-row:hover{ background:rgba(255,255,255,.05) }
 html.v2 .rkx-title{ font-size:26px }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V3：去掉侧栏 & 右栏 —— 所有导航收进顶栏分段，内容居中单列
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .v2-app{ display:flex; flex-direction:column; gap:0; padding:10px 14px 0; }
+html.v2 .v2-main{ width:100%; }
+
+/* 顶栏：logo + 导航分段 + 我的分段 + 搜索 + 账号 + 工具 + 窗口控制 */
+html.v2 .v2-top{ gap:8px; height:54px; padding:4px 0; }
+html.v2 .v2-toplogo{
+  width:34px; height:34px; border-radius:11px; flex:none; display:flex; align-items:center; justify-content:center;
+  font-weight:800; font-size:16px; color:#06101c; background:linear-gradient(135deg,#8cc8ff,#4a8fe0);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 6px 14px -6px rgba(60,140,255,.8);
+}
+/* 旧的 #nav 侧栏规则（纵向）要盖掉，这里用更高权重恢复成横向分段胶囊 */
+html.v2 #nav.v2-seg{
+  flex-direction:row !important; align-items:center; height:40px !important; padding:4px !important;
+  gap:2px !important; border-radius:20px !important; background:var(--v2-glass) !important;
+  border:1px solid var(--v2-glass-brd) !important; box-shadow: inset 0 1px 0 var(--v2-glass-hi) !important;
+  box-sizing:border-box; flex:none;
+}
+html.v2 #nav.v2-seg button{
+  height:32px !important; padding:0 15px !important; border-radius:16px !important; width:auto !important;
+  display:inline-flex !important; align-items:center; justify-content:center;
+}
+/* 「我的」分段（收藏/历史/消息/好友） */
+html.v2 .v2-seg-tools{ flex:none }
+html.v2 .v2-seg-tools .tb-act{
+  height:32px !important; padding:0 13px !important; border-radius:16px !important; width:auto !important; min-height:0 !important;
+  display:inline-flex !important; flex-direction:row !important; align-items:center; justify-content:center; gap:4px;
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+  color:var(--text-2) !important; font-size:13px !important; opacity:1 !important; filter:none !important;
+  transition: background .18s ease, color .18s ease, transform .12s ease;
+}
+html.v2 .v2-seg-tools .tb-act:hover{ background:rgba(255,255,255,.08) !important; color:var(--text) !important }
+html.v2 .v2-seg-tools .tb-act:active{ transform:scale(.96) }
+html.v2 .v2-seg-tools .tb-act.on{
+  background:linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.10)) !important;
+  color:#fff !important; font-weight:600;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 4px 12px -8px rgba(0,0,0,.7) !important;
+}
+html.v2[data-theme="light"] .v2-seg-tools .tb-act.on{ color:#0a5fc2 !important; background:#fff !important; box-shadow:0 2px 8px -4px rgba(0,0,0,.2) !important }
+html.v2 .v2-seg-tools .tb-act .v2-badge{ margin-left:2px }
+
+/* 搜索胶囊自动伸缩 */
+html.v2 .v2-search{ flex:0 1 260px; width:auto; min-width:150px; margin-left:4px }
+
+/* 账号按钮 + 菜单 */
+html.v2 .v2-acct-wrap{ position:relative; display:flex; align-items:center; flex:none }
+html.v2 #acct{
+  width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:var(--v2-glass); border:1px solid var(--v2-glass-brd); cursor:pointer; overflow:hidden; box-sizing:border-box; padding:0;
+  box-shadow: inset 0 1px 0 var(--v2-glass-hi);
+}
+html.v2 #acct .av{ width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; overflow:hidden; background:linear-gradient(135deg,#5e7a9c,#2f3b52); color:#cfe3ff }
+html.v2 #acct .av img{ width:100%; height:100%; object-fit:cover }
+html.v2 #acctMenu{
+  position:absolute !important; top:46px !important; right:0 !important; left:auto !important; bottom:auto !important;
+  z-index:1200 !important; transform-origin:top right !important;
+}
+
+/* 内容区：居中单列，去掉右栏栅格 */
+html.v2 .page{
+  display:block !important; max-width:1180px !important; margin:0 auto !important;
+  padding:0 8px 60px !important;
+}
+html.v2 .v2-col{ display:block; min-width:0 }
+html.v2 .v2-rail{ display:none !important }
+
+/* 帖子对齐：两列等宽等高，底栏贴底 */
+html.v2 .post-list{ align-items:stretch !important }
+html.v2 .post-card{ display:flex !important; flex-direction:column; height:100%; box-sizing:border-box }
+html.v2 .post-card .pc-foot{ margin-top:auto !important }
+html.v2 .post-card .pc-topics{ margin-top:8px }
+
+/* 窄窗适配 */
+@media (max-width:1220px){
+  html.v2 #nav.v2-seg button{ padding:0 11px !important; font-size:12.5px }
+  html.v2 .v2-seg-tools .tb-act{ padding:0 10px !important; font-size:12.5px !important }
+  html.v2 .v2-search{ min-width:120px }
+}
+@media (max-width:1000px){
+  html.v2 .v2-top{ gap:6px }
+  html.v2 #nav.v2-seg button{ padding:0 8px !important; font-size:12px }
+  html.v2 .v2-seg-tools .tb-act{ padding:0 8px !important; font-size:12px !important }
+  html.v2 .v2-search{ display:none }
+}
+
+
+/* V3 小修：分区条不要外框（只剩胶囊 chip 行） */
+html.v2 .chorus-wrap{
+  background:transparent !important; border:0 !important; border-radius:0 !important;
+  padding:2px 0 10px !important; margin:0 !important;
+}
+html.v2 .chorus{ gap:8px !important; padding:0 !important }
+/* 帖子卡片：等高时底部留白太多 → 让内容自然，两列仍对齐（用 align-items:stretch 保持卡片同高） */
+html.v2 .post-card{ padding-bottom:12px !important }
+
+
+/* V3：游戏库（我的游戏网格） */
+html.v2 .v2-games{ display:grid; grid-template-columns:repeat(auto-fill,minmax(178px,1fr)); gap:14px; padding:6px 0 30px }
+html.v2 .v2-gcard{
+  background:var(--v2-card); border:1px solid var(--v2-line); border-radius:16px; padding:8px 8px 10px; cursor:pointer;
+  transition:transform .16s ease, border-color .16s ease;
+}
+html.v2 .v2-gcard:hover{ transform:translateY(-2px); border-color:rgba(255,255,255,.16) }
+html.v2 .v2-gcard img, html.v2 .v2-gph{
+  width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:10px; display:block; background:rgba(255,255,255,.06);
+}
+html.v2 .v2-gcard b{ display:block; font-size:12.5px; margin-top:8px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 2px }
+html.v2 .v2-empty{ padding:70px 0; text-align:center; color:var(--text-3); font-size:13px }

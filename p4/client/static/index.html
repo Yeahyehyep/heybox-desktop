@@ -64,12 +64,10 @@
 
 <!-- ── 顶栏：导航 + 搜索 + 工具 + 窗口控制，全在一行 ── -->
 <div class="v2-app" id="v2App">
-<aside class="v2-side" id="v2Side">
-  <div class="v2-brand">
-    <span class="v2-logo">盒</span>
-    <div class="v2-brand-t"><b>大黑盒</b><span>HEYBOX · LIQUID GLASS</span></div>
-  </div>
-  <nav class="v2-nav" id="nav">
+<main class="v2-main" id="v2Main">
+<header class="topbar v2-top" id="topbar">
+  <div class="v2-logo v2-toplogo" title="大黑盒">盒</div>
+  <nav class="v2-seg" id="nav">
     <button data-tab="feeds" class="on">推荐</button>
     <button data-tab="follow">关注</button>
     <button data-tab="scontent">内容</button>
@@ -77,17 +75,18 @@
     <button data-tab="daily">日报</button>
     <button data-tab="games">游戏库</button>
   </nav>
-  <div class="v2-sec">我的</div>
-  <nav class="v2-nav v2-mine" id="v2Mine">
-    <button class="tb-act" data-act="fav" data-tab="">收藏</button>
-    <button class="tb-act" data-act="hist" data-tab="">历史</button>
-    <button class="tb-act" data-act="msg" data-tab="">消息<i class="v2-badge" id="v2MsgBadge" hidden></i></button>
-    <button class="tb-act" data-act="friends" data-tab="">好友</button>
-  </nav>
+  <div class="v2-seg v2-seg-tools" id="v2Mine">
+    <button class="tb-act" data-act="fav">收藏</button>
+    <button class="tb-act" data-act="hist">历史</button>
+    <button class="tb-act" data-act="msg">消息<i class="v2-badge" id="v2MsgBadge" hidden></i></button>
+    <button class="tb-act" data-act="friends">好友</button>
+  </div>
+  <div class="searchbar v2-search" id="searchTrigger">
+    <input id="topSearch" autocomplete="off" spellcheck="false" aria-label="搜索" placeholder="搜索帖子、游戏、用户…">
+  </div>
   <div class="v2-grow"></div>
-  <div class="v2-me" id="v2Me">
+  <div class="v2-acct-wrap" id="v2AcctWrap">
     <div class="account" id="acct"></div>
-    <div class="v2-me-info" id="v2MeInfo"><b id="v2MeName">未登录</b><span id="v2MeSub">点击扫码登录</span></div>
 <div class="acct-menu" id="acctMenu">
         <div class="am-head">
           <span class="am-av"><svg class="ic"><use href="#i-user"/></svg></span>
@@ -118,26 +117,12 @@
         </div>
       </div>
   </div>
-</aside>
-
-<main class="v2-main" id="v2Main">
-<header class="topbar v2-top" id="topbar">
-  <div class="v2-seg" id="v2Seg">
-    <button data-tab="feeds" class="on">推荐</button>
-    <button data-tab="follow">关注</button>
-    <button data-tab="rank">榜单</button>
-    <button data-tab="daily">日报</button>
-  </div>
-  <div class="searchbar v2-search" id="searchTrigger">
-    <input id="topSearch" autocomplete="off" spellcheck="false" aria-label="搜索" placeholder="搜索帖子、游戏、用户…">
-  </div>
   <div class="v2-tools">
     <button class="theme-toggle v2-icon" id="themeToggle" title="切换主题">
       <svg class="ic" id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
     </button>
     <button class="v2-icon" id="v2Refresh" title="刷新"><svg class="ic"><use href="#i-refresh"/></svg></button>
   </div>
-  <div class="v2-grow"></div>
   <div class="winctl v2-win">
     <button class="tb-win" id="winMin" title="最小化"><svg class="ic"><use href="#i-min"/></svg></button>
     <button class="tb-win" id="winMax" title="最大化"><svg class="ic"><use href="#i-max"/></svg></button>
@@ -168,7 +153,6 @@
     <div class="stage" id="stage"></div>
     <div class="page-end" id="pageEnd"></div>
     </div>
-    <aside class="v2-rail" id="v2Rail"></aside>
   </div>
 </div>
 </main>

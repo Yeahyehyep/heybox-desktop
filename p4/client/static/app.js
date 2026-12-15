@@ -9118,7 +9118,7 @@ function bindLoginWall(root){
 (function(){
   if (!document.documentElement.classList.contains('v2')) return;
   const q = s => document.querySelector(s);
-  const page = q('#v2Page'), rail = q('#v2Rail'), seg = q('#v2Seg');
+  const page = q('#v2Page'), seg = q('#nav');
   const sc = q('#scroller');
 
   /* 顶部：分段控件 */
@@ -9133,13 +9133,10 @@ function bindLoginWall(root){
 
   /* 同步高亮 + 右栏显隐 */
   function syncV2(tab){
-    document.querySelectorAll('#v2Seg button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    const showRail = (tab === 'feeds');
-    if (page) page.classList.toggle('no-rail', !showRail);
-    if (rail) rail.hidden = !showRail;
+    if (page) page.classList.add('no-rail');
+    if (tab === 'games'){ const t = document.querySelector('#feedTitle'); if (t) t.textContent = '游戏库'; const s2 = document.querySelector('#feedSub'); if (s2) s2.textContent = ''; }
     document.documentElement.setAttribute('data-tab', tab || '');
-    if (tab === 'feeds') ensureRail();
   }
   /* 包一层 switchTab */
   const origSwitch = window.switchTab;
@@ -9258,3 +9255,29 @@ function bindLoginWall(root){
   /* 启动 */
   try { syncV2((typeof state !== 'undefined' && state && state.tab) || 'feeds'); } catch(e){}
 })();
+
+/* ═══════════════════════════════════════════════════════════════
+   V3 · 游戏库页重做（原 /api/game 推荐位页面太旧）→ 我的游戏网格
+   ═══════════════════════════════════════════════════════════════ */
+window.renderGames = async function(box){
+  const stage = box || document.querySelector('#stage');
+  if (!stage) return;
+  stage.innerHTML = '<div class="spinner"></div>';
+  try {
+    const d = await get('/api/mygames', 20000);
+    const gs = (d && d.games) || [];
+    if (!gs.length){
+      stage.innerHTML = '<div class="v2-empty">' + ((typeof me !== 'undefined' && me && me.logged) ? '你的游戏库还是空的' : '登录后查看你的游戏库') + '</div>';
+      return;
+    }
+    stage.innerHTML = '<div class="v2-games">' + gs.map(g =>
+      '<div class="v2-gcard" data-appid="' + esc(String(g.id)) + '" data-name="' + esc(g.name || '') + '">' +
+      (g.pic ? '<img src="' + imgU(g.pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="v2-gph"></span>') +
+      '<b>' + esc(g.name || '') + '</b></div>').join('') + '</div>';
+    stage.querySelectorAll('.v2-gcard').forEach(el => {
+      el.onclick = () => { try { openGame(el.dataset.appid, el.dataset.name); } catch(e){} };
+    });
+  } catch (e){
+    stage.innerHTML = '<div class="v2-empty">加载失败：' + esc(e.message) + '</div>';
+  }
+};
