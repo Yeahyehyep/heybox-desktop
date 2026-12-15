@@ -425,7 +425,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 let stt = v_str(&d, "status");
                 if stt != "ok" {
                     if all_floors.is_empty() {
-                        return json!({"status": stt, "need_login": stt == "show_captcha", "msg": v_str(&d, "msg")});
+                        return json!({"status": stt, "need_login": stt == "show_captcha", "msg": v_str(&d, "msg"), "cooldown": crate::client::captcha_left()});
                     }
                     break;
                 }
@@ -485,7 +485,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             }
             let stt = v_str(&d, "status");
             if stt != "ok" {
-                return json!({"status": stt, "need_login": stt == "show_captcha", "msg": v_str(&d, "msg")});
+                return json!({"status": stt, "need_login": stt == "show_captcha", "msg": v_str(&d, "msg"), "cooldown": crate::client::captcha_left()});
             }
             let r = d.get("result").cloned().unwrap_or(json!({}));
             let mut floors = if !floors2.is_empty() { floors2 } else { extract_floors(&r) };

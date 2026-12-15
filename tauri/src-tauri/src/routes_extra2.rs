@@ -173,7 +173,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, _bo
             let d = api(&c, "/bbs/app/comment/hot/comments", &[("link_id".into(), lid), ("page".into(), g(q, "page", "1"))], 60, "GET").await;
             let stt = ss(d.get("status"));
             if stt != "ok" {
-                return Some(json!({"status": stt, "need_login": stt == "show_captcha", "msg": d.get("msg").cloned().unwrap_or(json!(""))}));
+                return Some(json!({"status": stt, "need_login": stt == "show_captcha", "msg": d.get("msg").cloned().unwrap_or(json!("")), "cooldown": crate::client::captcha_left()}));
             }
             let r = d.get("result").cloned().unwrap_or(json!({}));
             Some(json!({"status": stt,

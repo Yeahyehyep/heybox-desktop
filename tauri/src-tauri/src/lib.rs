@@ -40,6 +40,18 @@ fn js_log(msg: String) -> Value {
 }
 
 #[tauri::command]
+fn open_external(url: String) -> Value {
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return json!({"ok": false});
+    }
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+    }
+    json!({"ok": true})
+}
+
+#[tauri::command]
 fn drag_window(window: tauri::Window) -> Value {
     let _ = window.start_dragging();
     json!({"ok": true})
@@ -279,7 +291,7 @@ pub fn run() {
     }
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![api_route, win_action, drag_window, js_log])
+        .invoke_handler(tauri::generate_handler![api_route, win_action, drag_window, js_log, open_external])
         .register_uri_scheme_protocol("xhhimg", |_app, request| {
             let uri = request.uri().to_string();
             let parsed = url::Url::parse(&uri).ok();

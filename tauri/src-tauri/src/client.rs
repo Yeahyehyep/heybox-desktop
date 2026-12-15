@@ -26,7 +26,7 @@ pub fn captcha_until() -> &'static Mutex<Option<Instant>> {
     C.get_or_init(|| Mutex::new(None))
 }
 
-fn captcha_left() -> i64 {
+pub fn captcha_left() -> i64 {
     let g = captcha_until().lock().unwrap();
     if let Some(t) = *g {
         let left = t.saturating_duration_since(Instant::now()).as_secs();

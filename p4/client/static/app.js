@@ -1600,6 +1600,12 @@ async function loadMore(box){
     }
     if(url){
       const d=await get(url);
+      if(d && d.status==='show_captcha'){
+        spin.remove();
+        stage.innerHTML=verifyHTML(d.cooldown || 180);
+        bindVerify(stage.querySelector('.verify-view'), () => { try { switchTab(state.tab); } catch(e){} });
+        return;
+      }
       items=arr(d.links).filter(x=>!blocked(x));
       if(d.lastval) state.lastval=d.lastval;
       /* 有的接口（如分区热点）只给 userid，这里统一补作者信息，
@@ -1800,12 +1806,8 @@ async function openPost(id, fromEl){
   try{
     const d=await get(`/api/post?link_id=${id}&limit=20&pages=2`);
     if(d.need_login||d.status==='show_captcha'){
-      inner.innerHTML=`<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
-        <div class="notice"><b>触发了人机验证</b><br>
-        小黑盒对短时间内的密集请求会要求验证。处理方式：<br>
-        1. 用浏览器打开 <code>www.xiaoheihe.cn</code> 任意帖子页，完成一次滑块/点选验证；<br>
-        2. 或等 5~10 分钟冷却后再试；<br>
-        3. 如果之后一直如此，重新扫码登录一次刷新 Cookie。</div></div>`;
+      inner.innerHTML='<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' + verifyHTML(d.cooldown || 180) + '</div>';
+      bindVerify(inner.querySelector('.verify-view'), () => { try { openPost(id); } catch(e){} });
       return;
     }
     /* 接口返回空数据（帖子被删/不存在/id 非法）时给明确提示，
@@ -3216,6 +3218,11 @@ async function openAct(kind, fromEl){
     '<div id="actBody" class="ac-list"><div class="spinner"></div></div>';
   const body = $('#actBody');
   const cnt = $('#actCnt');
+  if (!me.logged && (kind === 'msg' || kind === 'fav' || kind === 'feed')){
+    body.innerHTML = loginWallHTML(kind);
+    bindLoginWall(body);
+    return;
+  }
   const bindCards = (root) => {
     root.querySelectorAll('.ac[data-link]').forEach(el => {
       el.onclick = (e) => {
@@ -9030,3 +9037,60 @@ try{
 
 /* 启动后拉一次未读数 */
 try { setTimeout(() => { if (typeof refreshUnreadBadge === 'function') refreshUnreadBadge(); }, 3000); } catch(e){}
+
+/* ══ 人机验证页 + 登录墙（统一组件） ═════════════════════════ */
+function verifyHTML(cooldown){
+  const cd = Math.max(0, parseInt(cooldown || 180, 10) || 180);
+  return '<div class="verify-view"><div class="verify-card">' +
+    '<div class="verify-orb"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 4.4 3.1 8.3 7.5 9 4.4-.7 7.5-4.6 7.5-9V6L12 3z"/><path d="M9 12.2l2.1 2.1 4-4.2"/></svg></div>' +
+    '<h3 class="verify-title">需要完成一次人机验证</h3>' +
+    '<p class="verify-desc">小黑盒检测到你短时间内的请求较多，完成一次验证就能继续浏览。</p>' +
+    '<ol class="verify-steps">' +
+      '<li><i>1</i><span>点「打开小黑盒验证」，在浏览器里打开任意帖子页</span></li>' +
+      '<li><i>2</i><span>按页面提示完成滑块或点选验证</span></li>' +
+      '<li><i>3</i><span>回到这里点「我已验证，重试」</span></li>' +
+    '</ol>' +
+    '<div class="verify-cd" data-cd="' + cd + '">冷却剩余 <b>' + cd + '</b> 秒，结束后自动重试</div>' +
+    '<div class="verify-acts">' +
+      '<button class="verify-btn primary" data-v="open">打开小黑盒验证</button>' +
+      '<button class="verify-btn" data-v="retry">我已验证，重试</button>' +
+    '</div>' +
+    '<p class="verify-tip">一直不过的话：退出登录后重新扫码，刷新一下 Cookie</p>' +
+  '</div></div>';
+}
+function bindVerify(root, retry){
+  if (!root) return;
+  const cdEl = root.querySelector('.verify-cd');
+  let left = cdEl ? (parseInt(cdEl.dataset.cd, 10) || 0) : 0;
+  const tick = setInterval(() => {
+    if (!document.body.contains(root)){ clearInterval(tick); return; }
+    left = Math.max(0, left - 1);
+    const b = cdEl && cdEl.querySelector('b'); if (b) b.textContent = left;
+    if (left <= 0){ clearInterval(tick); try { retry && retry(); } catch(e){} }
+  }, 1000);
+  const bo = root.querySelector('[data-v="open"]');
+  if (bo) bo.onclick = () => {
+    const u = 'https://www.xiaoheihe.cn/';
+    if (window.__openExternal) window.__openExternal(u);
+    else window.open(u, '_blank');
+  };
+  const br = root.querySelector('[data-v="retry"]');
+  if (br) br.onclick = () => { clearInterval(tick); try { retry && retry(); } catch(e){} };
+}
+function loginWallHTML(kind){
+  const t = { msg: '消息', fav: '收藏', feed: '动态' }[kind] || '这个功能';
+  return '<div class="login-wall">' +
+    '<div class="login-wall-ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/><circle cx="12" cy="15" r="1.3"/></svg></div>' +
+    '<b class="login-wall-t">登录后查看' + t + '</b>' +
+    '<p class="login-wall-d">这部分内容在你自己的账号里，需要登录小黑盒才能读取。</p>' +
+    '<button class="verify-btn primary" data-lw="login">扫码登录</button>' +
+    '<p class="verify-tip">游客可以正常看推荐、搜索、榜单、日报和帖子详情</p>' +
+  '</div>';
+}
+function bindLoginWall(root){
+  const b = root && root.querySelector('[data-lw="login"]');
+  if (b) b.onclick = () => {
+    try { closeAct(); } catch(e){}
+    try { openLogin(); } catch(e){ setTimeout(() => { try { openLogin(); } catch(_){} }, 60); }
+  };
+}
