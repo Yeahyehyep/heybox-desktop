@@ -17604,3 +17604,13 @@ html.v2[data-theme="dark"] #nav.v2-seg,
 html.v2[data-theme="glass"] #nav.v2-seg{
   box-shadow: none !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V24 · 窗口按钮 hover：背景与边框同步过渡（原来 border-color 不在过渡列表里，
+        移出瞬间边框先变白而背景还在从绿淡出 → 看着像"叠了一层没对齐的绿框"）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .v2-win .tb-win{
+  transition: background-color .10s ease, border-color .10s ease, color .10s ease !important;
+  background-clip: border-box !important;
+}
