@@ -24,6 +24,8 @@ rand = "0.8"
 percent-encoding = "2"
 url = "2"
 tokio = { version = "1", features = ["time"] }
+qrcode = { version = "0.14", default-features = false, features = ["image"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [profile.release]
 panic = "abort"

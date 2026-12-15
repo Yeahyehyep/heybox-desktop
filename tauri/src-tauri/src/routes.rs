@@ -7,20 +7,20 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 
-fn pick2(a: &str, b: &str) -> String {
+pub(crate) fn pick2(a: &str, b: &str) -> String {
     if a.is_empty() { b.to_string() } else { a.to_string() }
 }
-fn follows(s: &str) -> bool { s == "following" || s == "followed" }
+pub(crate) fn follows(s: &str) -> bool { s == "following" || s == "followed" }
 
-fn g(q: &HashMap<String, String>, k: &str, d: &str) -> String {
+pub(crate) fn g(q: &HashMap<String, String>, k: &str, d: &str) -> String {
     q.get(k).cloned().unwrap_or_else(|| d.to_string())
 }
 
-fn now_secs() -> i64 {
+pub(crate) fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-fn v_str(v: &Value, k: &str) -> String {
+pub(crate) fn v_str(v: &Value, k: &str) -> String {
     match v.get(k) {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Number(n)) => n.to_string(),
@@ -29,11 +29,11 @@ fn v_str(v: &Value, k: &str) -> String {
     }
 }
 
-fn v_arr(v: &Value) -> Vec<Value> {
+pub(crate) fn v_arr(v: &Value) -> Vec<Value> {
     v.as_array().cloned().unwrap_or_default()
 }
 
-fn slim_links(links: &Value) -> Value {
+pub(crate) fn slim_links(links: &Value) -> Value {
     let arr = v_arr(links);
     let out: Vec<Value> = arr
         .into_iter()
@@ -49,7 +49,7 @@ fn slim_links(links: &Value) -> Value {
     Value::Array(out)
 }
 
-fn pick_thumb(link: &Value) -> String {
+pub(crate) fn pick_thumb(link: &Value) -> String {
     for k in ["thumb", "video_thumb", "pic", "share_pic"] {
         if let Some(s) = link.get(k).and_then(|v| v.as_str()) {
             if !s.trim().is_empty() { return s.trim().to_string(); }
@@ -81,7 +81,7 @@ fn pick_thumb(link: &Value) -> String {
     String::new()
 }
 
-fn floors_from_comments(r: &Value) -> Vec<Value> {
+pub(crate) fn floors_from_comments(r: &Value) -> Vec<Value> {
     let mut out = Vec::new();
     if let Some(groups) = r.get("comments").and_then(|v| v.as_array()) {
         for grp in groups {
@@ -99,7 +99,7 @@ fn floors_from_comments(r: &Value) -> Vec<Value> {
     out
 }
 
-fn norm_floors(mut floors: Vec<Value>) -> Vec<Value> {
+pub(crate) fn norm_floors(mut floors: Vec<Value>) -> Vec<Value> {
     for f in floors.iter_mut() {
         if let Some(o) = f.as_object_mut() {
             if let Some(tc) = o.get("top_comment") {
@@ -117,7 +117,7 @@ fn norm_floors(mut floors: Vec<Value>) -> Vec<Value> {
 }
 
 /// link/tree/v2 的嵌套结构摊平
-fn tree_v2_floors(res: &Value) -> Vec<Value> {
+pub(crate) fn tree_v2_floors(res: &Value) -> Vec<Value> {
     let mut out = Vec::new();
     let groups = res.pointer("/comment/comments").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     for grp in groups {
@@ -153,7 +153,7 @@ fn tree_v2_floors(res: &Value) -> Vec<Value> {
     out
 }
 
-fn meta_of(r: &Value) -> Value {
+pub(crate) fn meta_of(r: &Value) -> Value {
     json!({
         "total_floor_num": r.get("total_floor_num").cloned().unwrap_or(Value::Null),
         "total_page": r.get("total_page").cloned().unwrap_or(Value::Null),
@@ -164,17 +164,22 @@ fn meta_of(r: &Value) -> Value {
 }
 
 pub struct AppState {
-    pub cfg: Config,
+    pub cfg: std::sync::Mutex<Config>,
     pub http: reqwest::Client,
     pub daily: std::sync::Mutex<Option<(Instant, Value)>>,
-    pub win: std::sync::Mutex<Option<tauri::WebviewWindow>>,
+    pub qr: std::sync::Mutex<crate::qr::QrState>,
 }
 
 impl AppState {
     pub fn client(&self) -> crate::client::ApiClient {
-        crate::client::ApiClient::new(&self.cfg.cookie, &self.cfg.heybox_id)
+        let c = self.cfg.lock().unwrap();
+        crate::client::ApiClient::new(&c.cookie, &c.heybox_id)
     }
-    pub fn logged_in(&self) -> bool { !self.cfg.cookie.is_empty() }
+    pub fn logged_in(&self) -> bool { !self.cfg.lock().unwrap().cookie.is_empty() }
+    pub fn heybox_id(&self) -> String { self.cfg.lock().unwrap().heybox_id.clone() }
+    pub fn cookie(&self) -> String { self.cfg.lock().unwrap().cookie.clone() }
+    pub fn pc_cookie(&self) -> String { self.cfg.lock().unwrap().pc_cookie.clone() }
+    pub fn app_cookie(&self) -> String { self.cfg.lock().unwrap().app_cookie.clone() }
 }
 
 const DAILY_KW_GAME: &[&str] = &["免费领", "喜加一", "限时免费", "免费入库", "兑换码", "激活码", "史低", "好价", "开抢", "优惠券"];
@@ -228,7 +233,7 @@ fn daily_steps(kind: &str, codes: &[String], has_qr: bool, urls: &[String]) -> V
     }
 }
 
-fn strip_html(s: &str) -> String {
+pub(crate) fn strip_html(s: &str) -> String {
     let mut out = String::new();
     let mut in_tag = false;
     for ch in s.chars() {
@@ -264,8 +269,8 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             return json!({
                 "ok": true,
                 "logged_in": st.logged_in(),
-                "pc_logged_in": !st.cfg.pc_cookie.is_empty(),
-                "heybox_id": st.cfg.heybox_id,
+                "pc_logged_in": !st.pc_cookie().is_empty(),
+                "heybox_id": st.heybox_id(),
                 "nickname": "",
             });
         }
@@ -656,7 +661,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
         }
         "/api/follow" => {
             let target = g(q, "userid", "");
-            let me = st.cfg.heybox_id.clone();
+            let me = st.heybox_id();
             if !st.logged_in() { return json!({"ok": false, "msg": "需要登录后才能关注"}); }
             if target.is_empty() || target == me { return json!({"ok": false, "msg": "不能关注自己"}); }
             let d = c.request("/bbs/app/profile/follow/user", &[("following_id".into(), target), ("follower_id".into(), me)], "POST").await;
@@ -678,7 +683,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             let d = c.request("/bbs/app/link/favour", &[
                 ("favour_type".into(), g(q, "ftype", "1")),
                 ("link_id".into(), lid),
-                ("userid".into(), st.cfg.heybox_id.clone()),
+                ("userid".into(), st.heybox_id()),
             ], "POST").await;
             crate::client::cache_map().lock().unwrap().clear();
             return json!({"ok": v_str(&d, "status") == "ok", "status": d.get("status"), "msg": v_str(&d, "msg")});
@@ -724,12 +729,15 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
         "/api/gamerank" => return gamerank(&c, q).await,
         "/api/daily" => return daily(st, &c, q).await,
         _ => {
+            if let Some(v) = crate::routes_extra::handle(st, route, q, body).await {
+                return v;
+            }
             return json!({"status": "failed", "msg": format!("该接口尚未迁移到 Rust 后端：{}", route), "result": {}});
         }
     }
 }
 
-fn extract_floors(r: &Value) -> Vec<Value> {
+pub(crate) fn extract_floors(r: &Value) -> Vec<Value> {
     // 与 Python c.extract_floors 的常见结构：result.comments[].comment 或 result.comment 是对象/数组
     let mut out = vec![];
     let comments = r.get("comments").cloned().unwrap_or(Value::Null);
@@ -745,7 +753,7 @@ fn extract_floors(r: &Value) -> Vec<Value> {
     out
 }
 
-async fn post_games(c: &crate::client::ApiClient, link: &Value) -> Vec<Value> {
+pub(crate) async fn post_games(c: &crate::client::ApiClient, link: &Value) -> Vec<Value> {
     let mut aids: Vec<String> = vec![];
     for t in v_arr(link.get("topics").unwrap_or(&Value::Null)) {
         let aid = v_str(&t, "app_id");

@@ -80,10 +80,12 @@ pub fn config_path() -> PathBuf {
     exe_dir().join("config.json")
 }
 
+#[derive(Clone)]
 pub struct Config {
     pub cookie: String,
     pub heybox_id: String,
     pub pc_cookie: String,
+    pub app_cookie: String,
     pub raw: Value,
 }
 
@@ -97,41 +99,70 @@ pub fn load_config() -> Config {
     }
     let mut cookie = raw.get("cookie").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let mut pc_cookie = raw.get("pc_cookie").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let mut app_cookie = raw.get("app_cookie").and_then(|v| v.as_str()).unwrap_or("").to_string();
 
-    // 优先读加密块；没有就迁移旧的明文 cookie
-    if let Some(b64) = raw.get("secrets_dpapi").and_then(|v| v.as_str()) {
-        if !b64.is_empty() {
+    let migrated = raw.get("secrets_dpapi").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false);
+    if migrated {
+        if let Some(b64) = raw.get("secrets_dpapi").and_then(|v| v.as_str()) {
             if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64) {
                 if let Some(plain) = dpapi::unprotect(&bytes) {
                     if let Ok(v) = serde_json::from_slice::<Value>(&plain) {
                         cookie = v.get("cookie").and_then(|x| x.as_str()).unwrap_or("").to_string();
                         pc_cookie = v.get("pc_cookie").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                        app_cookie = v.get("app_cookie").and_then(|x| x.as_str()).unwrap_or("").to_string();
                     }
                 }
             }
         }
-    } else if !cookie.is_empty() || !pc_cookie.is_empty() {
-        save_secrets(&mut raw, &cookie, &pc_cookie, &p);
+    } else if !cookie.is_empty() || !pc_cookie.is_empty() || !app_cookie.is_empty() {
+        // 只在默认配置路径上做迁移，避免改动到显式指定的旧文件
+        if std::env::var("XHH_CONFIG").is_err() {
+            let _ = save_secret_block(&p, &cookie, &pc_cookie, &app_cookie, raw.get("heybox_id").and_then(|v| v.as_str()).unwrap_or(""));
+            if let Ok(txt) = std::fs::read_to_string(&p) {
+                if let Ok(v) = serde_json::from_str::<Value>(&txt) { raw = v; }
+            }
+        }
     }
 
     Config {
         cookie,
         heybox_id: raw.get("heybox_id").and_then(|v| v.as_str()).unwrap_or("").to_string(),
         pc_cookie,
+        app_cookie,
         raw,
     }
 }
 
-fn save_secrets(raw: &mut Value, cookie: &str, pc_cookie: &str, path: &PathBuf) {
-    let plain = serde_json::to_vec(&json!({ "cookie": cookie, "pc_cookie": pc_cookie })).unwrap_or_default();
-    if let Some(enc) = dpapi::protect(&plain) {
+fn save_secret_block(path: &PathBuf, cookie: &str, pc_cookie: &str, app_cookie: &str, heybox_id: &str) -> bool {
+    let plain = serde_json::to_vec(&json!({
+        "cookie": cookie, "pc_cookie": pc_cookie, "app_cookie": app_cookie,
+        "heybox_id": heybox_id
+    })).unwrap_or_default();
+    // heybox_id 也需要在明文侧（账号身份），一起写
+    let mut raw: Value = std::fs::read_to_string(path).ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .unwrap_or_else(|| json!({}));
+    let wrote = if let Some(enc) = dpapi::protect(&plain) {
         if let Some(obj) = raw.as_object_mut() {
             obj.insert("secrets_dpapi".into(), Value::String(base64::engine::general_purpose::STANDARD.encode(enc)));
             obj.insert("cookie".into(), Value::String(String::new()));
             obj.insert("pc_cookie".into(), Value::String(String::new()));
+            obj.insert("app_cookie".into(), Value::String(String::new()));
+            obj.insert("heybox_id".into(), Value::String(heybox_id.to_string()));
         }
-        if let Ok(txt) = serde_json::to_string_pretty(raw) {
+        true
+    } else {
+        false
+    };
+    if wrote {
+        if let Ok(txt) = serde_json::to_string_pretty(&raw) {
             let _ = std::fs::write(path, txt);
         }
     }
+    wrote
+}
+
+/// 登录成功 / 退出登录后落盘
+pub fn persist(cookie: &str, pc_cookie: &str, app_cookie: &str, heybox_id: &str) -> bool {
+    save_secret_block(&config_path(), cookie, pc_cookie, app_cookie, heybox_id)
 }

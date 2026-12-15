@@ -3,7 +3,11 @@
 mod client;
 mod config;
 pub mod hkey;
+mod pc;
+mod qr;
 mod routes;
+mod routes_extra;
+mod routes_extra2;
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -106,15 +110,85 @@ pub fn run() {
         .build()
         .expect("http client");
     let state = routes::AppState {
-        cfg,
+        cfg: Mutex::new(cfg),
         http,
         daily: Mutex::new(None),
-        win: Mutex::new(None),
+        qr: Mutex::new(qr::QrState::empty()),
     };
     let _ = CORE.set(state);
 
     let selftest = std::env::var("XHH_SELFTEST").unwrap_or_default();
-    if selftest == "1" || selftest == "2" || selftest == "3" || selftest == "4" || selftest == "5" {
+    if selftest == "1" || selftest == "2" || selftest == "3" || selftest == "4" || selftest == "5" || selftest == "6" {
+        if selftest == "6" {
+            let st = CORE.get().unwrap();
+            let run = |route: &str, q: Vec<(&str, &str)>| {
+                let mut m = HashMap::new();
+                for (k, v) in q { m.insert(k.to_string(), v.to_string()); }
+                tauri::async_runtime::block_on(async { routes::handle(st, route, &m, &HashMap::new()).await })
+            };
+            let uid = st.heybox_id();
+            let feeds = run("/api/feeds", vec![]);
+            let lid = feeds.pointer("/links/0/linkid").map(|x| x.to_string().trim_matches('"').to_string()).unwrap_or_default();
+            let aid = run("/api/gamerank", vec![("platform", "pc"), ("sort", "popular"), ("limit", "1")]);
+            let appid = aid.pointer("/list/0/appid").map(|x| x.to_string().trim_matches('"').to_string()).unwrap_or_default();
+            let cases: Vec<(&str, Vec<(&str, &str)>)> = vec![
+                ("/api/accounthome", vec![]),
+                ("/api/messages", vec![("kind", "system")]),
+                ("/api/messages", vec![("kind", "social")]),
+                ("/api/msgcenter", vec![]),
+                ("/api/officialmsg", vec![]),
+                ("/api/chatstate", vec![]),
+                ("/api/myposts", vec![("userid", &uid)]),
+                ("/api/favours", vec![]),
+                ("/api/mycomments", vec![]),
+                ("/api/emojis", vec![]),
+                ("/api/subtopics", vec![]),
+                ("/api/banner", vec![]),
+                ("/api/topicsearch", vec![("q", "黑神话")]),
+                ("/api/gamesearch", vec![("q", "黑神话")]),
+                ("/api/gameinfo", vec![("appid", &appid)]),
+                ("/api/gamedetail", vec![("appid", &appid)]),
+                ("/api/gamewiki", vec![("appid", &appid)]),
+                ("/api/gameextra", vec![("appid", &appid)]),
+                ("/api/gamestats", vec![("appid", &appid)]),
+                ("/api/prices", vec![("appid", &appid)]),
+                ("/api/playtime", vec![("appid", &appid)]),
+                ("/api/mc", vec![("appid", &appid)]),
+                ("/api/gamefilter", vec![]),
+                ("/api/morelike", vec![("appid", &appid)]),
+                ("/api/steamreview", vec![("appid", &appid)]),
+                ("/api/dimlabels", vec![("appid", &appid)]),
+                ("/api/gamertt", vec![("appid", &appid)]),
+                ("/api/usergames", vec![]),
+                ("/api/ownedgames", vec![]),
+                ("/api/mygames", vec![]),
+                ("/api/gamecomments", vec![("appid", &appid)]),
+                ("/api/myreview", vec![("appid", &appid)]),
+                ("/api/gameach", vec![("appid", &appid)]),
+                ("/api/gamedlc", vec![("appid", &appid)]),
+                ("/api/gameachlist", vec![("appid", &appid)]),
+                ("/api/steamfriends", vec![]),
+                ("/api/collection", vec![]),
+                ("/api/clearedgames", vec![]),
+                ("/api/hotnews", vec![]),
+                ("/api/qr", vec![]),
+                ("/api/qrstate", vec![]),
+                ("/api/related", vec![("link_id", &lid)]),
+                ("/api/posttree", vec![("link_id", &lid)]),
+                ("/api/hotcmt", vec![("link_id", &lid)]),
+                ("/api/pc", vec![("k", "pinned")]),
+            ];
+            let mut rep = String::new();
+            for (r, q) in cases {
+                let v = run(r, q);
+                let txt = serde_json::to_string(&v).unwrap_or_default();
+                let stt = v.get("status").map(|x| x.to_string()).unwrap_or_else(|| "(none)".into());
+                rep.push_str(&format!("{:<22} status={:<14} {}", r, stt, txt.chars().take(110).collect::<String>()));
+                rep.push('\n');
+            }
+            println!("{}", rep);
+            return;
+        }
         if selftest == "5" {
             let st = CORE.get().unwrap();
             let stxt = |v: &Value| v.get("status").map(|x| x.to_string()).unwrap_or_default();
@@ -138,7 +212,7 @@ pub fn run() {
             rep.push_str(&format!("search => status={} items={}\n", stxt(&sr), sr.get("items").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0)));
             let gr = run("/api/gamerank", vec![("platform", "pc"), ("sort", "popular"), ("limit", "5")]);
             rep.push_str(&format!("gamerank => status={} list={} sorts={}\n", stxt(&gr), gr.get("list").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0), gr.get("sorts").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0)));
-            let uid = st.cfg.heybox_id.clone();
+            let uid = st.heybox_id();
             let usr = run("/api/userfull", vec![("userid", &uid)]);
             rep.push_str(&format!("userfull => status={} keys={}\n", stxt(&usr), usr.get("result").map(|v| v.as_object().map(|o| o.len()).unwrap_or(0)).unwrap_or(0)));
             let ur = run("/api/unreadnum", vec![]);
