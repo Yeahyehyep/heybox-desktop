@@ -9005,8 +9005,8 @@ function iosBind(host, opts){
     thumb.style.opacity = '1';
     thumb.style.width = Math.round(ar.width) + 'px';
     thumb.style.height = Math.round(ar.height) + 'px';
-    thumb.style.transform = 'translate(' + Math.round(ar.left - hr.left) + 'px,' +
-                            Math.round(ar.top - hr.top) + 'px)';
+    thumb.style.transform = 'translate(' + Math.round(ar.left - hr.left - host.clientLeft) + 'px,' +
+                            Math.round(ar.top - hr.top - host.clientTop) + 'px)';
     thumb.style.borderRadius = getComputedStyle(active).borderRadius || '12px';
     if (!animate){
       void thumb.offsetWidth;
@@ -9380,9 +9380,14 @@ window.renderGames = async function(box){
 (function(){
   if (!document.documentElement.classList.contains('v2')) return;
   const LOGO = {
-    light: '/static/icon/logo34-light.png?v=3',
-    dark:  '/static/icon/logo34-dark.png?v=3',
-    glass: '/static/icon/logo34-glass.png?v=3'
+    light: '/static/icon/logo34-light.png?v=4',
+    dark:  '/static/icon/logo34-dark.png?v=4',
+    glass: '/static/icon/logo34-glass.png?v=4'
+  };
+  const TILE = {
+    light: '/static/icon/app-icon-light.png?v=3',
+    dark:  '/static/icon/app-icon-dark.png?v=3',
+    glass: '/static/icon/app-icon-glass.png?v=3'
   };
   const curKey = () => {
     const t = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -9393,7 +9398,7 @@ window.renderGames = async function(box){
     const img = document.getElementById('v2TopLogo');
     if (img && !img.src.endsWith(LOGO[key])) img.src = LOGO[key];
     const hl = document.querySelector('.s-hero-logo');
-    if (hl && !hl.src.endsWith(LOGO[key])) hl.src = LOGO[key];
+    if (hl && !hl.src.endsWith(TILE[key])) hl.src = TILE[key];
     try {
       const inv = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
       if (inv) inv('set_theme_icon', { theme: key }).catch(function(){});

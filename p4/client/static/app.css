@@ -17302,3 +17302,29 @@ html.v2[data-theme="light"] .scroller::-webkit-scrollbar-thumb{
 html.v2[data-theme="light"] .scroller::-webkit-scrollbar-thumb:hover{
   background: rgba(15,25,45,.36) !important; background-clip: content-box !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V15 · 修：顶栏 logo 透明标（无方块边框）/ 导航选中不叠双边框 /
+         滚动条顶到窗口最上边（上箭头靠顶）
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 顶栏 logo：去掉方块底，只显示标记（无边框感） */
+html.v2 .v2-toplogo{
+  border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+  width: 30px !important; height: 30px !important; object-fit: contain !important;
+}
+/* 2) 导航选中高亮用按钮自己的样式；去掉 iosBind 生成的滑动块（1px 错位会叠出双边框） */
+html.v2 #nav > .ios-thumb{ display: none !important }
+/* 3) 滚动条从窗口最顶开始（上箭头靠顶） */
+html.v2 .scroller{ margin-top: -10px !important; padding-top: 66px !important }
+
+
+/* V15b · 右上角窗口按钮：去掉沿用的旧 .winctl/.tb-win.close 异形圆角与分隔线 */
+html.v2 .v2-win.winctl{
+  border-left: 0 !important; padding-left: 0 !important; margin-left: 4px !important;
+  overflow: visible !important; border-radius: 0 !important;
+  height: auto !important; gap: 8px !important;
+}
+html.v2 #winMin, html.v2 #winMax, html.v2 #winClose{ border-radius: 10px !important }
+html.v2 .v2-win .tb-win{ display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important }
+html.v2 .v2-win .tb-win .ic{ display: block }
