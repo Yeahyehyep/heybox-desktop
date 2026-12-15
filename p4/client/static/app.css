@@ -17258,3 +17258,17 @@ html.v2 #topbar::before{
 /* 内容区占满整高，顶部让出顶栏高度 */
 html.v2 .scroller{ padding:56px 2px 60px 2px !important }
 html.v2 .scroller .page{ padding-top:6px !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V13 · 去掉顶栏渐隐渐变；浅色主题去掉外层灰底（改纯白）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 #topbar::before{ display:none !important; background:none !important }
+
+html.v2[data-theme="light"]{ --v2-win:#ffffff; --v2-fade:#ffffff }
+html.v2[data-theme="light"] body{ background:#ffffff !important }
+
+
+/* V13b：真正的灰底来自 .scroller{background:var(--canvas)} → v2 下透明，让 body 底色透出来 */
+html.v2 .scroller{ background: transparent !important }
+html.v2[data-theme="light"]{ --canvas:#ffffff }
