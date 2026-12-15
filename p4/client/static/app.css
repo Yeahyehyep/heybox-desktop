@@ -17531,3 +17531,52 @@ html.v2[data-theme="light"] #winClose:hover{
 html.v2 #winMin:active, html.v2 #winMax:active{ background: rgba(255,255,255,.24) !important }
 html.v2[data-theme="light"] #winMin:active,
 html.v2[data-theme="light"] #winMax:active{ background: #eef2f7 !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V21 · 选中态重做（淡蓝玻璃胶囊）；窗口按钮 hover：黄/绿/红整块底；
+        统一清掉 hover 时叠出来的高光/描边（"叠了一层"）
+   ═══════════════════════════════════════════════════════════════ */
+/* A. 导航选中滑块：淡蓝胶囊（细内描边，无厚阴影） */
+html.v2[data-theme="light"] #nav > .ios-thumb{
+  background: rgba(0,113,227,.13) !important;
+  box-shadow: inset 0 0 0 1px rgba(0,113,227,.20) !important;
+}
+html.v2[data-theme="dark"] #nav > .ios-thumb{
+  background: rgba(10,132,255,.32) !important;
+  box-shadow: inset 0 0 0 1px rgba(130,195,255,.34) !important;
+}
+html.v2[data-theme="glass"] #nav > .ios-thumb{
+  background: rgba(120,190,255,.30) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.38) !important;
+}
+html.v2[data-theme="light"] #nav.v2-seg button.on,
+html.v2[data-theme="light"] #nav.v2-seg .tb-act.on{ color: #0069d9 !important; font-weight: 700 !important }
+html.v2[data-theme="dark"] #nav.v2-seg button.on,
+html.v2[data-theme="dark"] #nav.v2-seg .tb-act.on,
+html.v2[data-theme="glass"] #nav.v2-seg button.on,
+html.v2[data-theme="glass"] #nav.v2-seg .tb-act.on{ color: #ffffff !important; font-weight: 700 !important }
+
+/* B. 窗口按钮：hover 整块色底（最小化黄 / 最大化绿 / 关闭红） */
+html.v2[data-theme] #winMin:hover{
+  background: #febc2e !important; border-color: #febc2e !important; color: #2b2000 !important; box-shadow: none !important;
+}
+html.v2[data-theme] #winMax:hover{
+  background: #28c840 !important; border-color: #28c840 !important; color: #053a0f !important; box-shadow: none !important;
+}
+html.v2[data-theme] #winClose:hover{
+  background: #ff3b30 !important; border-color: #ff3b30 !important; color: #ffffff !important; box-shadow: none !important;
+}
+html.v2[data-theme] #winMin:active{ background: #e6a91f !important; border-color: #e6a91f !important }
+html.v2[data-theme] #winMax:active{ background: #21b137 !important; border-color: #21b137 !important }
+html.v2[data-theme] #winClose:active{ background: #d92d24 !important; border-color: #d92d24 !important }
+
+/* C. 其他按钮 hover 不再叠加高光阴影，避免"叠一层" */
+html.v2 .v2-icon:hover, html.v2 #themeToggle:hover,
+html.v2 .chorus-item:hover, html.v2 .v2-topic:hover, html.v2 .hero-chip:hover,
+html.v2 #nav.v2-seg button:hover{
+  box-shadow: none !important;
+}
+html.v2 .v2-icon:hover, html.v2 #themeToggle:hover{ background: rgba(127,127,127,.14) !important }
+html.v2[data-theme="light"] .v2-icon:hover,
+html.v2[data-theme="light"] #themeToggle:hover{ background: #ffffff !important }
