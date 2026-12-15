@@ -1603,7 +1603,7 @@ async function loadMore(box){
       if(d && d.status==='show_captcha'){
         spin.remove();
         stage.innerHTML=verifyHTML(d.cooldown || 180);
-        bindVerify(stage.querySelector('.verify-view'), () => { try { switchTab(state.tab); } catch(e){} });
+        bindVerify(stage.querySelector('.verify-view'), () => { try { switchTab(state.tab); } catch(e){} }, () => { try { switchTab(state.tab); } catch(e){} });
         return;
       }
       items=arr(d.links).filter(x=>!blocked(x));
@@ -1765,6 +1765,13 @@ function bindPostVideoProgress(retry){
 }
 
 async function openPost(id, fromEl){
+  /* 未登录：强制扫码登录，不进入帖子详情，也不弹人机验证页 */
+  if (!me.logged){
+    window.__pendingPost = String(id);
+    try { openLogin(); } catch(e){ setTimeout(function(){ try { openLogin(); } catch(_){} }, 80); }
+    try { toast('请先扫码登录后再查看帖子'); } catch(e){}
+    return;
+  }
   const panel=$('#postPanel'), bd=$('#postBackdrop'), inner=$('#postPanelInner');
   try { panel.classList.remove('verify-mode'); } catch(e){}
   const cur = window.__curView;
@@ -1809,7 +1816,7 @@ async function openPost(id, fromEl){
     if(d.need_login||d.status==='show_captcha'){
       try { panel.classList.add('verify-mode'); } catch(e){}
       inner.innerHTML='<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' + verifyHTML(d.cooldown || 180) + '</div>';
-      bindVerify(inner.querySelector('.verify-view'), () => { try { openPost(id); } catch(e){} });
+      bindVerify(inner.querySelector('.verify-view'), () => { try { openPost(id); } catch(e){} }, () => { try { closePost(); } catch(e){} });
       return;
     }
     /* 接口返回空数据（帖子被删/不存在/id 非法）时给明确提示，
@@ -4551,7 +4558,11 @@ async function refreshQr(){
   await refreshMe();
   clearInterval(qrTimer); qrTimer = null;
   toast('登录成功');
-  setTimeout(()=>{ closeLogin(); refreshMe(); try{ resetFavour(); }catch(e){} }, 600);   /* 不整页刷新，帖子列表保持不动 */
+  setTimeout(()=>{
+    closeLogin(); refreshMe(); try{ resetFavour(); }catch(e){}   /* 不整页刷新，帖子列表保持不动 */
+    const pp = window.__pendingPost; window.__pendingPost = null;
+    if (pp){ setTimeout(()=>{ try{ openPost(pp); }catch(e){} }, 400); }   /* 登录前点的那篇帖子自动打开 */
+  }, 600);
   return;
         }
         if(s.state==='scanned'){ $('#loginStatus').textContent='已扫码，请在手机上确认'; return; }
@@ -9045,6 +9056,7 @@ try { setTimeout(() => { if (typeof refreshUnreadBadge === 'function') refreshUn
 function verifyHTML(cooldown){
   const cd = Math.max(0, parseInt(cooldown || 180, 10) || 180);
   return '<div class="verify-view"><div class="verify-card">' +
+    '<button class="verify-x" data-v="close" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>' +
     '<div class="verify-orb"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 4.4 3.1 8.3 7.5 9 4.4-.7 7.5-4.6 7.5-9V6L12 3z"/><path d="M9 12.2l2.1 2.1 4-4.2"/></svg></div>' +
     '<h3 class="verify-title">需要完成一次人机验证</h3>' +
     '<p class="verify-desc">小黑盒检测到你短时间内的请求较多，完成一次验证就能继续浏览。</p>' +
@@ -9061,8 +9073,10 @@ function verifyHTML(cooldown){
     '<p class="verify-tip">一直不过的话：退出登录后重新扫码，刷新一下 Cookie</p>' +
   '</div></div>';
 }
-function bindVerify(root, retry){
+function bindVerify(root, retry, onClose){
   if (!root) return;
+  const bx = root.querySelector('[data-v="close"]');
+  if (bx) bx.onclick = () => { try { onClose && onClose(); } catch(e){} };
   const cdEl = root.querySelector('.verify-cd');
   let left = cdEl ? (parseInt(cdEl.dataset.cd, 10) || 0) : 0;
   const tick = setInterval(() => {

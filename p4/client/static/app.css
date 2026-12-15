@@ -16189,3 +16189,18 @@ html[data-theme="light"] #postPanel.verify-mode .verify-card{
   border: 1px solid rgba(0,0,0,.08) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 26px 60px -30px rgba(0,0,0,.30) !important;
 }
+
+
+/* 验证卡片右上角关闭按钮（卡片内，避免被窗口标题栏挡住） */
+.verify-card{ position:relative }
+.verify-x{
+  position:absolute; top:12px; right:12px;
+  width:30px; height:30px; border:0; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,.08); color:var(--text-3); cursor:pointer;
+  transition:background .16s, color .16s, transform .12s
+}
+.verify-x:hover{ background:rgba(255,255,255,.18); color:var(--text) }
+.verify-x:active{ transform:scale(.94) }
+html[data-theme="light"] .verify-x{ background:rgba(0,0,0,.06); color:#555 }
+html[data-theme="light"] .verify-x:hover{ background:rgba(0,0,0,.12) }
