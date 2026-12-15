@@ -9380,9 +9380,9 @@ window.renderGames = async function(box){
 (function(){
   if (!document.documentElement.classList.contains('v2')) return;
   const LOGO = {
-    light: '/static/icon/app-icon-light.png',
-    dark:  '/static/icon/app-icon-dark.png',
-    glass: '/static/icon/app-icon-glass.png'
+    light: '/static/icon/logo34-light.png?v=3',
+    dark:  '/static/icon/logo34-dark.png?v=3',
+    glass: '/static/icon/logo34-glass.png?v=3'
   };
   const curKey = () => {
     const t = document.documentElement.getAttribute('data-theme') || 'dark';

@@ -17272,3 +17272,33 @@ html.v2[data-theme="light"] body{ background:#ffffff !important }
 /* V13b：真正的灰底来自 .scroller{background:var(--canvas)} → v2 下透明，让 body 底色透出来 */
 html.v2 .scroller{ background: transparent !important }
 html.v2[data-theme="light"]{ --canvas:#ffffff }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V14 · 去掉 logo 发光；滑动条贴右边缘并重新样式
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .v2-toplogo,
+html.v2[data-theme="glass"] .v2-toplogo{
+  box-shadow: none !important;
+  -webkit-filter: none !important; filter: none !important;
+}
+/* 滚轮区伸出到窗口右边缘（原本被 .v2-app 的 14px 内边距挡住） */
+html.v2 .v2-main{ overflow: visible !important }
+html.v2 .scroller{
+  margin-right: -14px !important;
+  padding-right: 16px !important;
+}
+html.v2 .scroller::-webkit-scrollbar{ width: 10px !important; height: 10px !important; background: transparent !important }
+html.v2 .scroller::-webkit-scrollbar-track{ background: transparent !important }
+html.v2 .scroller::-webkit-scrollbar-thumb{
+  background: rgba(130,140,160,.42) !important;
+  border: 2px solid transparent !important; border-radius: 6px !important;
+  background-clip: content-box !important; min-height: 44px;
+}
+html.v2 .scroller::-webkit-scrollbar-thumb:hover{ background: rgba(130,140,160,.62) !important; background-clip: content-box !important }
+html.v2[data-theme="light"] .scroller::-webkit-scrollbar-thumb{
+  background: rgba(15,25,45,.20) !important; background-clip: content-box !important;
+}
+html.v2[data-theme="light"] .scroller::-webkit-scrollbar-thumb:hover{
+  background: rgba(15,25,45,.36) !important; background-clip: content-box !important;
+}
