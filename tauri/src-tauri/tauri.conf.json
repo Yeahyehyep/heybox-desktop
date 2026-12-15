@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "大黑盒",
+  "version": "2.0.0",
+  "identifier": "com.yeahyeh.daheibox",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "大黑盒",
+        "width": 1400,
+        "height": 940,
+        "minWidth": 900,
+        "minHeight": 620,
+        "decorations": false,
+        "resizable": true,
+        "shadow": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.ico", "icons/32x32.png", "icons/128x128.png", "icons/icon.png"]
+  }
+}

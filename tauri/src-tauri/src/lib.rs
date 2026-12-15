@@ -1,0 +1,212 @@
+//! 大黑盒 · Tauri 2 桌面客户端（Rust 后端）
+
+mod client;
+mod config;
+pub mod hkey;
+mod routes;
+
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use tauri::Manager;
+
+static CORE: OnceLock<routes::AppState> = OnceLock::new();
+
+fn j(v: Option<&Value>) -> String { v.map(|x| x.to_string()).unwrap_or_default() }
+
+
+#[tauri::command]
+async fn api_route(
+    path: String,
+    query: HashMap<String, String>,
+    body: HashMap<String, String>,
+) -> Result<Value, String> {
+    let st = CORE.get().ok_or("state not ready")?;
+    Ok(routes::handle(st, &path, &query, &body).await)
+}
+
+#[tauri::command]
+fn js_log(msg: String) -> Value {
+    use std::io::Write;
+    let path = config::exe_dir().join("tauri.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{}", msg);
+    }
+    json!({"ok": true})
+}
+
+#[tauri::command]
+fn drag_window(window: tauri::Window) -> Value {
+    let _ = window.start_dragging();
+    json!({"ok": true})
+}
+
+#[tauri::command]
+fn win_action(window: tauri::Window, action: String) -> Value {
+    match action.as_str() {
+        "min" => {
+            let _ = window.minimize();
+            json!({"ok": true, "state": "min"})
+        }
+        "max" => {
+            let is_max = window.is_maximized().unwrap_or(false);
+            if is_max {
+                let _ = window.unmaximize();
+                json!({"ok": true, "state": "normal"})
+            } else {
+                let _ = window.maximize();
+                json!({"ok": true, "state": "max"})
+            }
+        }
+        "close" => {
+            let _ = window.close();
+            json!({"ok": true})
+        }
+        _ => json!({"ok": false}),
+    }
+}
+
+fn img_cache() -> &'static Mutex<HashMap<String, (Vec<u8>, String)>> {
+    static C: OnceLock<Mutex<HashMap<String, (Vec<u8>, String)>>> = OnceLock::new();
+    C.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn fetch_image(url: &str) -> Option<(Vec<u8>, String)> {
+    if let Some((b, ct)) = img_cache().lock().unwrap().get(url) {
+        return Some((b.clone(), ct.clone()));
+    }
+    let http = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+        .build()
+        .ok()?;
+    let url = url.to_string();
+    let url2 = url.clone();
+    let res = tauri::async_runtime::block_on(async move {
+        let resp = http.get(&url2).header("Referer", "https://www.xiaoheihe.cn/").send().await.ok()?;
+        let ct = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("image/jpeg").to_string();
+        let bytes = resp.bytes().await.ok()?.to_vec();
+        Some((bytes, ct))
+    })?;
+    let mut c = img_cache().lock().unwrap();
+    if c.len() > 400 { c.clear(); }
+    c.insert(url, res.clone());
+    Some(res)
+}
+
+fn build_selftest() -> bool {
+    std::env::var("XHH_SELFTEST").map(|v| v == "1").unwrap_or(false)
+}
+
+pub fn run() {
+    let cfg = config::load_config();
+    let http = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(25))
+        .gzip(true)
+        .build()
+        .expect("http client");
+    let state = routes::AppState {
+        cfg,
+        http,
+        daily: Mutex::new(None),
+        win: Mutex::new(None),
+    };
+    let _ = CORE.set(state);
+
+    let selftest = std::env::var("XHH_SELFTEST").unwrap_or_default();
+    if selftest == "1" || selftest == "2" || selftest == "3" || selftest == "4" || selftest == "5" {
+        if selftest == "5" {
+            let st = CORE.get().unwrap();
+            let stxt = |v: &Value| v.get("status").map(|x| x.to_string()).unwrap_or_default();
+            let run = |route: &str, q: Vec<(&str, &str)>| {
+                let mut m = HashMap::new();
+                for (k, v) in q { m.insert(k.to_string(), v.to_string()); }
+                tauri::async_runtime::block_on(async { routes::handle(st, route, &m, &HashMap::new()).await })
+            };
+            let mut rep = String::new();
+            let s0 = run("/api/status", vec![]);
+            rep.push_str(&format!("status => {}\n", serde_json::to_string(&s0).unwrap_or_default()));
+            let feeds = run("/api/feeds", vec![]);
+            let links = feeds.get("links").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            rep.push_str(&format!("feeds => status={} links={}\n", stxt(&feeds), links.len()));
+            let lid = links.first().and_then(|l| l.get("linkid")).map(|x| x.to_string().trim_matches('"').to_string()).unwrap_or_default();
+            let topics = run("/api/topics", vec![]);
+            rep.push_str(&format!("topics => status={} keys={}\n", stxt(&topics), topics.get("result").map(|v| v.as_object().map(|o| o.len()).unwrap_or(0)).unwrap_or(0)));
+            let comm = run("/api/community", vec![]);
+            rep.push_str(&format!("community => status={}\n", stxt(&comm)));
+            let sr = run("/api/search", vec![("q", "黑神话"), ("type", "link")]);
+            rep.push_str(&format!("search => status={} items={}\n", stxt(&sr), sr.get("items").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0)));
+            let gr = run("/api/gamerank", vec![("platform", "pc"), ("sort", "popular"), ("limit", "5")]);
+            rep.push_str(&format!("gamerank => status={} list={} sorts={}\n", stxt(&gr), gr.get("list").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0), gr.get("sorts").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0)));
+            let uid = st.cfg.heybox_id.clone();
+            let usr = run("/api/userfull", vec![("userid", &uid)]);
+            rep.push_str(&format!("userfull => status={} keys={}\n", stxt(&usr), usr.get("result").map(|v| v.as_object().map(|o| o.len()).unwrap_or(0)).unwrap_or(0)));
+            let ur = run("/api/unreadnum", vec![]);
+            rep.push_str(&format!("unreadnum => status={}\n", stxt(&ur)));
+            if !lid.is_empty() {
+                let po = run("/api/post", vec![("link_id", &lid), ("pages", "1")]);
+                rep.push_str(&format!("post => status={} floors={} games={}\n", stxt(&po), po.get("floors").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0), po.get("games").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0)));
+                let fl = run("/api/floors", vec![("link_id", &lid), ("limit", "20")]);
+                rep.push_str(&format!("floors => status={} n={}\n", stxt(&fl), fl.get("floors").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0)));
+                let fc = run("/api/favcount", vec![("link_id", &lid)]);
+                rep.push_str(&format!("favcount => count={} article={}\n", fc.get("count").map(|x| x.to_string()).unwrap_or_default(), fc.get("article").map(|x| x.to_string()).unwrap_or_default()));
+            }
+            let dl = run("/api/daily", vec![]);
+            rep.push_str(&format!("daily => status={} total={} sections={}\n", stxt(&dl), dl.get("total").map(|x| x.to_string()).unwrap_or_default(), dl.get("sections").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0)));
+            println!("{}", rep);
+            return;
+        }
+        if selftest == "4" {
+            println!("{}", hkey::debug_parts("/bbs/app/feeds", 1796110000, "C8B6CB8884949DDE30311CC2281A9642"));
+            return;
+        }
+        if selftest == "3" {
+            println!("HKEY {} {} -> {}", "/bbs/app/feeds", 1796110000i64, hkey::get_hkey("/bbs/app/feeds", 1796110000, "C8B6CB8884949DDE30311CC2281A9642"));
+            return;
+        }
+        let st = CORE.get().unwrap();
+        if selftest == "2" {
+            let c = st.client();
+            let v = tauri::async_runtime::block_on(async {
+                c.request("/bbs/app/feeds", &[("pull".into(), "0".into()), ("offset".into(), "0".into()), ("dw".into(), "844".into())], "GET").await
+            });
+            let txt = serde_json::to_string(&v).unwrap_or_default();
+            println!("RAW => {}", txt.chars().take(400).collect::<String>());
+            return;
+        }
+        let uri = "/api/feeds";
+        let q = HashMap::new();
+        let v = tauri::async_runtime::block_on(async { routes::handle(st, uri, &q, &HashMap::new()).await });
+        println!("SELFTEST {} => {}", uri, serde_json::to_string(&v).unwrap_or_default().chars().take(300).collect::<String>());
+        return;
+    }
+
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![api_route, win_action, drag_window, js_log])
+        .register_uri_scheme_protocol("xhhimg", |_app, request| {
+            let uri = request.uri().to_string();
+            let parsed = url::Url::parse(&uri).ok();
+            let target = parsed.as_ref().and_then(|u| {
+                u.query_pairs().find(|(k, _)| k == "url").map(|(_, v)| v.to_string())
+            });
+            let some = target.and_then(|u| fetch_image(&u));
+            match some {
+                Some((bytes, ct)) => tauri::http::Response::builder()
+                    .status(200)
+                    .header("Content-Type", ct)
+                    .header("Cache-Control", "max-age=86400")
+                    .body(bytes)
+                    .unwrap_or_else(|_| tauri::http::Response::new(vec![])),
+                None => tauri::http::Response::builder()
+                    .status(404)
+                    .body(Vec::new())
+                    .unwrap_or_else(|_| tauri::http::Response::new(vec![])),
+            }
+        })
+        .setup(|app| {
+            let _ = app.get_webview_window("main");
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

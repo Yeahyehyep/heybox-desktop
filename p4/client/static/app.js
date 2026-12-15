@@ -1418,7 +1418,14 @@ async function switchStage(render){
   const box = document.createElement('div');
   box.className = 'stage-slot';
   stage.appendChild(box);
-  await render(box);
+  const p = render(box);
+  // 第一次渲染慢（日报/榜单要抓数据）时不要把整页锁在 opacity:0，先放骨架出来
+  setTimeout(() => {
+    if (!box.isConnected) return;
+    stage.style.transition='opacity .24s var(--ease-out), transform .24s var(--ease-out)';
+    stage.style.opacity='1'; stage.style.transform='none';
+  }, 60);
+  await p;
   if (!box.isConnected) return;          // 期间已被切走
   stage.style.transition='opacity .24s var(--ease-out), transform .24s var(--ease-out)';
   stage.style.opacity='1'; stage.style.transform='none';
