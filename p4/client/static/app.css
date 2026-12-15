@@ -17228,3 +17228,33 @@ html.v2 .post-card{
 }
 /* 列表容器避免无谓重排扩散 */
 html.v2 .post-list{ contain: layout style }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V12 · 顶栏独立成浮层：从内容流里抽出来，内容从顶栏下方一直滚到窗口顶
+   （顶部做渐隐，不硬切；滚轮在顶栏上也照常滚内容）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2{ --v2-fade:#06080f }
+html.v2[data-theme="light"]{ --v2-fade:#eef2f8 }
+html.v2[data-theme="glass"]{ --v2-fade:rgba(5,8,16,.82) }
+
+html.v2 .v2-main{ position:relative }
+html.v2 #topbar,
+html.v2 #topbar.v2-top{
+  position:absolute !important;
+  top:0; left:0; right:0;
+  height:56px !important;
+  padding:0 2px !important;
+  display:flex; align-items:center;
+  z-index:95;
+  background:transparent !important;
+  pointer-events:auto;
+}
+html.v2 #topbar::before{
+  content:""; position:absolute; left:-14px; right:-14px; top:-10px; height:66px; z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(to bottom, var(--v2-fade) 0%, var(--v2-fade) 58%, transparent 100%);
+}
+/* 内容区占满整高，顶部让出顶栏高度 */
+html.v2 .scroller{ padding:56px 2px 60px 2px !important }
+html.v2 .scroller .page{ padding-top:6px !important }

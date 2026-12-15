@@ -9404,3 +9404,16 @@ window.renderGames = async function(box){
   if (stage) new MutationObserver(applyIcon).observe(stage, { childList: true });
   applyIcon();
 })();
+
+/* V12：顶栏浮动后，在顶栏区域滚轮也转发给内容滚动区（不阻挡滚动） */
+(function(){
+  if (!document.documentElement.classList.contains('v2')) return;
+  const tb = document.querySelector('#topbar');
+  const sc = document.querySelector('#scroller');
+  if (!tb || !sc) return;
+  tb.addEventListener('wheel', function(e){
+    if (!e.deltaY) return;
+    sc.scrollTop += e.deltaY;
+    e.preventDefault();
+  }, { passive: false });
+})();
