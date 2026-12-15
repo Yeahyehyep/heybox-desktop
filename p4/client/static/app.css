@@ -17614,3 +17614,18 @@ html.v2 .v2-win .tb-win{
   transition: background-color .10s ease, border-color .10s ease, color .10s ease !important;
   background-clip: border-box !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V25 · 窗口按钮的"白边内层"来自浅色 base 的 inset 白色高光 box-shadow：
+        过渡期间它瞬间回来了，压在半透明的绿色背景上 → 看着像白色边框里叠了一层
+        直接去掉三个按钮的内高光/阴影，悬停与常态都不再有第二层
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .v2-win .tb-win,
+html.v2[data-theme="light"] .v2-win .tb-win,
+html.v2[data-theme="dark"] .v2-win .tb-win,
+html.v2[data-theme="glass"] .v2-win .tb-win,
+html.v2 .v2-win .tb-win:hover,
+html.v2[data-theme="light"] .v2-win .tb-win:hover{
+  box-shadow: none !important;
+}
