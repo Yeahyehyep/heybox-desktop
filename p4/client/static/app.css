@@ -17465,3 +17465,39 @@ html.v2[data-theme="light"] #nav.v2-seg .tb-act.on{ color: #0071e3 !important }
 html.v2 .v2-win #winClose{ order: -3 }
 html.v2 .v2-win #winMin{ order: -2 }
 html.v2 .v2-win #winMax{ order: -1 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V19 · 撤销窗口按钮的 mac 交通灯，恢复圆角方形按钮
+   （只保留导航选中态的系统蓝）——V18 的 --tl/::before/order 全部失效
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .v2-win{ gap: 8px !important; align-items: center !important }
+html.v2 .v2-win #winMin, html.v2 .v2-win #winMax, html.v2 .v2-win #winClose{ order: 0 !important }
+html.v2 .v2-win .tb-win{
+  position: relative !important;
+  width: 32px !important; height: 32px !important; border-radius: 10px !important;
+  background: rgba(255,255,255,.07) !important;
+  border: 1px solid rgba(255,255,255,.08) !important;
+  color: var(--text-2) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10) !important;
+  padding: 0 !important; margin: 0 !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  outline: none !important; opacity: 1 !important;
+}
+html.v2 .v2-win .tb-win::before{ display: none !important; content: none !important }
+html.v2 .v2-win .tb-win .ic{
+  position: static !important; z-index: auto !important;
+  width: 15px !important; height: 15px !important; stroke-width: 2.6 !important;
+  color: inherit !important; opacity: 1 !important;
+}
+html.v2 .v2-win .tb-win:hover{ background: rgba(255,255,255,.16) !important; color: var(--text) !important }
+html.v2[data-theme="light"] .v2-win .tb-win{
+  background: rgba(255,255,255,.86) !important; border-color: rgba(18,28,48,.12) !important;
+  color: #334155 !important;
+  box-shadow: 0 6px 16px -12px rgba(15,25,50,.35), inset 0 1px 0 #fff !important;
+}
+html.v2[data-theme="light"] .v2-win .tb-win:hover{ background: #fff !important; color: #0a4fa8 !important }
+html.v2 .v2-win .tb-win.close:hover,
+html.v2[data-theme="light"] .v2-win .tb-win.close:hover{
+  background: #e5484d !important; border-color: #e5484d !important; color: #fff !important;
+}
