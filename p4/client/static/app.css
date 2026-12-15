@@ -16740,3 +16740,183 @@ html.v2[data-theme="light"] .v2-gcard{ box-shadow:0 10px 28px -22px rgba(0,0,0,.
 
 /* 8) 玻璃主题：内容卡留一点透光但不发灰 */
 html.v2[data-theme="glass"] .post-card{ backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4) }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V5 · 滚动修复 / 导航合并「我的」/ 收藏历史消息好友=独立页面 /
+        右上角按钮重绘 / 浅色与玻璃主题重配 / 搜索框 / 游戏库
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 滚动修复：column flex 子项必须 min-height:0，否则 scroller 撑到内容高度 */
+html.v2 .v2-app{ height:100vh; overflow:hidden }
+html.v2 .v2-main{ min-height:0 !important; overflow:hidden }
+html.v2 .scroller{ min-height:0 }
+
+/* 2) 导航合并：6 浏览 + 分隔 + 4 我的，统一在 #nav 一个分段里 */
+html.v2 .v2-navsep{ width:1px; height:18px; background:rgba(255,255,255,.16); margin:0 4px; flex:none; border-radius:1px }
+html.v2 #nav .tb-act{
+  width:52px !important; height:32px !important; padding:0 !important; flex:none;
+  display:inline-flex !important; flex-direction:row !important; align-items:center; justify-content:center; gap:3px;
+  background:transparent !important; border:0 !important; border-radius:16px !important; box-shadow:none !important;
+  color:var(--text-2) !important; font-size:13px !important; opacity:1 !important; filter:none !important;
+  transition: background .18s ease, color .18s ease, transform .12s ease;
+}
+html.v2 #nav .tb-act:hover{ background:rgba(255,255,255,.08) !important; color:var(--text) !important }
+html.v2 #nav .tb-act:active{ transform:scale(.96) }
+html.v2 #nav .tb-act.on{
+  background:linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.10)) !important;
+  color:#fff !important; font-weight:600;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 4px 12px -8px rgba(0,0,0,.7) !important;
+}
+html.v2 #nav .tb-act .v2-badge{ margin-left:0 }
+
+/* 3) 顶栏右上角：主题/刷新/回顶/窗口按钮——更清楚 */
+html.v2 .v2-top svg.ic{ stroke-width:2.2 }
+html.v2 .v2-icon, html.v2 #themeToggle{ width:38px!important; height:38px!important; border-radius:19px!important }
+html.v2 .v2-icon .ic, html.v2 #themeToggle .ic{ width:17px!important; height:17px!important }
+html.v2 .v2-win{ gap:8px }
+html.v2 .v2-win .tb-win{
+  width:32px !important; height:32px !important; border-radius:10px !important;
+  background:rgba(255,255,255,.07) !important; border:1px solid rgba(255,255,255,.08) !important;
+  color:var(--text-2) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+}
+html.v2 .v2-win .tb-win:hover{ background:rgba(255,255,255,.16) !important; color:var(--text) !important }
+html.v2 .v2-win .tb-win .ic{ width:15px !important; height:15px !important; stroke-width:2.6 !important }
+html.v2 .v2-win .tb-win.close:hover{ background:#e5484d !important; border-color:#e5484d !important; color:#fff !important }
+
+/* 4) 收藏/历史/消息/好友：整页模式（弹层展开成页面） */
+html.v2.actpage #actBackdrop{ display:none !important }
+html.v2.actpage #actPanel{
+  position:fixed !important; left:0 !important; right:0 !important; top:56px !important; bottom:0 !important;
+  width:auto !important; height:auto !important; max-width:none !important; max-height:none !important;
+  background:transparent !important; border:0 !important; box-shadow:none !important; border-radius:0 !important;
+  transform:none !important; opacity:1 !important; transition:none !important;
+  display:flex !important; justify-content:center; z-index:40 !important; pointer-events:none;
+}
+html.v2.actpage #actPanelInner{
+  pointer-events:auto; width:100%; max-width:1140px; margin:0 auto; padding:4px 24px 60px !important;
+  overflow-y:auto !important; box-sizing:border-box; background:transparent !important; border:0 !important;
+}
+html.v2.actpage #actPanel .act-head{
+  position:static !important; background:transparent !important; border:0 !important;
+  display:flex; align-items:baseline; gap:12px; padding:12px 0 10px !important;
+}
+html.v2.actpage #actPanel .act-head h2{ font-size:32px !important; font-weight:700; letter-spacing:-.6px }
+html.v2.actpage #actPanel .act-head .cnt{ font-size:12px }
+html.v2.actpage #actPanel .act-head .act-x{
+  margin-left:auto; width:32px; height:32px; border-radius:50%; border:1px solid var(--v2-glass-brd) !important;
+  background:var(--v2-glass) !important; color:var(--text-2); font-size:16px; line-height:1; cursor:pointer; align-self:center;
+}
+html.v2.actpage .ac, html.v2.actpage .msg-row{
+  background:var(--v2-card) !important; border:1px solid var(--v2-line) !important; border-radius:16px !important;
+  padding:14px 16px !important; margin-bottom:12px !important;
+}
+html.v2.actpage .ac:hover{ border-color:rgba(255,255,255,.16) !important }
+html.v2.actpage .ac-list{ padding:4px 0 20px !important }
+html.v2.actpage .msg-row{ display:flex; gap:12px }
+
+/* 5) 游戏库：封面 + 名称 + 时长 + 最近游玩 */
+html.v2 .v2-gcard{ padding:10px 10px 12px !important; border-radius:18px !important }
+html.v2 .v2-gcov{ border-radius:12px; overflow:hidden; aspect-ratio:16/9; background:rgba(255,255,255,.06); display:block }
+html.v2 .v2-gcov img, html.v2 .v2-gph{ width:100%; height:100%; aspect-ratio:auto !important; object-fit:cover; display:block; border-radius:0 !important }
+html.v2 .v2-gcard b{ font-size:13px !important; margin-top:9px !important }
+html.v2 .v2-gmeta{ display:block; font-size:10.5px; color:var(--text-3); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 2px }
+html.v2 .v2-glast{ display:block; font-size:10px; color:var(--text-3); opacity:.75; margin-top:2px; padding:0 2px }
+
+/* 6) 搜索框重设计（Spotlight 风） */
+html.v2 .modal{ background:rgba(4,6,12,.55) !important; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px) }
+html.v2 .modal-box.search-box{
+  width:min(680px, 92vw) !important; max-height:70vh !important; border-radius:22px !important;
+  background:var(--v2-card) !important; border:1px solid var(--v2-line) !important;
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.04) !important;
+}
+html.v2 .search-head{ padding:16px 20px !important; border-bottom:1px solid var(--v2-line) !important; gap:12px !important }
+html.v2 .search-head input{
+  font-size:15px !important; height:30px; background:transparent !important; border:0 !important; outline:0 !important;
+  box-shadow:none !important; color:var(--text) !important;
+}
+html.v2 .search-head .ico{ font-size:17px !important }
+html.v2 .search-body{ padding:8px 0 10px !important }
+html.v2 .s-sec{ padding:10px 20px 4px !important; font-size:10.5px !important; letter-spacing:.4px !important }
+
+/* 7) 浅色主题：重配颜色（提对比、降亮度） */
+html.v2[data-theme="light"]{
+  --v2-win:#e8ecf3;
+  --v2-card:#ffffff;
+  --v2-card-2:#f3f5f9;
+  --v2-line:rgba(18,28,48,.10);
+  --v2-glass:rgba(255,255,255,.80);
+  --v2-glass-brd:rgba(18,28,48,.13);
+  --v2-glass-hi:#ffffff;
+}
+html.v2[data-theme="light"] body{
+  background:
+    radial-gradient(900px 520px at 12% -5%, rgba(70,130,255,.09), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgba(150,90,255,.07), transparent 62%),
+    #e8ecf3 !important;
+  color:#1a2230;
+}
+html.v2[data-theme="light"] #nav.v2-seg,
+html.v2[data-theme="light"] .v2-seg{
+  background:rgba(255,255,255,.86) !important; border-color:rgba(18,28,48,.12) !important;
+  box-shadow:0 8px 22px -14px rgba(15,25,50,.35), inset 0 1px 0 #fff !important;
+}
+html.v2[data-theme="light"] .v2-seg button,
+html.v2[data-theme="light"] #nav .tb-act{ color:#3a4557 !important }
+html.v2[data-theme="light"] .v2-seg button.on{ color:#0a5fc2 !important; background:#fff !important; box-shadow:0 2px 8px -4px rgba(15,25,50,.30) !important }
+html.v2[data-theme="light"] #nav .tb-act.on{ color:#0a5fc2 !important; background:#fff !important; box-shadow:0 2px 8px -4px rgba(15,25,50,.30) !important }
+html.v2[data-theme="light"] .v2-navsep{ background:rgba(18,28,48,.14) }
+html.v2[data-theme="light"] .v2-search{ background:rgba(255,255,255,.86) !important; border-color:rgba(18,28,48,.12) !important; box-shadow:0 8px 22px -14px rgba(15,25,50,.30), inset 0 1px 0 #fff !important }
+html.v2[data-theme="light"] .v2-search input{ color:#16202e !important }
+html.v2[data-theme="light"] .v2-search input::placeholder{ color:#7a8699 !important }
+html.v2[data-theme="light"] .v2-icon,
+html.v2[data-theme="light"] #themeToggle{
+  background:rgba(255,255,255,.86) !important; border-color:rgba(18,28,48,.12) !important; color:#334155 !important;
+  box-shadow:0 6px 16px -12px rgba(15,25,50,.35), inset 0 1px 0 #fff !important;
+}
+html.v2[data-theme="light"] .v2-icon:hover, html.v2[data-theme="light"] #themeToggle:hover{ background:#fff !important; color:#0a4fa8 !important }
+html.v2[data-theme="light"] .v2-win .tb-win{ background:rgba(255,255,255,.86) !important; border-color:rgba(18,28,48,.12) !important; color:#334155 !important; box-shadow:0 6px 16px -12px rgba(15,25,50,.35), inset 0 1px 0 #fff !important }
+html.v2[data-theme="light"] .v2-win .tb-win:hover{ background:#fff !important; color:#0a4fa8 !important }
+html.v2[data-theme="light"] .v2-win .tb-win.close:hover{ background:#e5484d !important; border-color:#e5484d !important; color:#fff !important }
+html.v2[data-theme="light"] #acct{ background:rgba(255,255,255,.86) !important; border-color:rgba(18,28,48,.12) !important }
+html.v2[data-theme="light"] .chorus-item{ background:rgba(255,255,255,.86) !important; border-color:rgba(18,28,48,.10) !important; box-shadow:0 4px 12px -10px rgba(15,25,50,.3) }
+html.v2[data-theme="light"] .chorus-item:hover{ background:#fff !important }
+html.v2[data-theme="light"] .chorus-item .name{ color:#3a4557 !important }
+html.v2[data-theme="light"] .chorus-item.on{ background:rgba(72,150,245,.13) !important; border-color:rgba(72,150,245,.38) !important }
+html.v2[data-theme="light"] .chorus-item.on .name{ color:#0a5fc2 !important }
+html.v2[data-theme="light"] .post-card{ background:#fff !important; border-color:rgba(18,28,48,.08) !important; box-shadow:0 12px 30px -24px rgba(15,25,50,.40) !important }
+html.v2[data-theme="light"] .post-card .pc-title{ color:#141c2a }
+html.v2[data-theme="light"] .post-card .pc-desc{ color:#5f6b7d !important }
+html.v2[data-theme="light"] .post-card .pc-topic{ background:rgba(18,28,48,.05) !important; color:#48566a !important }
+html.v2[data-theme="light"] .v2-gcard{ background:#fff !important; border-color:rgba(18,28,48,.08) !important; box-shadow:0 12px 30px -24px rgba(15,25,50,.35) !important }
+html.v2[data-theme="light"] .v2-gmeta, html.v2[data-theme="light"] .v2-glast{ color:#6b7789 }
+html.v2[data-theme="light"] .modal{ background:rgba(20,30,50,.35) !important }
+html.v2[data-theme="light"] .modal-box.search-box{ background:#fff !important; border-color:rgba(18,28,48,.10) !important }
+html.v2[data-theme="light"] .search-head input{ color:#16202e !important }
+html.v2[data-theme="light"] .actpage #actPanel .act-head .act-x{ background:rgba(255,255,255,.86) !important; color:#334155 }
+html.v2[data-theme="light"] .actpage .ac, html.v2[data-theme="light"] .actpage .msg-row{ background:#fff !important; border-color:rgba(18,28,48,.08) !important }
+
+
+/* V5 修正：收藏/历史/消息/好友整页模式需要不透明底，不能透出上一页 */
+html.v2.actpage #actPanel{
+  background: var(--v2-win) !important;
+  -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px);
+}
+html.v2.actpage #actPanel::before{
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:-1;
+  background:
+    radial-gradient(900px 520px at 12% -5%, rgba(60,110,255,.16), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgba(140,70,255,.13), transparent 62%);
+}
+html.v2[data-theme="light"].actpage #actPanel::before{
+  background:
+    radial-gradient(900px 520px at 12% -5%, rgba(70,130,255,.09), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgba(150,90,255,.07), transparent 62%);
+}
+/* 玻璃主题：给背景一点彩光，别一片死黑 */
+html.v2[data-theme="glass"] body{
+  background:
+    radial-gradient(900px 520px at 12% -5%, rgba(70,130,255,.30), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgba(150,80,255,.26), transparent 62%),
+    radial-gradient(760px 480px at 70% 105%, rgba(20,150,170,.20), transparent 62%),
+    #070a12 !important;
+}

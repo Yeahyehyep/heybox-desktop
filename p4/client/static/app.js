@@ -9123,9 +9123,27 @@ function bindLoginWall(root){
 
   /* 顶部：分段控件 */
   if (seg){
-    seg.querySelectorAll('button').forEach(b => {
+    seg.querySelectorAll('button[data-tab]').forEach(b => {
       b.onclick = () => { try { switchTab(b.dataset.tab); } catch(e){} };
     });
+  }
+  /* 收藏/历史/消息/好友 → 独立页面（把弹层展开为整页） */
+  if (seg){
+    seg.querySelectorAll('.tb-act').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('#nav button').forEach(x => x.classList.remove('on'));
+        b.classList.add('on');
+        document.documentElement.classList.add('actpage');
+      });
+    });
+  }
+  const __origCloseAct = window.closeAct;
+  if (typeof __origCloseAct === 'function'){
+    window.closeAct = function(){
+      document.documentElement.classList.remove('actpage');
+      document.querySelectorAll('#nav .tb-act').forEach(x => x.classList.remove('on'));
+      return __origCloseAct.apply(this, arguments);
+    };
   }
   /* 刷新按钮 */
   const rf = q('#v2Refresh');
@@ -9142,6 +9160,7 @@ function bindLoginWall(root){
   const origSwitch = window.switchTab;
   if (typeof origSwitch === 'function'){
     window.switchTab = function(tab){
+      try { if (document.documentElement.classList.contains('actpage') && typeof closeAct === 'function') closeAct(); } catch(e){}
       const r = origSwitch.apply(this, arguments);
       try { syncV2(tab); } catch(e){}
       return r;
@@ -9263,17 +9282,54 @@ window.renderGames = async function(box){
   const stage = box || document.querySelector('#stage');
   if (!stage) return;
   stage.innerHTML = '<div class="spinner"></div>';
+  const fmtH = sec => {
+    const h = (Number(sec) || 0) / 3600;
+    if (h <= 0) return '';
+    return h >= 100 ? Math.round(h) + 'h' : h.toFixed(1).replace(/\.0$/, '') + 'h';
+  };
+  const fmtDate = ts => {
+    const n = Number(ts) || 0; if (!n) return '';
+    const d = new Date(n * 1000);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
   try {
-    const d = await get('/api/mygames', 20000);
-    const gs = (d && d.games) || [];
+    let gs = [];
+    try {
+      const d = await get('/api/usergames', 20000);
+      gs = (d && d.games) || [];
+    } catch(e){ gs = []; }
+    if (!gs.length){
+      try {
+        const d2 = await get('/api/mygames', 20000);
+        gs = ((d2 && d2.games) || []).map(g => ({ appid: g.id, name: g.name, image: g.pic }));
+      } catch(e2){ gs = []; }
+    }
     if (!gs.length){
       stage.innerHTML = '<div class="v2-empty">' + ((typeof me !== 'undefined' && me && me.logged) ? '你的游戏库还是空的' : '登录后查看你的游戏库') + '</div>';
       return;
     }
-    stage.innerHTML = '<div class="v2-games">' + gs.map(g =>
-      '<div class="v2-gcard" data-appid="' + esc(String(g.id)) + '" data-name="' + esc(g.name || '') + '">' +
-      (g.pic ? '<img src="' + imgU(g.pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="v2-gph"></span>') +
-      '<b>' + esc(g.name || '') + '</b></div>').join('') + '</div>';
+    gs = gs.slice().sort((a, b) => (Number(b.playtime_forever_seconds) || 0) - (Number(a.playtime_forever_seconds) || 0));
+    const totalSec = gs.reduce((n, g) => n + (Number(g.playtime_forever_seconds) || 0), 0);
+    const sub = document.querySelector('#feedSub');
+    if (sub) sub.textContent = gs.length + ' 款游戏 · 总时长 ' + (fmtH(totalSec) || '—');
+    stage.innerHTML = '<div class="v2-games">' + gs.map(g => {
+      const cover = g.image || g.vertical_head_image || g.pic || '';
+      const total = fmtH(g.playtime_forever_seconds);
+      const recent = fmtH(g.playtime_2weeks_seconds);
+      const last = fmtDate(g.last_playtime);
+      const meta = [];
+      if (total) meta.push('总时长 ' + total);
+      if (recent) meta.push('近两周 ' + recent);
+      if (!meta.length && last) meta.push('最近 ' + last);
+      return '<div class="v2-gcard" data-appid="' + esc(String(g.appid || g.id || '')) + '" data-name="' + esc(g.name || '') + '">' +
+        '<div class="v2-gcov">' +
+          (cover ? '<img src="' + imgU(cover) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="v2-gph"></span>') +
+        '</div>' +
+        '<b>' + esc(g.name || '') + '</b>' +
+        '<span class="v2-gmeta">' + esc(meta.join(' · ') || '暂无时长数据') + '</span>' +
+        (last ? '<span class="v2-glast">最近游玩 ' + esc(last) + '</span>' : '') +
+      '</div>';
+    }).join('') + '</div>';
     stage.querySelectorAll('.v2-gcard').forEach(el => {
       el.onclick = () => { try { openGame(el.dataset.appid, el.dataset.name); } catch(e){} };
     });
