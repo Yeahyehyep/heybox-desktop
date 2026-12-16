@@ -18201,3 +18201,14 @@ html.v2 .lv-bar > b{
 html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b,
 html.v2[data-theme] .pa-tags .lv-bar > b,
 html.v2[data-theme] .ac-tags .lv-bar > b{ transform: translateY(-0.75px) !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V41 · 等级牌光学补偿：末位 1/7 的平顶字形视觉偏高 0.35px → 回补到 -0.4px
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .lv-bar.lv-flat > b,
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar.lv-flat > b,
+html.v2[data-theme] .pa-tags .lv-bar.lv-flat > b,
+html.v2[data-theme] .ac-tags .lv-bar.lv-flat > b{
+  transform: translateY(-0.4px) !important;
+}

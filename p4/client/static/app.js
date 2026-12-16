@@ -1167,6 +1167,7 @@ function growChorusItem(el){
       setTimeout(() => {
         el.classList.remove('entering', 'entering-go');
         el.style.removeProperty('--w');
+        try { trimChorus(); } catch(e){}
       }, 420);
     });
   }catch(e){}
@@ -1177,12 +1178,18 @@ function growChorusItem(el){
    注意：分区栏隐藏时 clientWidth 是 0，这时要退回外层宽度估算，
    否则容量会被算成很小的值（之前 fallback 到 9，直接卡成只能放 7 个）。 */
 /* 分区 chip 宽度：左右 padding 20 + 圆图标 26 + 间距 7 + 名字实测宽 + 边框 2 */
+const __cwCache = new Map();
 function chorusTextWidth(name){
+  const k = String(name || '');
+  if (__cwCache.has(k)) return __cwCache.get(k);
+  let w;
   try{
     if (!window.__cMeet) window.__cMeet = document.createElement('canvas').getContext('2d');
     window.__cMeet.font = '12.5px "Segoe UI", "Microsoft YaHei", system-ui, sans-serif';
-    return Math.min(window.__cMeet.measureText(String(name || '')).width, 110);
-  }catch(e){ return Math.min(String(name || '').length * 12.5, 110); }
+    w = Math.min(window.__cMeet.measureText(k).width, 110);
+  }catch(e){ w = Math.min(k.length * 12.5, 110); }
+  __cwCache.set(k, w);
+  return w;
 }
 function chorusChipW(t){
   return 20 + 26 + 7 + chorusTextWidth(t && t.name) + 2;
@@ -1336,6 +1343,29 @@ async function openChorusPicker(){
   const qClear = $('#chorusQueryClear');
   let searchResults = null;      /* null = 显示全部；数组 = 显示搜索结果 */
 
+  const onOptClick = (el) => {
+    const id = el.dataset.cid;
+    if (freq[id]){
+      removeTopicOrder(id);
+    } else {
+      const cand = allTopics.find(x => String(x.id) === String(id))
+        || (searchResults || []).find(x => String(x.id) === String(id))
+        || { id: String(id), name: ((el.querySelector('.nm') || {}).textContent || '') };
+      if (!chorusFitsAll([...pickedTopics(), cand])){
+        toast('分区栏放不下了，先删掉一个再加');
+        return;
+      }
+      /* 搜索出来的分区可能不在 allTopics 里，
+         不补进去的话 pickedTopics() 按 id 找不到它，加了也不显示。 */
+      if (!allTopics.find(t => String(t.id) === String(id))){
+        const hit = (searchResults || []).find(t => String(t.id) === String(id));
+        if (hit) allTopics.push({ id: String(hit.id), name: hit.name || '', pic: hit.pic || hit.pic_url || '' });
+      }
+      addTopicOrder(id);
+    }
+    renderChorus();
+    draw();
+  };
   const draw = () => {
     const used = pickedTopics().length;
     if (tip){
@@ -1348,6 +1378,23 @@ async function openChorusPicker(){
     }
     /* 搜索结果和全量列表共用同一套格子渲染 */
     const source = searchResults || sorted;
+    const key = source.map(t => t.id).join('|');
+    const opts = body.querySelectorAll('.chorus-opt');
+    if (body.dataset.keys === key && opts.length === source.length){
+      /* 结构没变（只是选/取消）→ 只切换 on / blocked 类，不重建 DOM。
+         重建 80+ 个格子会让模态层（带背景模糊）整块重绘 → 点击时卡一下。 */
+      const picked = pickedTopics();
+      const avail = chorusAvailWidth();
+      let base = 86;
+      picked.forEach(p => { base += chorusChipW(p) + 8; });
+      for (let i = 0; i < opts.length; i++){
+        const el = opts[i], t = source[i];
+        const on = !!freq[t.id];
+        el.classList.toggle('on', on);
+        el.classList.toggle('blocked', !on && (base + chorusChipW(t) + 8 > avail));
+      }
+      return;
+    }
     body.innerHTML = source.map(t => {
       const on = !!freq[t.id];
       /* 已经满了：未选中的项置灰，点了给提示 */
@@ -1357,29 +1404,8 @@ async function openChorusPicker(){
         '<span class="ring">' + ((t.pic||t.pic_url||t.small_pic_url) ? '<img src="' + imgU(t.pic||t.pic_url||t.small_pic_url) + '" data-src="' + esc(t.pic||t.pic_url||t.small_pic_url) + '"' + ((t.alt||t.pic_alt) && (t.alt||t.pic_alt) !== (t.pic||t.pic_url||t.small_pic_url) ? ' data-full="' + esc(t.alt||t.pic_alt) + '"' : '') + ' loading="lazy" alt="" onerror="imgFallback(this)">' : esc(t.name.slice(0,1))) + '</span>' +
         '<span class="nm">' + esc(t.name) + '</span></div>';
     }).join('');
-    body.querySelectorAll('.chorus-opt').forEach(el => el.onclick = () => {
-      const id = el.dataset.cid;
-      if (freq[id]){
-        removeTopicOrder(id);
-      } else {
-        const cand = allTopics.find(x => String(x.id) === String(id))
-          || (searchResults || []).find(x => String(x.id) === String(id))
-          || { id: String(id), name: ((el.querySelector('.nm') || {}).textContent || '') };
-        if (!chorusFitsAll([...pickedTopics(), cand])){
-          toast('分区栏放不下了，先删掉一个再加');
-          return;
-        }
-        /* 搜索出来的分区可能不在 allTopics 里，
-           不补进去的话 pickedTopics() 按 id 找不到它，加了也不显示。 */
-        if (!allTopics.find(t => String(t.id) === String(id))){
-          const hit = (searchResults || []).find(t => String(t.id) === String(id));
-          if (hit) allTopics.push({ id: String(hit.id), name: hit.name || '', pic: hit.pic || hit.pic_url || '' });
-        }
-        addTopicOrder(id);
-      }
-      renderChorus();
-      draw();
-    });
+    body.dataset.keys = key;
+    body.querySelectorAll('.chorus-opt').forEach(el => { el.onclick = () => onOptClick(el); });
   };
   draw();
 
@@ -2653,7 +2679,9 @@ function levelBadge(lv){
   const glow = (n >= 28 && glowKey)
     ? '<i class="lv-glow" style="background-image:url(/static/level/' + LV_GLOW[glowKey] + ')"></i>'
     : '';
-  return '<span class="lv-bar lv-anim lv-' + tier + (isSquare ? ' lv-sq' : '') + '" ' +
+  const lastDigit = n % 10;
+  const flat = (lastDigit === 1 || lastDigit === 7);   /* 1/7 是平顶平底字形，视觉上比带圆弧的 0/3/5/6/8/9 略高 */
+  return '<span class="lv-bar lv-anim lv-' + tier + (isSquare ? ' lv-sq' : '') + (flat ? ' lv-flat' : '') + '" ' +
          'style="background-image:url(' + url + ');--lv-speed:' + speed + '">' +
          glow + '<b>Lv.' + n + '</b></span>';
 }
