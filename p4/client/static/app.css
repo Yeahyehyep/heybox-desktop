@@ -17906,3 +17906,67 @@ html.v2[data-theme] .chorus-box .chorus-head,
 html.v2[data-theme] .modal-box.chorus-box .chorus-head{
   border-bottom: 0 !important; box-shadow: none !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V32 · 导航液态玻璃；去掉顶栏 logo；等级牌文字下移一点；刷新/回顶按钮动效
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 导航分段：液态玻璃（磨砂 + 高光边），压在图片上也清晰 */
+html.v2[data-theme] #nav.v2-seg{
+  background: rgba(255,255,255,.62) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255,255,255,.62) !important;
+  box-shadow: 0 10px 30px -16px rgba(20,40,80,.32), inset 0 1px 0 rgba(255,255,255,.9) !important;
+}
+html.v2[data-theme="dark"] #nav.v2-seg{
+  background: rgba(30,34,46,.58) !important;
+  border-color: rgba(255,255,255,.10) !important;
+  box-shadow: 0 12px 32px -18px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.08) !important;
+}
+html.v2[data-theme="glass"] #nav.v2-seg{
+  background: rgba(22,28,46,.40) !important;
+  border-color: rgba(255,255,255,.18) !important;
+  box-shadow: 0 12px 32px -18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.16) !important;
+}
+html.v2[data-theme="glass"] .v2-win .tb-win,
+html.v2[data-theme="glass"] #themeToggle,
+html.v2[data-theme="glass"] #v2Refresh,
+html.v2[data-theme="glass"] #v2Top{
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+}
+/* 2) 顶栏 logo 已去掉（index.html 移除），给导航一个左侧呼吸 */
+html.v2 .v2-toplogo{ display: none !important }
+html.v2 #topbar #nav.v2-seg{ margin-left: 10px }
+
+/* 3) 等级牌文字下移 0.6px（等宽字体的 descender 留白让数字视觉偏高） */
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b{ transform: translateY(.6px) !important }
+html.v2[data-theme] .pa-tags .lv-bar > b,
+html.v2[data-theme] .ac-tags .lv-bar > b{ transform: translateY(.6px) !important }
+
+/* 4) 按钮按压缩放 + 刷新旋转 + 回顶弹跳 */
+html.v2 .v2-icon{
+  transition: background .16s ease, transform .18s cubic-bezier(.32,1.5,.46,1), opacity .2s ease, box-shadow .16s ease !important;
+}
+html.v2 .v2-icon:active{ transform: scale(.90) !important }
+@keyframes v32Spin{ from{ transform: rotate(0deg) } to{ transform: rotate(360deg) } }
+html.v2 #v2Refresh.v2-spin .ic{ animation: v32Spin .8s cubic-bezier(.36,.4,.3,1) 1 !important }
+@keyframes v32Pop{ 0%{ transform: scale(.86) } 55%{ transform: scale(1.10) } 100%{ transform: scale(1) } }
+html.v2 #v2Top.v2-pop{ animation: v32Pop .44s cubic-bezier(.32,1.5,.46,1) !important }
+@keyframes v32Arrow{ 0%{ transform: translateY(0) } 40%{ transform: translateY(-3px) } 100%{ transform: translateY(0) } }
+html.v2 #v2Top.v2-pop .ic{ animation: v32Arrow .44s cubic-bezier(.32,1.5,.46,1) !important }
+
+
+/* V32b：backdrop-filter 被早先一条 !important:none 规则压住 → 同样用 !important 收回 */
+html.v2[data-theme] #nav.v2-seg{
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+}
+html.v2[data-theme="glass"] .v2-win .tb-win,
+html.v2[data-theme="glass"] #themeToggle,
+html.v2[data-theme="glass"] #v2Refresh,
+html.v2[data-theme="glass"] #v2Top{
+  -webkit-backdrop-filter: blur(18px) saturate(170%) !important;
+  backdrop-filter: blur(18px) saturate(170%) !important;
+}

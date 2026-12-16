@@ -1149,16 +1149,40 @@ function growChorusItem(el){
    宽度直接读 .chorus 自己的 clientWidth（布局后的真实宽度）。
    注意：分区栏隐藏时 clientWidth 是 0，这时要退回外层宽度估算，
    否则容量会被算成很小的值（之前 fallback 到 9，直接卡成只能放 7 个）。 */
-function chorusCapacity(){
+/* 分区 chip 宽度：左右 padding 20 + 圆图标 26 + 间距 7 + 名字实测宽 + 边框 2 */
+function chorusTextWidth(name){
+  try{
+    if (!window.__cMeet) window.__cMeet = document.createElement('canvas').getContext('2d');
+    window.__cMeet.font = '12.5px "Segoe UI", "Microsoft YaHei", system-ui, sans-serif';
+    return Math.min(window.__cMeet.measureText(String(name || '')).width, 110);
+  }catch(e){ return Math.min(String(name || '').length * 12.5, 110); }
+}
+function chorusChipW(t){
+  return 20 + 26 + 7 + chorusTextWidth(t && t.name) + 2;
+}
+function chorusAvailWidth(){
   const box = document.querySelector('#chorus');
-  const wrap = box ? box.parentElement : null;
-  const ITEM = 64, GAP = 12;
-  let w = box ? box.clientWidth - 14 : 0;
-  if (w <= 0 && wrap) w = wrap.clientWidth - 24;
-  if (w <= 0) w = Math.min(window.innerWidth || 1200, 1560) - 140;
-  if (w <= 200) return 9;
-  const total = Math.floor((w + GAP) / (ITEM + GAP));
-  return Math.max(1, total - 2);
+  const wrap = box && box.parentElement;
+  const more = wrap && wrap.querySelector('#chorusMore');
+  const w = wrap ? wrap.clientWidth : Math.max(600, (window.innerWidth || 1200) - 160);
+  return Math.max(120, w - (more ? (more.offsetWidth || 96) : 96) - 8 - 6);
+}
+function chorusFitsAll(list){
+  const avail = chorusAvailWidth();
+  let used = 86;   /* 「推荐」固定占位 */
+  for (const t of list){ used += chorusChipW(t) + 8; if (used > avail) return false; }
+  return true;
+}
+function chorusCapacity(){
+  const avail = chorusAvailWidth();
+  const list = pickedTopics().slice(0, 60);
+  let used = 86, n = 0;
+  for (const t of list){
+    const w = chorusChipW(t) + 8;
+    if (used + w > avail) break;
+    used += w; n++;
+  }
+  return Math.max(1, n);
 }
 
 async function renderChorus(){
@@ -1295,7 +1319,7 @@ async function openChorusPicker(){
     body.innerHTML = source.map(t => {
       const on = !!freq[t.id];
       /* 已经满了：未选中的项置灰，点了给提示 */
-      const blocked = !on && used >= cap;
+      const blocked = !on && !chorusFitsAll([...pickedTopics(), t]);
       return '<div class="chorus-opt' + (on ? ' on' : '') + (blocked ? ' blocked' : '') +
         '" data-cid="' + t.id + '" title="' + esc(t.name) + '">' +
         '<span class="ring">' + ((t.pic||t.pic_url||t.small_pic_url) ? '<img src="' + imgU(t.pic||t.pic_url||t.small_pic_url) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc(t.name.slice(0,1))) + '</span>' +
@@ -1306,8 +1330,8 @@ async function openChorusPicker(){
       if (freq[id]){
         removeTopicOrder(id);
       } else {
-        if (pickedTopics().length >= cap){
-          toast('分区栏最多显示 ' + cap + ' 个，先删掉一个再加');
+        if (!chorusFitsAll([...pickedTopics(), t])){
+          toast('分区栏放不下了，先删掉一个再加');
           return;
         }
         /* 搜索出来的分区可能不在 allTopics 里，
@@ -1696,6 +1720,33 @@ function insertCardsChunked(list, htmls, per){
   });
 }
 
+/* 增量瀑布流插入：新卡直接放进较矮的那一列并就地测量高度，
+   不再重建全部列（重建会让整页重排 → 滚动时"卡一下/拔一下屏"）。 */
+async function insertMasonryChunked(list, htmls, per){
+  per = per || 2;
+  const cols = [...list.querySelectorAll(':scope > .m-col')];
+  const wide = !!(window.matchMedia && window.matchMedia('(min-width:1181px)').matches);
+  if (!wide || cols.length !== 2){
+    await insertCardsChunked(list, htmls, per);
+    layoutMasonry(document);
+    return;
+  }
+  const hs = cols.map(c => c.getBoundingClientRect().height);
+  for (let i = 0; i < htmls.length; i += per){
+    const chunk = htmls.slice(i, i + per);
+    for (const html of chunk){
+      const idx = hs[0] <= hs[1] ? 0 : 1;
+      const col = cols[idx];
+      col.insertAdjacentHTML('beforeend', html);
+      const ce = col.lastElementChild;
+      if (ce && ce.classList && ce.classList.contains('post-card')) ce.dataset.mi = String(++__mSeq);
+      hs[idx] = col.getBoundingClientRect().height;
+    }
+    await new Promise(r => (window.requestAnimationFrame ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
+  }
+}
+window.insertMasonryChunked = insertMasonryChunked;
+
 async function loadMore(box){
   if(state.loading||state.done) return;
   state.loading=true;
@@ -1734,9 +1785,17 @@ async function loadMore(box){
     }
     let list=stage.querySelector('.post-list');
     if(!list){ list=el('div','post-list'); stage.appendChild(list); }
-    await insertCardsChunked(list, items.map((it,i)=>card(it, state.offset?0:i)));
-    if (state.tab === 'community') sortCommunityStage(stage);
-    layoutMasonry(stage);
+    const cardsHtml = items.map((it,i)=>card(it, state.offset?0:i));
+    if (state.tab === 'community'){
+      await insertCardsChunked(list, cardsHtml);
+      sortCommunityStage(stage);
+      layoutMasonry(stage);
+    } else if (list.querySelector(':scope > .m-col')){
+      await insertMasonryChunked(list, cardsHtml);
+    } else {
+      await insertCardsChunked(list, cardsHtml);
+      layoutMasonry(stage);
+    }
     state.offset+=items.length;
     state.forceRefresh = false;   /* 只在刷新那一次生效 */
     if(items.length<10) state.done=true;
@@ -9261,7 +9320,11 @@ function bindLoginWall(root){
   }
   /* 刷新按钮 */
   const rf = q('#v2Refresh');
-  if (rf) rf.onclick = () => { try { refreshFeed(); } catch(e){} };
+  if (rf) rf.onclick = () => {
+    rf.classList.remove('v2-spin'); void rf.offsetWidth; rf.classList.add('v2-spin');
+    setTimeout(() => rf.classList.remove('v2-spin'), 900);
+    try { refreshFeed(); } catch(e){}
+  };
 
   /* 同步高亮 + 右栏显隐 */
   function syncV2(tab){
@@ -9487,7 +9550,11 @@ window.renderGames = async function(box){
   const btn = document.querySelector('#v2Top');
   const sc = document.querySelector('#scroller');
   if (!btn || !sc) return;
-  btn.onclick = () => sc.scrollTo({ top: 0, behavior: 'smooth' });
+  btn.onclick = () => {
+    btn.classList.remove('v2-pop'); void btn.offsetWidth; btn.classList.add('v2-pop');
+    setTimeout(() => btn.classList.remove('v2-pop'), 520);
+    sc.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   let raf = 0;
   sc.addEventListener('scroll', () => {
     if (raf) return;
