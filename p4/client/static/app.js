@@ -1052,7 +1052,7 @@ function bindChorusItem(el){
   el.dataset.bound = '1';
   el.onclick = () => {
     box.querySelectorAll('.chorus-item').forEach(x => x.classList.remove('on'));
-    const mb = box.querySelector('#chorusMore');
+    const mb = box.querySelector('#chorusMore') || (box.parentElement && box.parentElement.querySelector('#chorusMore'));
     if (mb) mb.classList.remove('on');
     el.classList.add('on');
     if (el.dataset.all){
@@ -1158,15 +1158,17 @@ async function renderChorus(){
     box.insertBefore(rec, box.firstChild);
     bindChorusItem(rec);
   }
-  let moreBtn = box.querySelector('#chorusMore');
+  /* 「更多」放在滚动区外面（.chorus-wrap 右侧），分区再多也永远可见 */
+  const wrapEl = box.parentElement || box;
+  let moreBtn = wrapEl.querySelector('#chorusMore') || box.querySelector('#chorusMore');
   if (!moreBtn){
     moreBtn = document.createElement('button');
     moreBtn.className = 'chorus-more';
     moreBtn.id = 'chorusMore';
     moreBtn.title = '更多分区';
     moreBtn.innerHTML = '<span class="mglyph"><svg class="ic"><use href="#i-grid"/></svg></span><span>更多</span>';
-    box.appendChild(moreBtn);
   }
+  if (moreBtn.parentElement !== wrapEl) wrapEl.appendChild(moreBtn);
   bindChorusMore(moreBtn);
 
   /* FLIP 起点：把每一格现在的横向位置记在 dataset 上 */
@@ -1191,12 +1193,10 @@ async function renderChorus(){
     const cid = String(t.id);
     if (cur.has(cid)) return;
     const el = chorusItemEl(t);
-    box.insertBefore(el, moreBtn);
+    box.appendChild(el);
     bindChorusItem(el);
     growChorusItem(el);
   });
-  /* 「更多」只在它不在末尾时才挪，避免无谓的重排 */
-  if (box.lastElementChild !== moreBtn) box.appendChild(moreBtn);
   /* 增删都靠 width 过渡推开邻居，不再跑 FLIP —— 那会强制同步布局，
      和 width 动画抢同一帧，表现就是一顿一顿的。 */
 }
@@ -1584,6 +1584,40 @@ function sortCommunityStage(stage){
 
 
 /* 分帧插入：每帧只放 2 张卡，避免刷新/加载时一次性布局+绘制 10 张大卡把主线程占死 */
+
+/* 把同一列表里的卡片按"自然高度相近"配对，让每行两张等高（CSS 栅格同一行 stretch），
+   这样短卡不会被拉出一大块留白，也不会把高矮悬殊的帖子排在同一行。 */
+function pairCardsByHeight(stage){
+  try{
+    if (!window.matchMedia || !window.matchMedia('(min-width:1181px)').matches) return;
+    const root = stage || document;
+    const list = root.querySelector('.post-list');
+    if (!list) return;
+    const cards = [...list.querySelectorAll(':scope > .post-card')];
+    if (cards.length < 3) return;
+    list.classList.add('v2-measuring');
+    const hs = new Map();
+    cards.forEach(c => hs.set(c, c.getBoundingClientRect().height));
+    list.classList.remove('v2-measuring');
+    const rem = cards.slice();
+    const out = [];
+    while (rem.length){
+      const a = rem.shift();
+      if (!rem.length){ out.push(a); break; }
+      let bi = 0, best = Infinity;
+      const lim = Math.min(rem.length, 8);
+      for (let i = 0; i < lim; i++){
+        const d = Math.abs(hs.get(rem[i]) - hs.get(a)) - i * 6;   // 邻近的略优先
+        if (d < best){ best = d; bi = i; }
+      }
+      const b = rem.splice(bi, 1)[0];
+      out.push(a, b);
+    }
+    out.forEach(c => list.appendChild(c));
+  }catch(e){}
+}
+window.pairCardsByHeight = pairCardsByHeight;
+
 function insertCardsChunked(list, htmls, per){
   per = per || 2;
   return new Promise(function(resolve){
@@ -1642,6 +1676,7 @@ async function loadMore(box){
     if(!list){ list=el('div','post-list'); stage.appendChild(list); }
     await insertCardsChunked(list, items.map((it,i)=>card(it, state.offset?0:i)));
     if (state.tab === 'community') sortCommunityStage(stage);
+    pairCardsByHeight(stage);
     state.offset+=items.length;
     state.forceRefresh = false;   /* 只在刷新那一次生效 */
     if(items.length<10) state.done=true;
@@ -9420,4 +9455,13 @@ window.renderGames = async function(box){
     sc.scrollTop += e.deltaY;
     e.preventDefault();
   }, { passive: false });
+})();
+
+/* 窗口宽度变化后重新按高度配对（防抖） */
+(function(){
+  let t = 0;
+  window.addEventListener('resize', function(){
+    clearTimeout(t);
+    t = setTimeout(function(){ try { if (typeof pairCardsByHeight === 'function') pairCardsByHeight(document); } catch(e){} }, 180);
+  });
 })();

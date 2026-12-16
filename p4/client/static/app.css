@@ -17734,3 +17734,16 @@ html.v2[data-theme] .post-card .pc-share{ margin-left:auto !important }
 html.v2[data-theme] .post-card .pc-foot .hbi{ font-size:14px !important }
 html.v2[data-theme="light"] .post-card .pc-title{ color:#111a28 !important }
 html.v2[data-theme="light"] .post-card .pc-desc{ color:#5b687c !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V27 · 「更多」移出滚动区常驻可见；卡片按高度配对（等高对齐不留白）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .chorus-wrap{ display:flex !important; align-items:center !important; gap:8px !important }
+html.v2 .chorus{ flex:1 1 auto !important; min-width:0 !important }
+html.v2[data-theme] .chorus-more{ flex:0 0 auto !important; margin:0 !important }
+html.v2[data-theme] .chorus-more:hover{ border-color:rgba(0,113,227,.35) !important }
+
+/* 测量自然高度时的样式 */
+html.v2 .post-list.v2-measuring{ align-items:start !important }
+html.v2 .post-list.v2-measuring .post-card{ height:auto !important }
