@@ -2943,7 +2943,7 @@ def handle_api(c, route, q):
                 out.append({
                     "id": tid,
                     "name": name,
-                    "pic": t.get("small_pic_url") or t.get("pic_url") or t.get("pic") or "",
+                    "pic": t.get("pic_url") or t.get("small_pic_url") or t.get("pic") or "",
                 })
 
         # 1) 订阅的分区（来自 banner，顺序就是用户自己的）

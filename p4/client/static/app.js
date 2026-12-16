@@ -427,6 +427,28 @@ function imgFallback(el){
     el.src = imgU(cands[next]);
     return;
   }
+  if (!cands.length){
+    /* 没给 data-src/data-full：没有可换的候选地址。
+       拿当前 src 去缓存重试一次，还是不行就立刻判失败并落首字占位，
+       否则会永远卡在 opacity:0 的空圈。 */
+    if (!el.dataset.retried){
+      el.dataset.retried = '1';
+      const orig = el.getAttribute('src') || '';
+      setTimeout(() => {
+        if (!el.isConnected || el.dataset.failed === '1') return;
+        if (!orig){ el.dataset.failed = '1'; el.classList.add('img-broken'); makePh(el); return; }
+        el.onload = () => { try { el.style.opacity = ''; } catch(e){} };
+        el.src = orig + (orig.includes('?') ? '&' : '?') + '_r=' + Date.now();
+      }, 600);
+      return;
+    }
+    el.dataset.failed = '1';
+    el.classList.add('img-broken');
+    el.removeAttribute('src');
+    try { el.style.opacity = ''; } catch(e){}
+    makePh(el);
+    return;
+  }
   /* 候选地址都试过了，但失败很可能是瞬时的（代理抖动、上游限流）。
      先别判死刑：等 1.2 秒用原地址再试一次，还不行才标记失效。
      这样偶发失败能自愈，用户不用重新打开面板。 */
@@ -445,8 +467,10 @@ function imgFallback(el){
   el.classList.add('img-broken');
   el.removeAttribute('src');
   try { el.style.opacity = ''; } catch(e){}
-  /* 分区选择面板里的图标：真拿不到图时，用分区名的首字占位，
-     否则只剩一个空圈，看不出是哪个分区。 */
+  makePh(el);
+}
+/* 分区图标彻底失败时，用分区名的首字占位，否则只剩一个空圈 */
+function makePh(el){
   const ring = el.closest && el.closest('.chorus-opt .ring, .chorus-item .ring');
   if (ring && !ring.querySelector('.ph-char')){
     const opt = ring.closest('.chorus-opt, .chorus-item');
@@ -1129,7 +1153,7 @@ function chorusItemEl(t){
   el.style.overflow = 'hidden';
   const pic = t.pic || t.pic_url || t.small_pic_url || '';
   el.innerHTML = '<span class="ring">' +
-    (pic ? '<img src="' + imgU(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc((t.name || '').slice(0, 1))) +
+    (pic ? '<img src="' + imgU(pic) + '" data-src="' + esc(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc((t.name || '').slice(0, 1))) +
     '</span><span class="name">' + esc(t.name || '') + '</span>';
   return el;
 }
@@ -1311,7 +1335,7 @@ async function openChorusPicker(){
         .filter(el => !el.classList.contains('v2-hide')).length;
       tip.textContent = searchResults
         ? '搜索结果 ' + searchResults.length + ' 个（点击即可添加/移除）'
-        : ('已选 ' + used + ' 个，分区栏显示 ' + shown + ' 个' + (shown < used ? '，其余在「更多」里' : '') + '（上限 ' + cap + '）');
+        : ('已选 ' + used + ' 个');
       tip.classList.toggle('full', !searchResults && used >= cap);
     }
     /* 搜索结果和全量列表共用同一套格子渲染 */
@@ -1322,7 +1346,7 @@ async function openChorusPicker(){
       const blocked = !on && !chorusFitsAll([...pickedTopics(), t]);
       return '<div class="chorus-opt' + (on ? ' on' : '') + (blocked ? ' blocked' : '') +
         '" data-cid="' + t.id + '" title="' + esc(t.name) + '">' +
-        '<span class="ring">' + ((t.pic||t.pic_url||t.small_pic_url) ? '<img src="' + imgU(t.pic||t.pic_url||t.small_pic_url) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc(t.name.slice(0,1))) + '</span>' +
+        '<span class="ring">' + ((t.pic||t.pic_url||t.small_pic_url) ? '<img src="' + imgU(t.pic||t.pic_url||t.small_pic_url) + '" data-src="' + esc(t.pic||t.pic_url||t.small_pic_url) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc(t.name.slice(0,1))) + '</span>' +
         '<span class="nm">' + esc(t.name) + '</span></div>';
     }).join('');
     body.querySelectorAll('.chorus-opt').forEach(el => el.onclick = () => {
