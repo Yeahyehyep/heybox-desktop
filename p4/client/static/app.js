@@ -722,7 +722,7 @@ async function loadAllTopics(){
       subs = arr(sd.topics).filter(t => t && t.id);
     } catch (e) { subs = []; }
     if (subs.length){
-      allTopics = subs.map(t => ({ id: String(t.id), name: String(t.name || ''), pic: t.pic || t.pic_url || t.small_pic_url || '' }));
+      allTopics = subs.map(t => ({ id: String(t.id), name: String(t.name || ''), pic: t.pic || t.pic_url || t.small_pic_url || '', alt: t.pic_alt || t.pic_url || '' }));
       chorusReady = true;
       return allTopics;
     }
@@ -749,7 +749,8 @@ async function loadAllTopics(){
     }).map(t => ({
       id: String(t.topic_id || t.id),
       name: String(t.name || t.topic_name || ''),
-      pic: t.pic_url || t.small_pic_url || t.icon || ''
+      pic: t.small_pic_url || t.pic_url || t.icon || '',
+      alt: t.pic_url || ''
     }));
     chorusReady = true;
   }catch(e){ console.warn('分区加载失败', e); }
@@ -1153,7 +1154,7 @@ function chorusItemEl(t){
   el.style.overflow = 'hidden';
   const pic = t.pic || t.pic_url || t.small_pic_url || '';
   el.innerHTML = '<span class="ring">' +
-    (pic ? '<img src="' + imgU(pic) + '" data-src="' + esc(pic) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc((t.name || '').slice(0, 1))) +
+    (pic ? '<img src="' + imgU(pic) + '" data-src="' + esc(pic) + '"' + (t.alt && t.alt !== pic ? ' data-full="' + esc(t.alt) + '"' : '') + ' loading="lazy" alt="" onerror="imgFallback(this)">' : esc((t.name || '').slice(0, 1))) +
     '</span><span class="name">' + esc(t.name || '') + '</span>';
   return el;
 }
@@ -1346,7 +1347,7 @@ async function openChorusPicker(){
       const blocked = !on && !chorusFitsAll([...pickedTopics(), t]);
       return '<div class="chorus-opt' + (on ? ' on' : '') + (blocked ? ' blocked' : '') +
         '" data-cid="' + t.id + '" title="' + esc(t.name) + '">' +
-        '<span class="ring">' + ((t.pic||t.pic_url||t.small_pic_url) ? '<img src="' + imgU(t.pic||t.pic_url||t.small_pic_url) + '" data-src="' + esc(t.pic||t.pic_url||t.small_pic_url) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : esc(t.name.slice(0,1))) + '</span>' +
+        '<span class="ring">' + ((t.pic||t.pic_url||t.small_pic_url) ? '<img src="' + imgU(t.pic||t.pic_url||t.small_pic_url) + '" data-src="' + esc(t.pic||t.pic_url||t.small_pic_url) + '"' + ((t.alt||t.pic_alt) && (t.alt||t.pic_alt) !== (t.pic||t.pic_url||t.small_pic_url) ? ' data-full="' + esc(t.alt||t.pic_alt) + '"' : '') + ' loading="lazy" alt="" onerror="imgFallback(this)">' : esc(t.name.slice(0,1))) + '</span>' +
         '<span class="nm">' + esc(t.name) + '</span></div>';
     }).join('');
     body.querySelectorAll('.chorus-opt').forEach(el => el.onclick = () => {
@@ -5919,6 +5920,8 @@ function bindViewer(root){
     const im = e.target.closest && e.target.closest('img[data-src]');
     if (!im || !im.dataset.src) return;
     if (im.closest('.viewer')) return;        // 查看器内部自己不处理
+    /* 分区图标（选择器/分区栏）只是选分区用的，点它不放大图片 */
+    if (im.closest('.chorus-opt, .chorus-item, .chorus-more, #chorus, #chorusModal')) return;
     e.stopPropagation();
     e.preventDefault();
     const scope = im.closest('.post-card') || im.closest('.panel-inner') || document;
