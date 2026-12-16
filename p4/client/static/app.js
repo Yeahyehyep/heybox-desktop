@@ -1330,7 +1330,10 @@ async function openChorusPicker(){
       if (freq[id]){
         removeTopicOrder(id);
       } else {
-        if (!chorusFitsAll([...pickedTopics(), t])){
+        const cand = allTopics.find(x => String(x.id) === String(id))
+          || (searchResults || []).find(x => String(x.id) === String(id))
+          || { id: String(id), name: ((el.querySelector('.nm') || {}).textContent || '') };
+        if (!chorusFitsAll([...pickedTopics(), cand])){
           toast('分区栏放不下了，先删掉一个再加');
           return;
         }
