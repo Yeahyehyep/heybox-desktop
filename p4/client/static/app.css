@@ -18055,3 +18055,61 @@ html.v2.v2-lg-refract[data-theme] #nav.v2-seg{
   -webkit-backdrop-filter: url(#lgNavRefract) blur(2.2px) saturate(180%) brightness(1.04) !important;
   backdrop-filter: url(#lgNavRefract) blur(2.2px) saturate(180%) brightness(1.04) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V37 · 顶栏右侧按钮（头像/主题/刷新/回顶/窗口三键）统一液态玻璃
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .v2-icon,
+html.v2[data-theme] #acct,
+html.v2[data-theme] .v2-win .tb-win{
+  background: linear-gradient(180deg, rgba(255,255,255,.82) 0%, rgba(255,255,255,.58) 55%, rgba(255,255,255,.68) 100%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(185%) brightness(1.04) !important;
+  backdrop-filter: blur(22px) saturate(185%) brightness(1.04) !important;
+  border: 1px solid rgba(255,255,255,.65) !important;
+  box-shadow: 0 8px 22px -12px rgba(15,30,60,.38), 0 0 0 .5px rgba(15,25,45,.08),
+              inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(0,0,0,.05) !important;
+  background-clip: padding-box !important;
+}
+html.v2[data-theme="dark"] .v2-icon,
+html.v2[data-theme="dark"] #acct,
+html.v2[data-theme="dark"] .v2-win .tb-win{
+  background: linear-gradient(180deg, rgba(52,56,72,.66) 0%, rgba(26,29,40,.58) 55%, rgba(30,34,46,.62) 100%) !important;
+  border-color: rgba(255,255,255,.12) !important;
+  box-shadow: 0 10px 26px -14px rgba(0,0,0,.75), 0 0 0 .5px rgba(255,255,255,.06),
+              inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.3) !important;
+}
+html.v2[data-theme="glass"] .v2-icon,
+html.v2[data-theme="glass"] #acct,
+html.v2[data-theme="glass"] .v2-win .tb-win{
+  background: linear-gradient(180deg, rgba(40,48,72,.50) 0%, rgba(18,24,40,.42) 55%, rgba(24,30,48,.46) 100%) !important;
+  border-color: rgba(255,255,255,.18) !important;
+  box-shadow: 0 10px 26px -14px rgba(0,0,0,.55), 0 0 0 .5px rgba(255,255,255,.08),
+              inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.25) !important;
+}
+/* 悬停：玻璃稍微变亮 */
+html.v2[data-theme="light"] .v2-icon:hover,
+html.v2[data-theme="light"] #acct:hover,
+html.v2[data-theme="light"] .v2-win .tb-win:hover{
+  background: linear-gradient(180deg, rgba(255,255,255,.94) 0%, rgba(255,255,255,.74) 100%) !important;
+}
+html.v2[data-theme="dark"] .v2-icon:hover,
+html.v2[data-theme="dark"] #acct:hover,
+html.v2[data-theme="dark"] .v2-win .tb-win:hover{
+  background: linear-gradient(180deg, rgba(72,78,98,.72) 0%, rgba(40,44,60,.64) 100%) !important;
+}
+html.v2[data-theme="glass"] .v2-icon:hover,
+html.v2[data-theme="glass"] #acct:hover,
+html.v2[data-theme="glass"] .v2-win .tb-win:hover{
+  background: linear-gradient(180deg, rgba(60,70,100,.60) 0%, rgba(28,36,58,.50) 100%) !important;
+}
+/* 窗口按钮悬停色恢复（放在玻璃 hover 之后，保持黄/绿/红） */
+html.v2[data-theme] #winMin:hover{
+  background: #febc2e !important; border-color: #febc2e !important; color: #2b2000 !important; box-shadow: none !important;
+}
+html.v2[data-theme] #winMax:hover{
+  background: #28c840 !important; border-color: #28c840 !important; color: #053a0f !important; box-shadow: none !important;
+}
+html.v2[data-theme] #winClose:hover{
+  background: #ff3b30 !important; border-color: #ff3b30 !important; color: #ffffff !important; box-shadow: none !important;
+}
