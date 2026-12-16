@@ -1080,7 +1080,7 @@ function trimChorus(){
   items.forEach(el => el.classList.remove('v2-hide'));
   const wrap = box.parentElement || box;
   const more = wrap.querySelector('#chorusMore');
-  const avail = wrap.clientWidth - (more ? more.offsetWidth + 10 : 0);
+  const avail = wrap.clientWidth - (more ? more.offsetWidth + 8 : 0);
   for (let i = items.length - 1; i >= 1; i--){
     if (box.scrollWidth <= avail + 2) break;
     items[i].classList.add('v2-hide');
@@ -1983,7 +1983,7 @@ async function openPost(id, fromEl){
             esc(s.text || '') + '</button>').join('') + '</span>'
       : '';
     /* richText 出来的 img src 可能已经是 /img?url=… 代理地址，别再包一层 */
-    const toSrc = u => /^\/img\?/.test(u) ? u : imgU(u);
+    const toSrc = u => /\/img\?url=/.test(u) ? u : imgU(u);
 
     const mediaHtml = gallery.length
       ? '<div class="pg-img">' +
@@ -5655,7 +5655,7 @@ document.addEventListener('mouseout', (ev) => {
 let vList=[], vIdx=0, vScale=1, vPanX=0, vPanY=0;
 const V_MAX = 8;                      /* 最大放大 8 倍，够看清原图细节 */
 /* 传进来的可能是原始外链，也可能是已经过 /img?url= 代理的地址，别再套一层 */
-const vSrc = u => /^\/img\?/.test(u) ? u : imgU(u);
+const vSrc = u => /\/img\?url=/.test(u) ? u : imgU(u);
 function applyVScale(){
   const im = $('#viewerImg');
   if (!im) return;
@@ -9266,13 +9266,27 @@ function bindLoginWall(root){
 
   /* 滚动收起大标题（HIG：Large title → compact） */
   if (sc){
-    let raf = 0;
+    let raf = 0, lastTop = sc.scrollTop;
     sc.addEventListener('scroll', () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        document.documentElement.classList.toggle('v2-scrolled', sc.scrollTop > 46);
+        const st = sc.scrollTop;
+        document.documentElement.classList.toggle('v2-scrolled', st > 46);
+        if (st > lastTop + 2 && st > 90){
+          document.documentElement.classList.add('v2-top-hide');
+        } else if (st < lastTop - 2 || st < 40){
+          document.documentElement.classList.remove('v2-top-hide');
+        }
+        lastTop = st;
       });
+    }, { passive: true });
+    /* 鼠标移到窗口顶部附近 → 顶栏浮现 */
+    document.addEventListener('mousemove', (e) => {
+      if (e.clientY <= 60){
+        const h = document.documentElement;
+        if (h.classList.contains('v2-top-hide')) h.classList.remove('v2-top-hide');
+      }
     }, { passive: true });
   }
 

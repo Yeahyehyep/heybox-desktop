@@ -17844,3 +17844,28 @@ html.v2[data-theme] .post-card .pc-foot{
 html.v2[data-theme] .post-card .pc-foot span{ display:inline-flex !important; align-items:center !important; gap:4px !important; line-height:1 !important }
 html.v2[data-theme] .post-card .pc-share{ margin-left:0 !important }
 html.v2[data-theme] .post-card .pc-foot .hbi{ font-size:13px !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V30 · 详情页图片二次包裹修复后仍会在 Tauri 生效；
+        等级牌文字居中；分区栏「更多」与分区间距一致；顶栏下滑隐藏
+   ═══════════════════════════════════════════════════════════════ */
+/* 分区栏：去掉旧规则 -7px 边距，wrap 间距=chorus 间距=8px，更多与分区同距 */
+html.v2[data-theme] .chorus{ margin:0 !important; padding:2px 0 4px !important }
+html.v2[data-theme] .chorus-wrap{ gap:8px !important }
+html.v2[data-theme] .chorus-more{ margin:0 !important }
+
+/* 等级牌文字垂直居中 */
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  height:16px !important; line-height:1 !important; padding:0 8px !important; box-sizing:border-box !important;
+}
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b{
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  height:16px !important; line-height:1 !important; font-size:9px !important;
+  position:relative !important; top:0 !important; transform:none !important; margin:0 !important;
+}
+
+/* 顶栏：下滑隐藏 / 上滑或鼠标靠近顶部出现 */
+html.v2 #topbar{ transition: transform .26s cubic-bezier(.32,.72,.28,1), opacity .2s ease !important; will-change: transform }
+html.v2.v2-top-hide #topbar{ transform: translateY(-130%); opacity: 0; pointer-events: none !important }
