@@ -47,14 +47,40 @@
       }catch(e){}
       return origFetch(u, opts);
     };
-    // 标题栏拖动：-webkit-app-region 在 WebView2 下不生效，改用 Tauri 的 startDragging
-    document.addEventListener('mousedown', function(e){
-      if (e.buttons !== 1 || e.button !== 0) return;
-      var t = e.target;
-      if (!t || !t.closest) return;
-      if (t.closest('button, a, input, textarea, select, .no-drag, [data-tauri-drag-region="false"]')) return;
-      var bar = t.closest('#titlebar, .topbar, .titlebar');
-      if (bar) { try { T('drag_window', {}); } catch(err){} }
-    });
+    // 标题栏拖动（阈值拖动）：顶栏任意位置都能拖，包括按钮——
+    // 按住移动 >5px 才开始拖窗口；没移动就是普通点击（按钮照常生效）
+    (function(){
+      var downX = 0, downY = 0, armed = false, dragging = false, isCtl = false;
+      document.addEventListener('mousedown', function(e){
+        if (e.button !== 0 || e.buttons !== 1) return;
+        var t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('input, textarea, select, .no-drag, [data-tauri-drag-region="false"]')) return;
+        var bar = t.closest('#titlebar, .topbar, .titlebar');
+        if (!bar) return;
+        downX = e.screenX; downY = e.screenY;
+        dragging = false;
+        isCtl = !!t.closest('button, a, [role="button"]');
+        if (isCtl){
+          armed = true;                       // 按钮上：先等移动
+        } else {
+          armed = false;                      // 空白/文字/图标上：立即拖
+          try { T('drag_window', {}); } catch(_){}
+        }
+      }, true);
+      document.addEventListener('mousemove', function(e){
+        if (!armed || dragging) return;
+        if (!(e.buttons & 1)) { armed = false; return; }
+        if (Math.abs(e.screenX - downX) + Math.abs(e.screenY - downY) > 5){
+          dragging = true; armed = false;
+          try { T('drag_window', {}); } catch(_){}
+        }
+      }, true);
+      document.addEventListener('mouseup', function(){ armed = false; }, true);
+      // 拖过窗口之后吞掉一次 click，避免松手误触按钮
+      document.addEventListener('click', function(e){
+        if (dragging){ dragging = false; e.stopPropagation(); e.preventDefault(); }
+      }, true);
+    })();
   }catch(e){}
 })();

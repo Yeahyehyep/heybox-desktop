@@ -17629,3 +17629,108 @@ html.v2 .v2-win .tb-win:hover,
 html.v2[data-theme="light"] .v2-win .tb-win:hover{
   box-shadow: none !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V26 · 分区栏（图标放大/对齐/横向滚动不截断）+ 推荐卡片布局重做
+   ═══════════════════════════════════════════════════════════════ */
+/* —— 分区栏 —— */
+html.v2 .chorus-wrap{ height:auto !important; padding:2px 0 12px !important; overflow:visible !important }
+html.v2 .chorus{
+  display:flex !important; flex-wrap:nowrap !important; align-items:center !important; gap:8px !important;
+  overflow-x:auto !important; overflow-y:hidden !important; padding:2px 2px 4px !important;
+  scrollbar-width:none; scroll-behavior:smooth;
+}
+html.v2 .chorus::-webkit-scrollbar{ height:0 !important; display:none !important }
+html.v2[data-theme] .chorus-item{
+  flex:0 0 auto !important; width:auto !important; height:40px !important; min-height:0 !important;
+  display:inline-flex !important; flex-direction:row !important; align-items:center !important; gap:8px !important;
+  padding:0 15px 0 7px !important; margin:0 !important; border-radius:20px !important; box-sizing:border-box !important;
+  background:var(--v2-card) !important; border:1px solid var(--v2-line) !important;
+  box-shadow:none !important; opacity:1 !important; filter:none !important;
+  transition:border-color .15s ease, background .15s ease !important;
+}
+html.v2[data-theme] .chorus-item .ring{
+  width:28px !important; height:28px !important; min-width:28px !important; border-radius:50% !important; flex:none !important;
+  display:flex !important; align-items:center !important; justify-content:center !important; overflow:hidden !important;
+  background:rgba(95,182,255,.14) !important; box-shadow:none !important; font-size:12px !important;
+}
+html.v2[data-theme] .chorus-item .ring img{
+  width:100% !important; height:100% !important; object-fit:cover !important; border-radius:50% !important; display:block !important;
+}
+html.v2[data-theme] .chorus-item .ring .hbi{ font-size:14px !important; line-height:1 !important }
+html.v2[data-theme] .chorus-item .spark-ic{ width:17px !important; height:17px !important; display:block !important; filter:none !important; animation:none !important }
+html.v2[data-theme] .chorus-item .name{
+  font-size:13px !important; line-height:1 !important; max-width:110px !important; color:var(--text-2) !important;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:0 !important; text-align:left !important;
+}
+html.v2[data-theme] .chorus-item.on{ background:rgba(0,113,227,.10) !important; border-color:rgba(0,113,227,.38) !important }
+html.v2[data-theme] .chorus-item.on .name{ color:#0069d9 !important; font-weight:600 !important }
+html.v2[data-theme="dark"] .chorus-item.on{ background:rgba(10,132,255,.22) !important; border-color:rgba(10,132,255,.5) !important }
+html.v2[data-theme="dark"] .chorus-item.on .name{ color:#8cc8ff !important }
+html.v2[data-theme="glass"] .chorus-item{ background:rgba(255,255,255,.09) !important; border-color:rgba(255,255,255,.18) !important }
+html.v2[data-theme="glass"] .chorus-item.on{ background:rgba(120,190,255,.26) !important; border-color:rgba(255,255,255,.36) !important }
+html.v2[data-theme="glass"] .chorus-item.on .name{ color:#fff !important }
+html.v2[data-theme] .chorus-more{
+  flex:0 0 auto !important; height:40px !important; padding:0 15px 0 7px !important; margin:0 !important;
+  display:inline-flex !important; flex-direction:row !important; align-items:center !important; gap:8px !important;
+  border-radius:20px !important; background:var(--v2-card) !important; border:1px solid var(--v2-line) !important;
+  box-shadow:none !important; opacity:1 !important; filter:none !important; color:var(--text-2) !important;
+}
+html.v2[data-theme] .chorus-more .mglyph{
+  width:28px !important; height:28px !important; border-radius:50% !important; background:rgba(95,182,255,.14) !important;
+  box-shadow:none !important; display:flex !important; align-items:center !important; justify-content:center !important;
+}
+html.v2[data-theme] .chorus-more .mglyph .ic{ width:15px !important; height:15px !important; stroke-width:2.2 !important; margin:0 !important }
+html.v2[data-theme] .chorus-more span{ font-size:13px !important; line-height:1 !important; color:var(--text-2) !important }
+html.v2[data-theme="glass"] .chorus-more{ background:rgba(255,255,255,.09) !important; border-color:rgba(255,255,255,.18) !important }
+
+/* —— 推荐卡片重做 —— */
+html.v2[data-theme] .post-list{ gap:18px !important; align-items:stretch !important }
+html.v2[data-theme] .post-card{
+  display:flex !important; flex-direction:column !important; height:100% !important; box-sizing:border-box !important;
+  background:var(--v2-card) !important; border:1px solid var(--v2-line) !important; border-radius:22px !important;
+  padding:18px 20px 12px !important; margin:0 !important; box-shadow:none !important;
+  transition:border-color .15s ease, transform .15s ease !important;
+}
+html.v2[data-theme="glass"] .post-card{ background:rgba(14,22,38,.86) !important }
+html.v2[data-theme] .post-card:hover{ border-color:rgba(0,113,227,.28) !important; box-shadow:none !important; transform:none !important }
+html.v2[data-theme] .post-card .pc-head{ display:flex !important; align-items:center !important; gap:9px !important; margin:0 0 12px !important; min-width:0 !important }
+html.v2[data-theme] .post-card .pc-avatar{ width:34px !important; height:34px !important; border-radius:50% !important; flex:none !important }
+html.v2[data-theme] .post-card .pc-author{ font-size:13.5px !important; font-weight:600 !important; color:var(--text) !important }
+html.v2[data-theme] .post-card .pc-time,
+html.v2[data-theme] .post-card .pc-ip,
+html.v2[data-theme] .post-card .pc-edited{ font-size:11.5px !important; color:var(--text-3) !important; opacity:1 !important }
+html.v2[data-theme] .post-card .pc-kind{ margin-left:auto; font-size:11px !important; padding:3px 10px !important; border-radius:999px !important; background:rgba(127,127,127,.10) !important; color:var(--text-2) !important }
+html.v2[data-theme] .post-card .pc-title{
+  margin:0 0 8px !important; font-size:17px !important; font-weight:700 !important; line-height:1.42 !important;
+  letter-spacing:-.2px !important; color:var(--text) !important;
+  display:-webkit-box; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical; overflow:hidden;
+}
+html.v2[data-theme] .post-card .pc-desc{
+  margin:0 0 12px !important; font-size:13.5px !important; line-height:1.62 !important; color:var(--text-2) !important;
+  display:-webkit-box; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical; overflow:hidden;
+}
+html.v2[data-theme] .post-card .pc-media{ margin:0 0 12px !important; border-radius:16px !important; overflow:hidden !important; gap:6px !important }
+html.v2[data-theme] .post-card .pc-media img{ border-radius:10px !important; display:block !important }
+html.v2[data-theme] .post-card .pc-media.one{ border-radius:16px !important }
+html.v2[data-theme] .post-card .pc-topics{ display:flex !important; flex-wrap:wrap !important; gap:6px !important; margin:0 0 10px !important }
+html.v2[data-theme] .post-card .pc-topic{
+  display:inline-flex !important; align-items:center !important; gap:5px !important; height:26px !important;
+  padding:0 11px 0 6px !important; border-radius:13px !important; box-sizing:border-box !important;
+  background:rgba(127,127,127,.08) !important; border:1px solid var(--v2-line) !important;
+  font-size:12px !important; color:var(--text-2) !important;
+}
+html.v2[data-theme] .post-card .pc-topic img{ width:16px !important; height:16px !important; border-radius:50% !important; margin:0 !important }
+html.v2[data-theme] .post-card .pc-topic-ph{ width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:9px; background:rgba(127,127,127,.15) }
+html.v2[data-theme] .post-card .pc-foot{
+  margin-top:auto !important; padding-top:11px !important; border-top:1px solid var(--v2-line) !important;
+  display:flex !important; align-items:center !important; gap:22px !important;
+  font-size:12.5px !important; color:var(--text-3) !important; opacity:1 !important;
+}
+html.v2[data-theme] .post-card .pc-foot span{ display:inline-flex !important; align-items:center !important; gap:5px !important; line-height:1 !important }
+html.v2[data-theme] .post-card .pc-foot b{ font-weight:500 !important }
+html.v2[data-theme] .post-card .pc-share{ margin-left:auto !important }
+html.v2[data-theme] .post-card .pc-foot .hbi{ font-size:14px !important }
+html.v2[data-theme="light"] .post-card .pc-title{ color:#111a28 !important }
+html.v2[data-theme="light"] .post-card .pc-desc{ color:#5b687c !important }

@@ -1137,10 +1137,9 @@ async function renderChorus(){
   await loadAllTopics();
   box.querySelectorAll('.chorus-skel').forEach(el => el.remove());
 
-  const MAX_SHOWN = chorusCapacity();
-
+  /* 不再按宽度截断分区：多了就横向滚动（chorus 自己 overflow-x:auto） */
   const all = pickedTopics();
-  const picked = all.slice(0, MAX_SHOWN);
+  const picked = all.slice(0, 60);
   const wantIds = picked.map(t => String(t.id));
 
   /* 保证「推荐」和「更多」两个锚点一直在 */
