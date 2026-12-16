@@ -18164,3 +18164,40 @@ html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b{ transform: translate
 html.v2[data-theme] .pa-tags .lv-bar > b,
 html.v2[data-theme] .ac-tags .lv-bar > b{ transform: translateY(-1px) !important }
 html.v2 .lv-bar > b{ transform: translateY(-1px) !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V40 · 新增分区：宽度 0 → 自然宽的 iOS 弹性展开动画（与 leaving 对称）
+        等级牌：所有场景统一几何（16px 高 / inline-flex 居中 / 9px 字），文字统一 -0.75px
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .chorus-item.entering{
+  width: 0 !important; min-width: 0 !important; max-width: 0 !important;
+  padding: 0 !important; margin: 0 !important;
+  border-width: 0 !important;
+  opacity: 0 !important; transform: scale(.92) !important;
+  overflow: hidden !important; white-space: nowrap; pointer-events: none;
+  transition: width .40s cubic-bezier(.34,1.32,.44,1), padding .40s cubic-bezier(.34,1.32,.44,1),
+              border-width .34s ease, opacity .26s ease, transform .40s cubic-bezier(.34,1.32,.44,1),
+              margin .40s cubic-bezier(.34,1.32,.44,1) !important;
+}
+html.v2[data-theme] .chorus-item.entering.entering-go{
+  width: var(--w, 80px) !important; max-width: none !important;
+  padding: 0 14px 0 6px !important;
+  border-width: 1px !important;
+  opacity: 1 !important; transform: none !important;
+}
+
+/* 等级牌统一几何 + 文字视觉居中（-0.75px） */
+html.v2 .lv-bar{
+  height: 16px !important; padding: 0 8px !important; line-height: 1 !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; vertical-align: middle !important;
+}
+html.v2 .lv-bar > b{
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  height: 16px !important; line-height: 1 !important; font-size: 9px !important; letter-spacing: 0 !important;
+  transform: translateY(-0.75px) !important; top: 0 !important; margin: 0 !important;
+}
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b,
+html.v2[data-theme] .pa-tags .lv-bar > b,
+html.v2[data-theme] .ac-tags .lv-bar > b{ transform: translateY(-0.75px) !important }

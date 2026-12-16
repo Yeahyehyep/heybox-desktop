@@ -1147,12 +1147,7 @@ function chorusItemEl(t){
   el.dataset.cid = String(t.id);
   el.dataset.cname = t.name || '';
   el.title = t.name || '';
-  /* 插入 DOM 之前就把起始态写死：width 0 + 无外边距 + 透明，
-     否则第一帧会以完整宽度闪一下，再缩回去展开。 */
-  el.style.width = '0px';
-  el.style.marginRight = '0px';
-  el.style.opacity = '0';
-  el.style.overflow = 'hidden';
+  /* 起始态交给 .entering 的 CSS（宽度 auto!important 会压过内联 width，所以不能再写内联） */
   const pic = t.pic || t.pic_url || t.small_pic_url || '';
   el.innerHTML = '<span class="ring">' +
     (pic ? '<img src="' + imgU(pic) + '" data-src="' + esc(pic) + '"' + (t.alt && t.alt !== pic ? ' data-full="' + esc(t.alt) + '"' : '') + ' loading="lazy" alt="" onerror="imgFallback(this)">' : esc((t.name || '').slice(0, 1))) +
@@ -1160,15 +1155,21 @@ function chorusItemEl(t){
   return el;
 }
 
-/* 展开：width 0→70、margin 0→16 一起过渡，和 .leaving 完全对称 */
+/* 进场：先量自然宽度 → 落到 width:0 起点 → 下一帧弹性展开到 var(--w)（iOS 风格） */
 function growChorusItem(el){
-  requestAnimationFrame(() => {
-    el.style.transition = 'width .28s var(--ease-out),margin .28s var(--ease-out),opacity .2s var(--ease-out)';
-    el.style.width = '64px';
-    el.style.marginRight = '12px';
-    el.style.opacity = '';
-    el.style.overflow = '';
-  });
+  try{
+    const w = Math.round(el.getBoundingClientRect().width) || 80;
+    el.style.setProperty('--w', w + 'px');
+    el.classList.add('entering');
+    void el.offsetWidth;                       /* 先把起点态落下去（同一帧内，不会闪） */
+    requestAnimationFrame(() => {
+      el.classList.add('entering-go');
+      setTimeout(() => {
+        el.classList.remove('entering', 'entering-go');
+        el.style.removeProperty('--w');
+      }, 420);
+    });
+  }catch(e){}
 }
 
 /* 分区栏能放几个：一格 64 + 间距 12，推荐和「更多」各占一格。
