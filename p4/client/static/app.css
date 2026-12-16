@@ -18113,3 +18113,12 @@ html.v2[data-theme] #winMax:hover{
 html.v2[data-theme] #winClose:hover{
   background: #ff3b30 !important; border-color: #ff3b30 !important; color: #ffffff !important; box-shadow: none !important;
 }
+
+
+/* V38 · 关闭按钮悬停/按下时图标颜色固定为深色（不再变白），避免红底白叉 */
+html.v2[data-theme] #winClose:hover,
+html.v2[data-theme] #winClose:active,
+html.v2[data-theme] .v2-win .tb-win.close:hover,
+html.v2[data-theme] .v2-win .tb-win.close:active{
+  color: #141414 !important;
+}
