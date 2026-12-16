@@ -18232,3 +18232,32 @@ html.v2[data-theme] .chorus-item.v2-collapse.v2-collapse-go{
   width: 0 !important; padding: 0 !important; margin-right: -8px !important;
   border-width: 0 !important; opacity: 0 !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V44 · 等级牌文字居中改为「整数行盒」方案：去掉小数 translate（-0.75/-0.55px），
+        改为 block 行高 16px 容器居中（整数布局，同等级在任意行高位置渲染一致），
+        末位 1/7 平顶字再补 0.5px
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .lv-bar > b,
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b,
+html.v2[data-theme] .pa-tags .lv-bar > b,
+html.v2[data-theme] .ac-tags .lv-bar > b,
+html.v2 .uh-card .uh-line .lv-bar b{
+  display: block !important;
+  height: 16px !important;
+  line-height: 16px !important;
+  font-size: 9px !important;
+  letter-spacing: 0 !important;
+  position: relative !important;
+  top: 0 !important;
+  margin: 0 !important;
+  transform: none !important;
+}
+html.v2 .lv-bar.lv-flat > b,
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar.lv-flat > b,
+html.v2[data-theme] .pa-tags .lv-bar.lv-flat > b,
+html.v2[data-theme] .ac-tags .lv-bar.lv-flat > b,
+html.v2 .uh-card .uh-line .lv-bar.lv-flat b{
+  transform: translateY(.5px) !important;
+}
