@@ -9625,3 +9625,119 @@ window.renderGames = async function(box){
     }, 180);
   });
 })();
+
+/* ═══════════════════════════════════════════════════════════════
+   V33 · iOS 26 Liquid Glass：为 #nav 生成圆角矩形法线位移图 + SVG 折射滤镜；
+         任何直接往 .post-list 塞卡片的页面（关注/搜索/我的发布…）自动补瀑布流
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  if (!document.documentElement.classList.contains('v2')) return;
+  const nav = document.getElementById('nav');
+  if (!nav) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const FID = 'lgNavRefract';
+  try {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;';
+    const defs = document.createElementNS(NS, 'defs');
+    const filter = document.createElementNS(NS, 'filter');
+    filter.setAttribute('id', FID);
+    filter.setAttribute('filterUnits', 'userSpaceOnUse');
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+    const feImg = document.createElementNS(NS, 'feImage');
+    feImg.setAttribute('preserveAspectRatio', 'none');
+    feImg.setAttribute('result', 'map');
+    const feDisp = document.createElementNS(NS, 'feDisplacementMap');
+    feDisp.setAttribute('in', 'SourceGraphic');
+    feDisp.setAttribute('in2', 'map');
+    feDisp.setAttribute('xChannelSelector', 'R');
+    feDisp.setAttribute('yChannelSelector', 'G');
+    filter.appendChild(feImg); filter.appendChild(feDisp);
+    defs.appendChild(filter); svg.appendChild(defs);
+    document.body.appendChild(svg);
+
+    const SCALE = 14;
+    function buildMap(w, h, radius){
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      const d = img.data;
+      const band = Math.min(24, h * 0.55);
+      const cx = w / 2, cy = h / 2;
+      const ix0 = w / 2 - radius, iy0 = h / 2 - radius;
+      for (let y = 0; y < h; y++){
+        for (let x = 0; x < w; x++){
+          const px = x + .5 - cx, py = y + .5 - cy;
+          const qx = Math.abs(px) - ix0, qy = Math.abs(py) - iy0;
+          const ax = Math.max(qx, 0), ay = Math.max(qy, 0);
+          const sd = Math.min(Math.max(qx, qy), 0) + Math.hypot(ax, ay) - radius;
+          let nx = 0, ny = 0;
+          if (ax > 0 || ay > 0){
+            const l = Math.hypot(ax, ay) || 1;
+            nx = (ax / l) * (px < 0 ? -1 : 1);
+            ny = (ay / l) * (py < 0 ? -1 : 1);
+          } else if (qx > qy){ nx = px < 0 ? -1 : 1; }
+          else { ny = py < 0 ? -1 : 1; }
+          let t = 1 - (-sd) / band;
+          if (t < 0) t = 0; else if (t > 1) t = 1;
+          const k = t * t * (3 - 2 * t);
+          const dx = -nx * k, dy = -ny * k;     /* 向内折射（透镜） */
+          const i = (y * w + x) * 4;
+          d[i]     = Math.round(127.5 + dx * 127.5);
+          d[i + 1] = Math.round(127.5 + dy * 127.5);
+          d[i + 2] = 128;
+          d[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return c.toDataURL('image/png');
+    }
+    let lastKey = '';
+    function refresh(){
+      const r = nav.getBoundingClientRect();
+      const w = Math.max(60, Math.round(r.width));
+      const h = Math.max(24, Math.round(r.height));
+      const key = w + 'x' + h;
+      if (key === lastKey) return;
+      lastKey = key;
+      filter.setAttribute('x', '0'); filter.setAttribute('y', '0');
+      filter.setAttribute('width', String(w)); filter.setAttribute('height', String(h));
+      feImg.setAttribute('width', String(w)); feImg.setAttribute('height', String(h));
+      feImg.setAttributeNS('http://www.w3.org/1999/xlink', 'href', buildMap(w, h, h / 2));
+      feDisp.setAttribute('scale', String(SCALE));
+      document.documentElement.classList.add('v2-lg-refract');
+    }
+    refresh();
+    try { new ResizeObserver(function(){ refresh(); }).observe(nav); } catch(e){}
+  } catch(e){}
+})();
+
+/* 自动瀑布流：关注页 / 搜索结果 / 我的发布 等直接塞 <div class="post-list">…卡…</div> 的地方，
+   检测到有「直接子卡片、还没分列」就调用 layoutMasonry 分到两列（避免被 flex 行挤成一条）。 */
+(function(){
+  function needsLayout(){
+    const lists = document.querySelectorAll('.post-list');
+    for (const l of lists){
+      if (l.querySelector(':scope > .m-col')) continue;
+      if (l.querySelector(':scope > .post-card')) return true;
+    }
+    return false;
+  }
+  let t = 0;
+  function run(){
+    if (typeof layoutMasonry !== 'function') return;
+    if (!needsLayout()) return;
+    try { layoutMasonry(document); } catch(e){}
+  }
+  try {
+    const obs = new MutationObserver(function(){
+      clearTimeout(t);
+      t = setTimeout(run, 70);
+    });
+    const stage = document.getElementById('stage');
+    if (stage) obs.observe(stage, { childList: true, subtree: true });
+  } catch(e){}
+})();

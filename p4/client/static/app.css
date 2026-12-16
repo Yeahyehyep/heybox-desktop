@@ -17970,3 +17970,88 @@ html.v2[data-theme="glass"] #v2Top{
   -webkit-backdrop-filter: blur(18px) saturate(170%) !important;
   backdrop-filter: blur(18px) saturate(170%) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V33 · iOS 26 Liquid Glass 导航（折射/镜面边/高光）；
+        .post-list 瀑布流样式仅限 data-masonry=1（修复关注页卡片被挤成一条）；
+        去掉导航分隔线；等级牌文字回正居中
+   ═══════════════════════════════════════════════════════════════ */
+/* A. 瀑布流样式只作用于 [data-masonry="1"]；其它 post-list 回默认两列栅格 */
+@media (min-width:1181px){
+  html.v2[data-theme] .post-list{
+    display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    flex-direction:initial !important; gap:16px !important; align-items:start !important;
+  }
+  html.v2[data-theme] .post-list[data-masonry="1"]{
+    display:flex !important; flex-direction:row !important; align-items:flex-start !important; gap:18px !important;
+  }
+  html.v2[data-theme] .post-list[data-masonry="1"] > .m-col{
+    flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:18px;
+  }
+  html.v2[data-theme] .post-list[data-masonry="1"] .post-card{ height:auto !important; align-self:auto !important }
+  html.v2[data-theme] .post-list[data-masonry="1"] > .post-card{ height:auto !important }
+}
+
+/* B. 去掉「游戏库 | 收藏」之间的竖线 */
+html.v2 .v2-navsep{ display:none !important }
+
+/* C. 等级牌文字垂直居中（测量得 ink 偏高 → translateY(-0.5px)） */
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b{ transform: translateY(-0.5px) !important }
+html.v2[data-theme] .pa-tags .lv-bar > b,
+html.v2[data-theme] .ac-tags .lv-bar > b{ transform: translateY(-0.5px) !important }
+
+/* D. iOS 26 液态玻璃导航：分层渐变底 + 镜面渐变描边(::after) + 内外高光 */
+html.v2[data-theme="light"] #nav.v2-seg{
+  background: linear-gradient(180deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.56) 55%, rgba(255,255,255,.64) 100%) !important;
+  border: 0 !important;
+  box-shadow: 0 12px 30px -14px rgba(15,30,60,.38), 0 0 0 .5px rgba(15,25,45,.10),
+              inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(0,0,0,.05) !important;
+}
+html.v2[data-theme="dark"] #nav.v2-seg{
+  background: linear-gradient(180deg, rgba(48,52,68,.66) 0%, rgba(26,29,40,.60) 55%, rgba(30,34,46,.62) 100%) !important;
+  border: 0 !important;
+  box-shadow: 0 14px 34px -16px rgba(0,0,0,.75), 0 0 0 .5px rgba(255,255,255,.08),
+              inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.3) !important;
+}
+html.v2[data-theme="glass"] #nav.v2-seg{
+  background: linear-gradient(180deg, rgba(40,48,72,.52) 0%, rgba(18,24,40,.44) 55%, rgba(24,30,48,.46) 100%) !important;
+  border: 0 !important;
+  box-shadow: 0 14px 34px -16px rgba(0,0,0,.55), 0 0 0 .5px rgba(255,255,255,.12),
+              inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.25) !important;
+}
+/* 镜面高光描边 */
+html.v2[data-theme] #nav.v2-seg{ position: relative }
+html.v2[data-theme] #nav.v2-seg::after{
+  content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; z-index:3;
+  background: linear-gradient(165deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.28) 22%, rgba(255,255,255,0) 44%, rgba(255,255,255,0) 60%, rgba(255,255,255,.20) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+html.v2[data-theme="dark"] #nav.v2-seg::after{
+  background: linear-gradient(165deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.08) 26%, rgba(255,255,255,0) 52%, rgba(255,255,255,.14) 100%);
+}
+html.v2[data-theme="glass"] #nav.v2-seg::after{
+  background: linear-gradient(165deg, rgba(255,255,255,.5) 0%, rgba(255,255,255,.12) 26%, rgba(255,255,255,0) 52%, rgba(255,255,255,.16) 100%);
+}
+
+/* E. 折射增强（Chromium/WebView2）：挂上 JS 生成的位移图滤镜 */
+html.v2.v2-lg-refract[data-theme] #nav.v2-seg{
+  -webkit-backdrop-filter: url(#lgNavRefract) blur(1.6px) saturate(180%) brightness(1.04) !important;
+  backdrop-filter: url(#lgNavRefract) blur(1.6px) saturate(180%) brightness(1.04) !important;
+}
+
+
+/* V33b · 玻璃再亮一点、模糊稍强，压在花哨图片上更清晰 */
+html.v2[data-theme="light"] #nav.v2-seg{
+  background: linear-gradient(180deg, rgba(255,255,255,.86) 0%, rgba(255,255,255,.64) 55%, rgba(255,255,255,.72) 100%) !important;
+}
+html.v2[data-theme="dark"] #nav.v2-seg{
+  background: linear-gradient(180deg, rgba(48,52,68,.72) 0%, rgba(26,29,40,.66) 55%, rgba(30,34,46,.68) 100%) !important;
+}
+html.v2.v2-lg-refract[data-theme] #nav.v2-seg{
+  -webkit-backdrop-filter: url(#lgNavRefract) blur(2.2px) saturate(180%) brightness(1.04) !important;
+  backdrop-filter: url(#lgNavRefract) blur(2.2px) saturate(180%) brightness(1.04) !important;
+}
