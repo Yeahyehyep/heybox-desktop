@@ -17784,3 +17784,63 @@ html.v2[data-theme="dark"] .chorus-more:hover{ border-color:rgba(140,200,255,.45
 
 /* V28b：分区裁剪用的隐藏类（普通 inline display 会被 CSS !important 的 inline-flex 盖掉） */
 html.v2 .chorus-item.v2-hide{ display: none !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V29 · 分区栏对齐 + 更多紧贴；卡片作者徽章对齐；标签与互动同一行（去横线）
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 分区栏：更多紧跟最后一个可见分区（chorus 不再撑满） */
+html.v2 .chorus-wrap{ justify-content:flex-start !important; gap:8px !important; align-items:center !important }
+html.v2 .chorus{ flex:0 1 auto !important; width:auto !important; min-width:0 !important }
+html.v2[data-theme] .chorus-item{ align-items:center !important; line-height:1 !important }
+html.v2[data-theme] .chorus-item .ring{ display:flex !important; align-items:center !important; justify-content:center !important; line-height:1 !important }
+html.v2[data-theme] .chorus-item .name{
+  display:inline-flex !important; align-items:center !important; height:26px !important; line-height:26px !important;
+  margin:0 !important; padding:0 !important; vertical-align:middle !important;
+}
+html.v2[data-theme] .chorus-more{ display:inline-flex !important; align-items:center !important; line-height:1 !important }
+html.v2[data-theme] .chorus-more span{ display:inline-flex !important; align-items:center !important; height:26px !important; line-height:26px !important }
+
+/* 2) 卡片头：作者名 / 徽章 / 等级牌 垂直居中对齐 */
+html.v2[data-theme] .post-card{ padding:16px 18px 14px !important }
+html.v2[data-theme] .post-card .pc-head{ align-items:center !important; gap:8px !important; margin:0 0 11px !important }
+html.v2[data-theme] .post-card .pc-author{
+  display:inline-flex !important; align-items:center !important; height:22px !important; line-height:22px !important;
+  font-size:13.5px !important; padding:0 !important;
+}
+html.v2[data-theme] .post-card .pc-author-tags{
+  display:inline-flex !important; align-items:center !important; height:22px !important; margin:0 !important; gap:4px !important;
+}
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar{
+  height:16px !important; line-height:16px !important; vertical-align:middle !important; margin:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+}
+html.v2[data-theme] .post-card .pc-author-tags .pc-cert{ width:16px !important; height:16px !important; display:block !important }
+html.v2[data-theme] .post-card .pc-time,
+html.v2[data-theme] .post-card .pc-edited,
+html.v2[data-theme] .post-card .pc-ip{
+  display:inline-flex !important; align-items:center !important; height:22px !important; line-height:22px !important;
+}
+html.v2[data-theme] .post-card .pc-kind{
+  margin-left:auto !important; display:inline-flex !important; align-items:center !important;
+  height:22px !important; line-height:22px !important; padding:0 10px !important;
+}
+
+/* 3) 底部一行：分区标签（左）+ 点赞/收藏/评论/分享（右），去掉标签下的横线 */
+html.v2[data-theme] .post-card .pc-bottom{
+  display:flex !important; align-items:center !important; justify-content:space-between !important;
+  gap:12px !important; margin-top:12px !important; min-height:28px !important;
+}
+html.v2[data-theme] .post-card .pc-topics{
+  margin:0 !important; flex:1 1 auto !important; min-width:0 !important;
+  display:flex !important; flex-wrap:wrap !important; gap:6px !important; align-items:center !important;
+}
+html.v2[data-theme] .post-card .pc-topics:empty{ visibility:hidden; height:0 !important; width:0 !important; flex:none !important }
+html.v2[data-theme] .post-card .pc-foot{
+  margin:0 0 0 auto !important; padding:0 !important; border:0 !important; flex:none !important;
+  display:flex !important; align-items:center !important; gap:14px !important;
+  font-size:12.5px !important; color:var(--text-3) !important; opacity:1 !important;
+}
+html.v2[data-theme] .post-card .pc-foot span{ display:inline-flex !important; align-items:center !important; gap:4px !important; line-height:1 !important }
+html.v2[data-theme] .post-card .pc-share{ margin-left:0 !important }
+html.v2[data-theme] .post-card .pc-foot .hbi{ font-size:13px !important }

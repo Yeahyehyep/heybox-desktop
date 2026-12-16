@@ -635,6 +635,7 @@ function card(it, idx=0){
     <h2 class="pc-title">${emojiText(hlText(it.title||it.description||'无标题'))}</h2>
     ${it.title&&it.description?`<div class="pc-desc">${emojiText(hlText(it.description))}</div>`:''}
     ${mediaHtml(it)}
+    <div class="pc-bottom">
     ${topics.length?`<div class="pc-topics">${topics.map(t=>{
       const pic = t.pic || t.pic_url || t.small_pic_url || TOPIC_ICONS[t.name] || '';
       return `<span class="pc-topic" data-topic="${t.topic_id||''}" data-tname="${esc(t.name)}">` +
@@ -642,9 +643,10 @@ function card(it, idx=0){
           ? `<img src="${imgU(pic)}" loading="lazy" alt="" onerror="imgFallback(this)">`
           : `<i class="pc-topic-ph">${esc((t.name || '·').slice(0, 1))}</i>`) +
         esc(t.name) + `</span>`;
-    }).join('')}</div>`:''}
+    }).join('')}</div>`:'<div class="pc-topics"></div>'}
     <div class="pc-foot">
       <span class="pc-like" data-like="${esc(String(it.linkid||it.link_id||''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${it.link_award_num||0}</b></span><span class="pc-fav" data-fav="${esc(String(it.linkid||it.link_id||''))}" data-n="${Number(it.favour_count)||0}"><i class="hbi hbi-star">&#xE9F2;</i> <b>${it.favour_count||0}</b></span><span class="pc-stat"><i class="hbi hbi-comment">&#xE970;</i> ${it.comment_num||0}</span>${it.share_url?`<span class="pc-share" data-share="${esc(it.share_url)}" title="复制分享链接"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>`:''}
+    </div>
     </div>
   </article>`;
 }
@@ -1076,8 +1078,11 @@ function trimChorus(){
   const items = [...box.querySelectorAll('.chorus-item')];
   if (!items.length) return;
   items.forEach(el => el.classList.remove('v2-hide'));
+  const wrap = box.parentElement || box;
+  const more = wrap.querySelector('#chorusMore');
+  const avail = wrap.clientWidth - (more ? more.offsetWidth + 10 : 0);
   for (let i = items.length - 1; i >= 1; i--){
-    if (box.scrollWidth <= box.clientWidth + 2) break;
+    if (box.scrollWidth <= avail + 2) break;
     items[i].classList.add('v2-hide');
   }
 }
