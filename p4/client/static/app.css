@@ -18210,7 +18210,8 @@ html.v2 .lv-bar.lv-flat > b,
 html.v2[data-theme] .post-card .pc-author-tags .lv-bar.lv-flat > b,
 html.v2[data-theme] .pa-tags .lv-bar.lv-flat > b,
 html.v2[data-theme] .ac-tags .lv-bar.lv-flat > b{
-  transform: translateY(-0.4px) !important;
+  /* 实测：-0.4 会因像素对齐掉一整行变低，-0.55 时 1/7 与其它数字墨迹落在同一行 36..41 */
+  transform: translateY(-0.55px) !important;
 }
 
 
