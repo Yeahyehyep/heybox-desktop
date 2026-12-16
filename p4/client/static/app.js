@@ -1100,7 +1100,8 @@ function bindChorusItem(el){
 function trimChorus(){
   const box = document.querySelector('#chorus');
   if (!box) return;
-  const items = [...box.querySelectorAll('.chorus-item')];
+  /* 正在播退出动画的 chip 不参与裁剪（否则会被 v2-hide 直接 display:none，动画就没了） */
+  const items = [...box.querySelectorAll('.chorus-item:not(.leaving)')];
   if (!items.length) return;
   items.forEach(el => el.classList.remove('v2-hide'));
   const wrap = box.parentElement || box;
@@ -1266,8 +1267,13 @@ async function renderChorus(){
   cur.forEach((el, cid) => {
     if (wantIds.includes(cid)) return;
     if (el.classList.contains('leaving')) return;
+    /* 记下当前宽度做起点 → 宽度收到 0 的 iOS 风格退出动画 */
+    const w = Math.round(el.getBoundingClientRect().width || 80);
+    el.style.setProperty('--w', w + 'px');
     el.classList.add('leaving');
-    setTimeout(() => el.remove(), 280);
+    void el.offsetWidth;
+    requestAnimationFrame(() => el.classList.add('leaving-go'));
+    setTimeout(() => { el.remove(); try { trimChorus(); } catch(e){} }, 360);
   });
 
   /* 2) 只处理新增：已存在的分区一律不动。

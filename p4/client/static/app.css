@@ -18122,3 +18122,45 @@ html.v2[data-theme] .v2-win .tb-win.close:hover,
 html.v2[data-theme] .v2-win .tb-win.close:active{
   color: #141414 !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V39 · 分区移除 iOS 风过渡动画；大标题滚动不再缩小；等级牌文字统一再上移
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 移除分区：宽度收 0 + 淡出 + 轻缩，后面的 chip 平滑补位 */
+html.v2[data-theme] .chorus-item.leaving{
+  width: var(--w, 80px) !important;
+  min-width: 0 !important; max-width: none !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  white-space: nowrap;
+  opacity: 1 !important;
+  transform: none !important;
+  margin: 0 !important;
+  padding: 0 14px 0 6px !important;
+  border-width: 1px !important;
+  transition: width .34s cubic-bezier(.32,.72,.28,1), padding .34s cubic-bezier(.32,.72,.28,1),
+              margin .34s cubic-bezier(.32,.72,.28,1), border-width .34s ease,
+              opacity .24s ease, transform .34s cubic-bezier(.32,.72,.28,1) !important;
+}
+html.v2[data-theme] .chorus-item.leaving.leaving-go{
+  width: 0 !important;
+  opacity: 0 !important;
+  padding-left: 0 !important; padding-right: 0 !important;
+  margin-right: -8px !important;
+  border-width: 0 !important;
+  transform: scale(.92) !important;
+}
+html.v2[data-theme] .chorus-item.leaving .name,
+html.v2[data-theme] .chorus-item.leaving .ring{ opacity: .85 !important }
+
+/* 2) 大标题（推荐/关注/其他页）滚动不再缩小 */
+html.v2.v2-scrolled .content-head{ padding:12px 0 8px !important }
+html.v2.v2-scrolled .content-head h1{ font-size:34px !important; letter-spacing:-.8px !important }
+html.v2 .content-head h1{ transition:none !important }
+
+/* 3) 等级牌文字：再上移 0.5px（总 -1px），视觉居中 */
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b{ transform: translateY(-1px) !important }
+html.v2[data-theme] .pa-tags .lv-bar > b,
+html.v2[data-theme] .ac-tags .lv-bar > b{ transform: translateY(-1px) !important }
+html.v2 .lv-bar > b{ transform: translateY(-1px) !important }
