@@ -18261,3 +18261,30 @@ html.v2[data-theme] .ac-tags .lv-bar.lv-flat > b,
 html.v2 .uh-card .uh-line .lv-bar.lv-flat b{
   transform: translateY(.5px) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V45 · 等级牌文字：行高统一 15px（整数），取消 lv-flat 的 +0.5px 下移；
+        实测 12 个等级墨迹都落在同一行（36..41），不再有靠下/靠上的差异
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .lv-bar > b,
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b,
+html.v2[data-theme] .pa-tags .lv-bar > b,
+html.v2[data-theme] .ac-tags .lv-bar > b,
+html.v2 .uh-card .uh-line .lv-bar b{
+  display: block !important;
+  height: 16px !important;
+  line-height: 15px !important;   /* 16 → 15：整行上移 0.5px，落在正中 */
+  font-size: 9px !important;
+  transform: none !important;
+  position: relative !important;
+  top: 0 !important;
+  margin: 0 !important;
+}
+html.v2 .lv-bar.lv-flat > b,
+html.v2[data-theme] .post-card .pc-author-tags .lv-bar.lv-flat > b,
+html.v2[data-theme] .pa-tags .lv-bar.lv-flat > b,
+html.v2[data-theme] .ac-tags .lv-bar.lv-flat > b,
+html.v2 .uh-card .uh-line .lv-bar.lv-flat b{
+  transform: none !important;     /* 取消之前误加的 +0.5px 下移 */
+}
