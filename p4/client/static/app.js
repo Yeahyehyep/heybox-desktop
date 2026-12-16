@@ -1080,10 +1080,25 @@ function trimChorus(){
   items.forEach(el => el.classList.remove('v2-hide'));
   const wrap = box.parentElement || box;
   const more = wrap.querySelector('#chorusMore');
-  const avail = wrap.clientWidth - (more ? more.offsetWidth + 8 : 0);
+  const badge = more && more.querySelector('.cm-n');
+  if (badge){ badge.textContent = ''; badge.classList.remove('on'); }
+  const fit = () => box.scrollWidth <= (wrap.clientWidth - (more ? more.offsetWidth + 8 : 0)) + 2;
+  const apply = () => {
+    const n = items.filter(el => el.classList.contains('v2-hide')).length;
+    if (badge){ badge.textContent = n ? String(n) : ''; badge.classList.toggle('on', n > 0); }
+    if (more) more.title = n ? ('还有 ' + n + ' 个分区，点开可选择') : '更多分区';
+  };
   for (let i = items.length - 1; i >= 1; i--){
-    if (box.scrollWidth <= avail + 2) break;
+    if (fit()) break;
     items[i].classList.add('v2-hide');
+  }
+  apply();
+  /* 徽标会占宽度，必要时再收一个 */
+  for (let k = 0; k < 4 && !fit(); k++){
+    for (let i = items.length - 1; i >= 1; i--){
+      if (!items[i].classList.contains('v2-hide')){ items[i].classList.add('v2-hide'); break; }
+    }
+    apply();
   }
 }
 window.trimChorus = trimChorus;
@@ -1186,7 +1201,7 @@ async function renderChorus(){
     moreBtn.className = 'chorus-more';
     moreBtn.id = 'chorusMore';
     moreBtn.title = '更多分区';
-    moreBtn.innerHTML = '<span class="mglyph"><svg class="ic"><use href="#i-grid"/></svg></span><span>更多</span>';
+    moreBtn.innerHTML = '<span class="mglyph"><svg class="ic"><use href="#i-grid"/></svg></span><span>更多</span><span class="cm-n"></span>';
   }
   if (moreBtn.parentElement !== wrapEl) wrapEl.appendChild(moreBtn);
   bindChorusMore(moreBtn);
@@ -1268,9 +1283,11 @@ async function openChorusPicker(){
   const draw = () => {
     const used = pickedTopics().length;
     if (tip){
+      const shown = [...document.querySelectorAll('#chorus .chorus-item[data-cid]')]
+        .filter(el => !el.classList.contains('v2-hide')).length;
       tip.textContent = searchResults
         ? '搜索结果 ' + searchResults.length + ' 个（点击即可添加/移除）'
-        : '分区栏最多显示 ' + cap + ' 个（当前 ' + used + '/' + cap + '）';
+        : ('已选 ' + used + ' 个，分区栏显示 ' + shown + ' 个' + (shown < used ? '，其余在「更多」里' : '') + '（上限 ' + cap + '）');
       tip.classList.toggle('full', !searchResults && used >= cap);
     }
     /* 搜索结果和全量列表共用同一套格子渲染 */
@@ -9266,28 +9283,44 @@ function bindLoginWall(root){
 
   /* 滚动收起大标题（HIG：Large title → compact） */
   if (sc){
-    let raf = 0, lastTop = sc.scrollTop;
+    let raf = 0, lastTop = sc.scrollTop, hoverReveal = false;
     sc.addEventListener('scroll', () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         const st = sc.scrollTop;
-        document.documentElement.classList.toggle('v2-scrolled', st > 46);
-        if (st > lastTop + 2 && st > 90){
-          document.documentElement.classList.add('v2-top-hide');
-        } else if (st < lastTop - 2 || st < 40){
-          document.documentElement.classList.remove('v2-top-hide');
+        const h = document.documentElement;
+        h.classList.toggle('v2-scrolled', st > 46);
+        if (st > lastTop + 1 && st > 12){
+          h.classList.add('v2-top-hide');       /* 只要往下滑就收导航栏（不等阈值） */
+          hoverReveal = false;
+        } else if (st < lastTop - 1 || st < 12){
+          h.classList.remove('v2-top-hide');    /* 往上滑 / 回到顶部 → 出现 */
+          hoverReveal = false;
         }
         lastTop = st;
       });
     }, { passive: true });
-    /* 鼠标移到窗口顶部附近 → 顶栏浮现 */
+    /* 鼠标到窗口顶部 → 导航栏浮现；鼠标移开顶部 → 自动收回 */
     document.addEventListener('mousemove', (e) => {
+      const h = document.documentElement;
       if (e.clientY <= 60){
-        const h = document.documentElement;
-        if (h.classList.contains('v2-top-hide')) h.classList.remove('v2-top-hide');
+        if (h.classList.contains('v2-top-hide')){ h.classList.remove('v2-top-hide'); hoverReveal = true; }
+      } else if (hoverReveal && e.clientY > 84){
+        hoverReveal = false;
+        if (sc.scrollTop > 12) h.classList.add('v2-top-hide');
       }
     }, { passive: true });
+    /* 鼠标整个离开窗口/顶栏区域也收回 */
+    ['topbar'].forEach(function(id){
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('mouseleave', function(){
+        if (hoverReveal && sc.scrollTop > 12){
+          hoverReveal = false;
+          document.documentElement.classList.add('v2-top-hide');
+        }
+      });
+    });
   }
 
   /* ── 右栏 ─────────────────────────────────────────── */

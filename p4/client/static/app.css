@@ -17869,3 +17869,40 @@ html.v2[data-theme] .post-card .pc-author-tags .lv-bar > b{
 /* 顶栏：下滑隐藏 / 上滑或鼠标靠近顶部出现 */
 html.v2 #topbar{ transition: transform .26s cubic-bezier(.32,.72,.28,1), opacity .2s ease !important; will-change: transform }
 html.v2.v2-top-hide #topbar{ transform: translateY(-130%); opacity: 0; pointer-events: none !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V31 · 顶栏只收导航栏（logo/右侧按钮/窗口按钮保留）+ iOS 弹性动画；
+        鼠标离开顶部自动收回；更多按钮隐藏数量徽标；选择分区弹窗去横线
+   ═══════════════════════════════════════════════════════════════ */
+/* 撤销 V30 的整条顶栏隐藏 → 只动 #nav */
+html.v2.v2-top-hide #topbar{
+  transform:none !important; opacity:1 !important; pointer-events:auto !important; transition:none !important;
+}
+html.v2 #topbar #nav.v2-seg{
+  transition: transform .5s cubic-bezier(.32,1.5,.46,1), opacity .3s cubic-bezier(.4,0,.2,1) !important;
+  will-change: transform, opacity;
+  transform-origin: 50% 0%;
+}
+html.v2.v2-top-hide #topbar #nav.v2-seg{
+  transform: translateY(-150%) scale(.94) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 更多按钮的隐藏数量徽标 */
+html.v2[data-theme] .chorus-more .cm-n{ display: none !important }
+html.v2[data-theme] .chorus-more .cm-n.on{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  min-width: 18px !important; height: 18px !important; padding: 0 5px !important; margin-left: 1px !important;
+  border-radius: 9px !important; font-size: 11px !important; font-weight: 600 !important; line-height: 1 !important;
+  background: rgba(0,113,227,.14) !important; color: #0069d9 !important;
+}
+html.v2[data-theme="dark"] .chorus-more .cm-n.on{ background: rgba(10,132,255,.28) !important; color: #9ccfff !important }
+html.v2[data-theme="glass"] .chorus-more .cm-n.on{ background: rgba(255,255,255,.22) !important; color: #fff !important }
+
+/* 选择分区弹窗：去掉搜索栏上方的横线 */
+html.v2[data-theme] .chorus-box .chorus-head,
+html.v2[data-theme] .modal-box.chorus-box .chorus-head{
+  border-bottom: 0 !important; box-shadow: none !important;
+}
