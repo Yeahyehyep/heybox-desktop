@@ -17747,3 +17747,40 @@ html.v2[data-theme] .chorus-more:hover{ border-color:rgba(0,113,227,.35) !import
 /* 测量自然高度时的样式 */
 html.v2 .post-list.v2-measuring{ align-items:start !important }
 html.v2 .post-list.v2-measuring .post-card{ height:auto !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V28 · 两列瀑布流（卡片自然高度，彻底无留白）；分区栏按宽度裁剪 + 更协调
+   ═══════════════════════════════════════════════════════════════ */
+@media (min-width:1181px){
+  html.v2[data-theme] .post-list{
+    display:flex !important; flex-direction:row !important; align-items:flex-start !important; gap:18px !important;
+  }
+  html.v2[data-theme] .post-list > .m-col{
+    flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:18px;
+  }
+  html.v2[data-theme] .post-card{ height:auto !important; align-self:auto !important }
+}
+/* 分区栏视觉微调 */
+html.v2[data-theme] .chorus-wrap{ gap:10px !important; padding:2px 0 14px !important }
+html.v2[data-theme] .chorus{ gap:8px !important }
+html.v2[data-theme] .chorus-item{
+  height:38px !important; min-height:38px !important; padding:0 14px 0 6px !important;
+  border-radius:19px !important; gap:7px !important;
+}
+html.v2[data-theme] .chorus-item .ring{ width:26px !important; height:26px !important; min-width:26px !important }
+html.v2[data-theme] .chorus-item .spark-ic{ width:16px !important; height:16px !important }
+html.v2[data-theme] .chorus-item .name{ font-size:12.5px !important }
+html.v2[data-theme] .chorus-more{
+  height:38px !important; padding:0 14px 0 6px !important; border-radius:19px !important; gap:7px !important;
+}
+html.v2[data-theme] .chorus-more .mglyph{ width:26px !important; height:26px !important }
+html.v2[data-theme] .chorus-more span{ font-size:12.5px !important }
+html.v2[data-theme] .chorus-item:hover,
+html.v2[data-theme] .chorus-more:hover{ border-color:rgba(0,113,227,.35) !important }
+html.v2[data-theme="dark"] .chorus-item:hover,
+html.v2[data-theme="dark"] .chorus-more:hover{ border-color:rgba(140,200,255,.45) !important }
+
+
+/* V28b：分区裁剪用的隐藏类（普通 inline display 会被 CSS !important 的 inline-flex 盖掉） */
+html.v2 .chorus-item.v2-hide{ display: none !important }

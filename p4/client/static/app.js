@@ -1068,6 +1068,21 @@ function bindChorusItem(el){
   };
 }
 
+
+/* 分区栏：按可用宽度裁剪显示数量，放不下的隐藏（仍可用「更多」挑选） */
+function trimChorus(){
+  const box = document.querySelector('#chorus');
+  if (!box) return;
+  const items = [...box.querySelectorAll('.chorus-item')];
+  if (!items.length) return;
+  items.forEach(el => el.classList.remove('v2-hide'));
+  for (let i = items.length - 1; i >= 1; i--){
+    if (box.scrollWidth <= box.clientWidth + 2) break;
+    items[i].classList.add('v2-hide');
+  }
+}
+window.trimChorus = trimChorus;
+
 function bindChorusMore(btn){
   if (!btn || btn.dataset.bound) return;
   btn.dataset.bound = '1';
@@ -1199,6 +1214,7 @@ async function renderChorus(){
   });
   /* 增删都靠 width 过渡推开邻居，不再跑 FLIP —— 那会强制同步布局，
      和 width 动画抢同一帧，表现就是一顿一顿的。 */
+  requestAnimationFrame(() => { try { trimChorus(); } catch(e){} });
 }
 
 /* FLIP 第二段：老格子从旧位置滑到新位置 */
@@ -1587,36 +1603,58 @@ function sortCommunityStage(stage){
 
 /* 把同一列表里的卡片按"自然高度相近"配对，让每行两张等高（CSS 栅格同一行 stretch），
    这样短卡不会被拉出一大块留白，也不会把高矮悬殊的帖子排在同一行。 */
-function pairCardsByHeight(stage){
+let __mSeq = 0;
+/* 瀑布流：两列独立排布、卡片保持自然高度（不拉伸 → 卡片内不再有留白）；
+   按原始顺序把每张卡放进当前较矮的那一列。 */
+function layoutMasonry(stage){
   try{
-    if (!window.matchMedia || !window.matchMedia('(min-width:1181px)').matches) return;
     const root = stage || document;
-    const list = root.querySelector('.post-list');
-    if (!list) return;
-    const cards = [...list.querySelectorAll(':scope > .post-card')];
-    if (cards.length < 3) return;
-    list.classList.add('v2-measuring');
-    const hs = new Map();
-    cards.forEach(c => hs.set(c, c.getBoundingClientRect().height));
-    list.classList.remove('v2-measuring');
-    const rem = cards.slice();
-    const out = [];
-    while (rem.length){
-      const a = rem.shift();
-      if (!rem.length){ out.push(a); break; }
-      let bi = 0, best = Infinity;
-      const lim = Math.min(rem.length, 8);
-      for (let i = 0; i < lim; i++){
-        const d = Math.abs(hs.get(rem[i]) - hs.get(a)) - i * 6;   // 邻近的略优先
-        if (d < best){ best = d; bi = i; }
+    const lists = root.querySelectorAll ? root.querySelectorAll('.post-list') : [];
+    if (!lists.length) return;
+    const wide = !!(window.matchMedia && window.matchMedia('(min-width:1181px)').matches);
+    lists.forEach(list => {
+      let all = [...list.querySelectorAll('.post-card')];
+      if (!all.length) return;
+      all.forEach(c => { if (!c.dataset.mi) c.dataset.mi = String(++__mSeq); });
+      all.sort((a, b) => Number(a.dataset.mi) - Number(b.dataset.mi));
+
+      if (!wide){
+        // 窄屏：拆掉两列包装，回到单列（CSS 栅格）
+        [...list.querySelectorAll(':scope > .m-col')].forEach(c => {
+          [...c.children].forEach(ch => list.appendChild(ch));
+          c.remove();
+        });
+        list.dataset.masonry = '';
+        return;
       }
-      const b = rem.splice(bi, 1)[0];
-      out.push(a, b);
-    }
-    out.forEach(c => list.appendChild(c));
+
+      // 测量自然高度（先取消拉伸）
+      list.classList.add('v2-measuring');
+      const hs = new Map();
+      all.forEach(c => hs.set(c, c.getBoundingClientRect().height));
+      list.classList.remove('v2-measuring');
+
+      let colA = list.querySelector(':scope > .m-col[data-i="0"]');
+      let colB = list.querySelector(':scope > .m-col[data-i="1"]');
+      if (!colA || !colB){
+        list.innerHTML = '';
+        colA = document.createElement('div'); colA.className = 'm-col'; colA.dataset.i = '0';
+        colB = document.createElement('div'); colB.className = 'm-col'; colB.dataset.i = '1';
+        list.appendChild(colA); list.appendChild(colB);
+      }
+      colA.innerHTML = ''; colB.innerHTML = '';
+      let ha = 0, hb = 0;
+      all.forEach(c => {
+        const h = hs.get(c) || 320;
+        if (ha <= hb){ colA.appendChild(c); ha += h; }
+        else { colB.appendChild(c); hb += h; }
+      });
+      list.dataset.masonry = '1';
+    });
   }catch(e){}
 }
-window.pairCardsByHeight = pairCardsByHeight;
+window.layoutMasonry = layoutMasonry;
+window.pairCardsByHeight = layoutMasonry;
 
 function insertCardsChunked(list, htmls, per){
   per = per || 2;
@@ -1676,7 +1714,7 @@ async function loadMore(box){
     if(!list){ list=el('div','post-list'); stage.appendChild(list); }
     await insertCardsChunked(list, items.map((it,i)=>card(it, state.offset?0:i)));
     if (state.tab === 'community') sortCommunityStage(stage);
-    pairCardsByHeight(stage);
+    layoutMasonry(stage);
     state.offset+=items.length;
     state.forceRefresh = false;   /* 只在刷新那一次生效 */
     if(items.length<10) state.done=true;
@@ -9462,6 +9500,9 @@ window.renderGames = async function(box){
   let t = 0;
   window.addEventListener('resize', function(){
     clearTimeout(t);
-    t = setTimeout(function(){ try { if (typeof pairCardsByHeight === 'function') pairCardsByHeight(document); } catch(e){} }, 180);
+    t = setTimeout(function(){
+      try { if (typeof layoutMasonry === 'function') layoutMasonry(document); } catch(e){}
+      try { if (typeof trimChorus === 'function') trimChorus(); } catch(e){}
+    }, 180);
   });
 })();
