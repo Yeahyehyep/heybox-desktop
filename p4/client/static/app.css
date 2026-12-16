@@ -18212,3 +18212,22 @@ html.v2[data-theme] .pa-tags .lv-bar.lv-flat > b,
 html.v2[data-theme] .ac-tags .lv-bar.lv-flat > b{
   transform: translateY(-0.4px) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V42 · 分区栏：被裁掉的尾部 chip 用折叠动画收起（与新增 chip 的展开同步），
+        不再在展开动画结束时突然消失 → 消除"更多"前面的那一下卡顿
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .chorus-item.v2-collapse{
+  width: var(--w, 80px) !important; min-width: 0 !important; max-width: none !important;
+  overflow: hidden !important; pointer-events: none !important; white-space: nowrap;
+  opacity: 1 !important; transform: none !important; margin: 0 !important;
+  padding: 0 14px 0 6px !important; border-width: 1px !important;
+  transition: width .30s cubic-bezier(.32,.72,.28,1), padding .30s cubic-bezier(.32,.72,.28,1),
+              margin .30s cubic-bezier(.32,.72,.28,1), border-width .30s ease,
+              opacity .22s ease !important;
+}
+html.v2[data-theme] .chorus-item.v2-collapse.v2-collapse-go{
+  width: 0 !important; padding: 0 !important; margin-right: -8px !important;
+  border-width: 0 !important; opacity: 0 !important;
+}

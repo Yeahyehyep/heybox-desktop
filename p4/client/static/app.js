@@ -1097,10 +1097,11 @@ function bindChorusItem(el){
 
 
 /* 分区栏：按可用宽度裁剪显示数量，放不下的隐藏（仍可用「更多」挑选） */
-function trimChorus(){
+function trimChorus(keep){
   const box = document.querySelector('#chorus');
   if (!box) return;
-  /* 正在播退出动画的 chip 不参与裁剪（否则会被 v2-hide 直接 display:none，动画就没了） */
+  /* 有 chip 正在折叠/进场动画中就先不动，等动画自己收尾（避免动画中途被裁掉 → 卡一下） */
+  if (box.querySelector('.chorus-item.v2-collapse')) return;
   const items = [...box.querySelectorAll('.chorus-item:not(.leaving)')];
   if (!items.length) return;
   items.forEach(el => el.classList.remove('v2-hide'));
@@ -1109,6 +1110,15 @@ function trimChorus(){
   const badge = more && more.querySelector('.cm-n');
   if (badge){ badge.textContent = ''; badge.classList.remove('on'); }
   const fit = () => box.scrollWidth <= (wrap.clientWidth - (more ? more.offsetWidth + 8 : 0)) + 2;
+  const hideList = [];
+  const hideOne = (i) => {
+    const el = items[i];
+    if (!el || el === keep || el.classList.contains('v2-hide')) return false;
+    const w = Math.round(el.getBoundingClientRect().width);
+    el.classList.add('v2-hide');
+    hideList.push([el, w]);
+    return true;
+  };
   const apply = () => {
     const n = items.filter(el => el.classList.contains('v2-hide')).length;
     if (badge){ badge.textContent = n ? String(n) : ''; badge.classList.toggle('on', n > 0); }
@@ -1116,18 +1126,31 @@ function trimChorus(){
   };
   for (let i = items.length - 1; i >= 1; i--){
     if (fit()) break;
-    items[i].classList.add('v2-hide');
+    hideOne(i);
   }
   apply();
-  /* 徽标会占宽度，必要时再收一个 */
-  for (let k = 0; k < 4 && !fit(); k++){
+  for (let k = 0; k < 6 && !fit(); k++){
     for (let i = items.length - 1; i >= 1; i--){
-      if (!items[i].classList.contains('v2-hide')){ items[i].classList.add('v2-hide'); break; }
+      if (hideOne(i)) break;
     }
     apply();
   }
+  /* 被裁掉的 chip：先折叠收起（宽度→0 + 淡出），动画结束再 display:none */
+  hideList.forEach(([el, w]) => {
+    el.classList.remove('v2-hide');
+    el.style.setProperty('--w', w + 'px');
+    el.classList.add('v2-collapse');
+    void el.offsetWidth;
+    requestAnimationFrame(() => el.classList.add('v2-collapse-go'));
+    setTimeout(() => {
+      el.classList.remove('v2-collapse', 'v2-collapse-go');
+      el.style.removeProperty('--w');
+      el.classList.add('v2-hide');
+    }, 340);
+  });
 }
 window.trimChorus = trimChorus;
+
 
 function bindChorusMore(btn){
   if (!btn || btn.dataset.bound) return;
@@ -1158,6 +1181,9 @@ function chorusItemEl(t){
 /* 进场：先量自然宽度 → 落到 width:0 起点 → 下一帧弹性展开到 var(--w)（iOS 风格） */
 function growChorusItem(el){
   try{
+    /* 新建的 chip 已经以"最终宽度"挂在 DOM 里 → 现在算出的可见集合就是最终布局；
+       把挤不下的尾部 chip 用折叠动画收掉，新 chip 再展开，两边同时过渡，不会在动画末尾突然跳一下 */
+    try { trimChorus(el); } catch(e){}
     const w = Math.round(el.getBoundingClientRect().width) || 80;
     el.style.setProperty('--w', w + 'px');
     el.classList.add('entering');
@@ -1167,7 +1193,6 @@ function growChorusItem(el){
       setTimeout(() => {
         el.classList.remove('entering', 'entering-go');
         el.style.removeProperty('--w');
-        try { trimChorus(); } catch(e){}
       }, 420);
     });
   }catch(e){}
