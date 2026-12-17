@@ -18347,3 +18347,70 @@ html.v2[data-theme="glass"] .post-card .pc-kind.video{
   background: rgba(255,140,100,.22) !important; color: #ffe0d2 !important;
   border-color: rgba(255,255,255,.28) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V49 · 文章/视频标识重做（iOS HIG 风）：中性灰玻璃小胶囊 + 系统色小图标
+        —— 背景不再按类型上色，只用图标着色（系统蓝/系统橙），文字用二级标签灰
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-kind{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  gap: 4px !important;
+  height: 20px !important; padding: 0 9px 0 7px !important;
+  border-radius: 10px !important; box-sizing: border-box !important;
+  font-size: 10.5px !important; font-weight: 590 !important; letter-spacing: .35px !important; line-height: 1 !important;
+  color: rgba(60,60,67,.72) !important;
+  background: rgba(118,118,128,.12) !important;
+  border: .5px solid rgba(60,60,67,.10) !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.65) !important;
+}
+html.v2[data-theme] .post-card .pc-kind .pc-ki{
+  width: 11px !important; height: 11px !important; flex: none !important; display: block !important;
+  color: rgba(60,60,67,.60) !important;       /* 默认中性，下面按类型覆盖 */
+}
+/* 文章：系统蓝图标 */
+html.v2[data-theme] .post-card .pc-kind.art{
+  background: rgba(118,118,128,.12) !important;
+  color: rgba(60,60,67,.72) !important;
+  border-color: rgba(60,60,67,.10) !important;
+}
+html.v2[data-theme] .post-card .pc-kind.art .pc-ki{ color: #007aff !important }
+/* 视频：系统橙图标 */
+html.v2[data-theme] .post-card .pc-kind.video{
+  background: rgba(118,118,128,.12) !important;
+  color: rgba(60,60,67,.72) !important;
+  border-color: rgba(60,60,67,.10) !important;
+}
+html.v2[data-theme] .post-card .pc-kind.video .pc-ki{ color: #ff9500 !important }
+
+/* 深色 */
+html.v2[data-theme="dark"] .post-card .pc-kind{
+  color: rgba(235,235,245,.62) !important;
+  background: rgba(255,255,255,.08) !important;
+  border-color: rgba(255,255,255,.10) !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.10) !important;
+}
+html.v2[data-theme="dark"] .post-card .pc-kind.art,
+html.v2[data-theme="dark"] .post-card .pc-kind.video{
+  background: rgba(255,255,255,.08) !important;
+  color: rgba(235,235,245,.62) !important;
+  border-color: rgba(255,255,255,.10) !important;
+}
+html.v2[data-theme="dark"] .post-card .pc-kind.art .pc-ki{ color: #0a84ff !important }
+html.v2[data-theme="dark"] .post-card .pc-kind.video .pc-ki{ color: #ff9f0a !important }
+
+/* 玻璃主题 */
+html.v2[data-theme="glass"] .post-card .pc-kind{
+  color: rgba(255,255,255,.72) !important;
+  background: rgba(255,255,255,.10) !important;
+  border-color: rgba(255,255,255,.14) !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.16) !important;
+}
+html.v2[data-theme="glass"] .post-card .pc-kind.art,
+html.v2[data-theme="glass"] .post-card .pc-kind.video{
+  background: rgba(255,255,255,.10) !important;
+  color: rgba(255,255,255,.72) !important;
+  border-color: rgba(255,255,255,.14) !important;
+}
+html.v2[data-theme="glass"] .post-card .pc-kind.art .pc-ki{ color: #64a8ff !important }
+html.v2[data-theme="glass"] .post-card .pc-kind.video .pc-ki{ color: #ffb340 !important }

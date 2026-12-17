@@ -621,9 +621,9 @@ async function hydrateUsers(items){
   return items;
 }
 
+const ICON_ART_SVG = '<svg class="pc-ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.8h7.2L18 7.6V20.2H7z"/><path d="M14.2 3.8v3.8H18"/><path d="M9.8 12.4h5.4M9.8 16h3.8"/></svg>';
+const ICON_VID_SVG = '<svg class="pc-ki" viewBox="0 0 24 24" fill="currentColor"><path d="M8.4 5.6a1 1 0 0 1 1.52-.85l9.4 5.5a1.7 1.7 0 0 1 0 2.94l-9.4 5.5A1 1 0 0 1 8.4 17.8z"/></svg>';
 function card(it, idx=0){
-  const ICON_ART_SVG = '<svg class="pc-ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.8h7.2L18 7.6V20.2H7z"/><path d="M14.2 3.8v3.8H18"/><path d="M9.8 12.4h5.4M9.8 16h3.8"/></svg>';
-  const ICON_VID_SVG = '<svg class="pc-ki" viewBox="0 0 24 24" fill="currentColor"><path d="M8.4 5.6a1 1 0 0 1 1.52-.85l9.4 5.5a1.7 1.7 0 0 1 0 2.94l-9.4 5.5A1 1 0 0 1 8.4 17.8z"/></svg>';
   const u=it.user||{};
   /* 发布时间/更新时间：不同接口字段名不一致，这里统一兜底 */
   const cAt = it.create_at || it.create_time || it.publish_time || it.timestamp || 0;
