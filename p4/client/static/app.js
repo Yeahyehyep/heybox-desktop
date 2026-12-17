@@ -857,7 +857,7 @@ function favPaint(el, id){
   if (v == null) return;
   const count = (typeof v === 'object') ? v.count : v;
   const faved = (typeof v === 'object') && v.faved;
-  el.innerHTML = '<i class="hbi hbi-star">&#xE9F2;</i><span>' + count + '</span>';
+  el.innerHTML = '<i class="hbi hbi-star">&#xE9F2;</i><b>' + count + '</b>';
   /* 用接口的 is_favour 恢复已收藏状态，刷新后不会丢 */
   el.classList.toggle('on', !!faved);
   /* 顺手把「文章」标识贴到标题行（列表接口没有 is_article，只能借详情）。

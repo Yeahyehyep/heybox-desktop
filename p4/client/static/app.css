@@ -18707,3 +18707,20 @@ html.v2[data-theme] .post-card .pc-foot > span.anim > i::after{
 html.v2[data-theme] .post-card .pc-foot > span.anim > b{
   animation: v65-bump .34s ease-out !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V66 · 底栏数字对齐补漏：favPaint 之前把收藏数写成 <span>（不是 <b>），
+         V65 的 b 位移规则管不到它 → 收藏数字仍偏上。
+        favPaint 已改成 <b>；这里再把规则扩到直接子 span（兜底）。
+        另外评论数（.pc-stat）点击已有反馈，补上 pointer 光标。
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-foot > span > b,
+html.v2[data-theme] .post-card .pc-foot > span > span{
+  display: inline-block !important;
+  line-height: 1 !important;
+  transform: translateY(1px);
+}
+html.v2[data-theme] .post-card .pc-foot > .pc-stat{
+  cursor: pointer !important;
+}

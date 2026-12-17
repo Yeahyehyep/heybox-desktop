@@ -177,6 +177,31 @@ fn video_http() -> &'static reqwest::Client {
     })
 }
 
+/* 同一个 link_id 的直链缓存 120 秒：播放器的 Range 请求很密，
+   每次都要打一遍 /bbs/app/link/tree 接口会让起播和拖动都很慢。 */
+static VID_URL_CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, (String, std::time::Instant)>>> = std::sync::OnceLock::new();
+
+fn vid_cache() -> &'static std::sync::Mutex<std::collections::HashMap<String, (String, std::time::Instant)>> {
+    VID_URL_CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+fn vid_cache_get(link_id: &str) -> Option<String> {
+    if let Ok(m) = vid_cache().lock() {
+        if let Some((u, t)) = m.get(link_id) {
+            if t.elapsed().as_secs() < 120 { return Some(u.clone()); }
+        }
+    }
+    None
+}
+fn vid_cache_put(link_id: &str, url: &str) {
+    if let Ok(mut m) = vid_cache().lock() {
+        if m.len() > 24 { m.clear(); }
+        m.insert(link_id.to_string(), (url.to_string(), std::time::Instant::now()));
+    }
+}
+fn vid_cache_del(link_id: &str) {
+    if let Ok(mut m) = vid_cache().lock() { m.remove(link_id); }
+}
+
 async fn resolve_video_url(link_id: &str, direct: &str) -> Option<String> {
     if !direct.is_empty() {
         return Some(direct.to_string());
@@ -184,6 +209,7 @@ async fn resolve_video_url(link_id: &str, direct: &str) -> Option<String> {
     if link_id.is_empty() {
         return None;
     }
+    if let Some(u) = vid_cache_get(link_id) { return Some(u); }
     let st = CORE.get()?;
     let client = st.client();
     let params = vec![
@@ -205,7 +231,7 @@ async fn resolve_video_url(link_id: &str, direct: &str) -> Option<String> {
             .unwrap_or("")
             .to_string();
     }
-    if u.is_empty() { None } else { Some(u) }
+    if u.is_empty() { None } else { vid_cache_put(link_id, u.as_str()); Some(u) }
 }
 
 async fn handle_video_request(uri: &str, range: Option<String>) -> tauri::http::Response<Vec<u8>> {
@@ -258,6 +284,91 @@ fn build_selftest() -> bool {
     std::env::var("XHH_SELFTEST").map(|v| v == "1").unwrap_or(false)
 }
 
+
+/* ─────────────────────────────────────────────────────────────
+   本地 HTTP 流式视频代理：http://127.0.0.1:17871/video?link_id=…
+   原来的 xhhvid 自定义协议要把整个视频读进内存才能返回
+   （Response<Vec<u8>>），大视频首帧很慢；多次 Range 请求再叠加会吃爆内存，
+   WebView 渲染进程 OOM 崩溃 → 界面退回首页。
+   这里起一个最小 HTTP/1.1 服务：边收边发，Range 透传，正确状态码/长度。
+   ───────────────────────────────────────────────────────────── */
+const VIDEO_PORT: u16 = 17871;
+
+fn start_video_server(){
+    std::thread::spawn(||{
+        let listener = match std::net::TcpListener::bind(("127.0.0.1", VIDEO_PORT)){
+            Ok(l) => l,
+            Err(_) => return,
+        };
+        for c in listener.incoming(){
+            if let Ok(stream) = c {
+                std::thread::spawn(||{ handle_video_conn(stream) });
+            }
+        }
+    });
+}
+
+fn handle_video_conn(mut stream: std::net::TcpStream){
+    use std::io::{Read, Write};
+    let mut buf = [0u8; 8192];
+    let n = match stream.read(&mut buf){ Ok(n) if n > 0 => n, _ => return };
+    let head = String::from_utf8_lossy(&buf[..n]).to_string();
+    let first = head.lines().next().unwrap_or("");
+    let path = first.split_whitespace().nth(1).unwrap_or("").to_string();
+    if !path.starts_with("/video"){
+        let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return;
+    }
+    let mut link_id = String::new();
+    let mut direct = String::new();
+    if let Ok(u) = url::Url::parse(&format!("http://local{}", path)){
+        for (k, v) in u.query_pairs(){
+            if k == "link_id" { link_id = v.to_string(); }
+            else if k == "url" { direct = v.to_string(); }
+        }
+    }
+    let mut range: Option<String> = None;
+    for l in head.lines(){
+        let low = l.to_ascii_lowercase();
+        if low.starts_with("range:"){
+            range = Some(l[6..].trim().to_string());
+        }
+    }
+    tauri::async_runtime::block_on(async move {
+        let mut vurl = match resolve_video_url(&link_id, &direct).await { Some(u) => u, None => return };
+        let do_get = |u: &str, rg: Option<&str>| {
+            let mut rq = video_http().get(u).header("Referer", "https://www.xiaoheihe.cn/");
+            if let Some(r) = rg { rq = rq.header("Range", r); }
+            rq
+        };
+        let mut resp = match do_get(&vurl, range.as_deref()).send().await { Ok(r) => r, Err(_) => return };
+        if resp.status().as_u16() >= 400 && !link_id.is_empty() {
+            vid_cache_del(&link_id);
+            if let Some(u2) = resolve_video_url(&link_id, &direct).await {
+                vurl = u2;
+                resp = match do_get(&vurl, range.as_deref()).send().await { Ok(r) => r, Err(_) => return };
+            }
+        }
+        let status = resp.status().as_u16();
+        let cl = resp.headers().get(reqwest::header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+        let cr = resp.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+        let mut h = String::new();
+        h.push_str(&format!("HTTP/1.1 {} {}\r\n", status, if status == 206 { "Partial Content" } else { "OK" }));
+        h.push_str("Content-Type: video/mp4\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n");
+        if let Some(cl) = &cl { h.push_str(&format!("Content-Length: {}\r\n", cl)); }
+        if let Some(cr) = &cr { h.push_str(&format!("Content-Range: {}\r\n", cr)); }
+        h.push_str("\r\n");
+        if stream.write_all(h.as_bytes()).is_err() { return; }
+        loop {
+            match resp.chunk().await {
+                Ok(Some(chunk)) => { if stream.write_all(&chunk).is_err() { break; } }
+                _ => break,
+            }
+        }
+        let _ = stream.flush();
+    });
+}
+
 pub fn run() {
     let cfg = config::load_config();
     let http = reqwest::Client::builder()
@@ -272,6 +383,7 @@ pub fn run() {
         qr: Mutex::new(qr::QrState::empty()),
     };
     let _ = CORE.set(state);
+    if std::env::var("XHH_SELFTEST").unwrap_or_default().is_empty() { start_video_server(); }
 
     let selftest = std::env::var("XHH_SELFTEST").unwrap_or_default();
     if selftest == "1" || selftest == "2" || selftest == "3" || selftest == "4" || selftest == "5" || selftest == "6" {

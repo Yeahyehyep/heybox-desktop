@@ -111,7 +111,9 @@ impl ApiClient {
 
         let mut req = if is_post {
             let form: Vec<(String, String)> = params.to_vec();
-            self.http.post(format!("{}{}", HOST, path)).form(&form)
+            /* POST 的签名参数（hkey/_time/nonce/_rnd 等）也要走 query，业务字段走 form；
+               之前漏了 .query(&q)，服务端判「缺失参数」→ 收藏/点赞/评论全失败 */
+            self.http.post(format!("{}{}", HOST, path)).query(&q).form(&form)
         } else {
             self.http.get(format!("{}{}", HOST, path)).query(&q)
         };

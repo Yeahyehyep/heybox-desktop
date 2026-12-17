@@ -120,7 +120,8 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, _bo
                         let a = v_str(&t, "small_pic_url");
                         if !a.is_empty() { a } else { let b = v_str(&t, "pic_url"); if b.is_empty() { v_str(&t, "pic") } else { b } }
                     };
-                    out.push(json!({"id": tid, "name": name, "pic": pic}));
+                    let pic_alt = v_str(&t, "pic_url");
+                    out.push(json!({"id": tid, "name": name, "pic": pic, "pic_alt": pic_alt}));
                 }
             };
             let db = api(&c, "/bbs/app/feeds/banner", &[], 300, "GET").await;
