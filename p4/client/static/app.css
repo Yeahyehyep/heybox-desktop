@@ -18630,7 +18630,7 @@ html.v2[data-theme] .post-card .pc-media.one > img:not(.img-ok)[style*="--ar"]{
   width: 100% !important;
   height: auto !important;
   aspect-ratio: var(--ar) !important;
-  max-height: none !important;
+  max-height: 520px !important;
   max-width: 100% !important;
   object-fit: cover !important;
   margin: 0 !important;

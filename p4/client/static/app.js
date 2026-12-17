@@ -550,7 +550,7 @@ function mediaHtml(it){
          一屏几张就吃掉好几 MB。现在列表用缩略图（静态首帧），
          原图地址留在 data-full，点开查看器或悬停时再换。 */
       const showSrc = u;
-      const ar = list.length === 1 ? ratioOf(0) : '';
+      const ar = list.length === 1 ? (it._ar || ratioOf(0)) : '';
       /* onerror 兜底：缩略图挂掉先换原图，原图也挂就标记为失效。
          实测有些老帖子的 thumbs 给的是 /web/bbs/xxx 这种缺 /thumb.jpeg
          后缀的不完整地址，源站直接 404。 */
@@ -1864,6 +1864,34 @@ async function loadMore(box){
         return;
       }
       items=arr(d.links).filter(x=>!blocked(x));
+      /* V63：单图帖子先把图片预载出真实宽高比写进 it._ar —— 服务端 positions 的比例
+         和真实图片比例经常对不上（1.0 vs 0.604、1.6 vs 1.778），单用它会留跳动；
+         拿到真实比例后占位与加载后尺寸一致，卡片不再"撑大" */
+      try{
+        const arr1 = (v) => Array.isArray(v) ? v : [];
+        const needAr = items.filter(it => {
+          const vurl = it.video_url || (it.video_info && it.video_info.url) || '';
+          if (Number(it.has_video) === 1 && vurl) return false;
+          const th = arr1(it.thumbs), im = arr1(it.imgs);
+          const lst = th.length ? th : im;
+          return lst.length === 1 && !!lst[0];
+        });
+        if (needAr.length){
+          await Promise.all(needAr.map(it => new Promise(res => {
+            const th = arr1(it.thumbs), im = arr1(it.imgs);
+            const u = (th.length ? th : im)[0];
+            const pre = new Image();
+            let done = false;
+            const fin = () => { if (done) return; done = true;
+              if (pre.naturalWidth > 0 && pre.naturalHeight > 0) it._ar = (pre.naturalWidth / pre.naturalHeight).toFixed(4);
+              res();
+            };
+            pre.onload = fin; pre.onerror = fin;
+            setTimeout(fin, 2500);
+            pre.src = imgU(u);
+          })));
+        }
+      }catch(e){}
       if(d.lastval) state.lastval=d.lastval;
       /* 有的接口（如分区热点）只给 userid，这里统一补作者信息，
          否则卡片头像/昵称/等级/徽章全是空的 */
