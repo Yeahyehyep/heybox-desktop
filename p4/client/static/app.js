@@ -672,7 +672,7 @@ function card(it, idx=0){
         esc(t.name) + `</span>`;
     }).join('')}</div>`:'<div class="pc-topics"></div>'}
     <div class="pc-foot">
-      <span class="pc-like" data-like="${esc(String(it.linkid||it.link_id||''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${it.link_award_num||0}</b></span><span class="pc-fav" data-fav="${esc(String(it.linkid||it.link_id||''))}" data-n="${Number(it.favour_count)||0}"><i class="hbi hbi-star">&#xE9F2;</i> <b>${it.favour_count||0}</b></span><span class="pc-stat"><i class="hbi hbi-comment">&#xE970;</i> ${it.comment_num||0}</span>${it.share_url?`<span class="pc-share" data-share="${esc(it.share_url)}" title="复制分享链接"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>`:''}
+      <span class="pc-like" data-like="${esc(String(it.linkid||it.link_id||''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${it.link_award_num||0}</b></span><span class="pc-fav" data-fav="${esc(String(it.linkid||it.link_id||''))}" data-n="${Number(it.favour_count)||0}"><i class="hbi hbi-star">&#xE9F2;</i> <b>${it.favour_count||0}</b></span><span class="pc-stat"><i class="hbi hbi-comment">&#xE970;</i> <b>${it.comment_num||0}</b></span>${it.share_url?`<span class="pc-share" data-share="${esc(it.share_url)}" title="复制分享链接"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>`:''}
     </div>
     </div>
   </article>`;
@@ -6822,12 +6822,22 @@ document.addEventListener('click',e=>{
   const sh = e.target.closest && e.target.closest('.pc-share[data-share], .pf-share[data-share]');
   if (sh && sh.dataset.share){
     e.stopPropagation(); e.preventDefault();
+    if (typeof playPop === 'function') playPop(sh);
     const url = sh.dataset.share;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
       else { const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
       if (typeof toast === 'function') toast('链接已复制');
     } catch(err){ if (typeof toast === 'function') toast('复制失败'); }
+    return;
+  }
+  /* 评论数：先播一下点击反馈，再打开帖子 */
+  const pcStat = e.target.closest && e.target.closest('.pc-foot > .pc-stat');
+  if (pcStat){
+    e.stopPropagation(); e.preventDefault();
+    if (typeof playPop === 'function') playPop(pcStat);
+    const cardEl = pcStat.closest('.post-card[data-id]');
+    if (cardEl) setTimeout(() => { try { openPost(cardEl.dataset.id, cardEl); } catch(err){} }, 130);
     return;
   }
   /* 视频区域（封面、播放器、全屏中的控件）一律不往卡片详情跳 */

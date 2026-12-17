@@ -18648,3 +18648,62 @@ html.v2[data-theme] .post-card .pc-media.one > img:not(.img-ok)[style*="--ar"]{
 #scroller, .scroller{
   scrollbar-gutter: stable;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V65 · 卡片底栏（点赞/收藏/评论/分享）：
+        ① 数字与图标视觉中心对齐（数字基线略高 → 下移 1px）
+        ② 悬停去掉圆角底板/外框，只做文字变亮
+        ③ 点击动效：图标弹性 pop + 扩散光环（i 图标）+ 数字 bump
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-foot > span b{
+  display: inline-block !important;
+  line-height: 1 !important;
+  transform: translateY(1px);
+}
+/* 悬停：无底板无外框 */
+html.v2[data-theme] .post-card .pc-foot > span:hover{
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+/* 点击动效 */
+html.v2[data-theme] .post-card .pc-foot > span{ position: relative; }
+html.v2[data-theme] .post-card .pc-foot > span > i{ position: relative; }
+@keyframes v65-pop{
+  0%   { transform: scale(1) rotate(0deg); }
+  28%  { transform: scale(1.38) rotate(-10deg); }
+  52%  { transform: scale(.86) rotate(5deg); }
+  74%  { transform: scale(1.10) rotate(-2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes v65-ring{
+  0%   { transform: scale(.5); opacity: .55; }
+  70%  { opacity: .12; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+@keyframes v65-bump{
+  0%   { transform: translateY(1px); }
+  35%  { transform: translateY(-3px); }
+  65%  { transform: translateY(2px); }
+  100% { transform: translateY(1px); }
+}
+html.v2[data-theme] .post-card .pc-foot > span.anim > i,
+html.v2[data-theme] .post-card .pc-foot > span.anim > svg{
+  animation: v65-pop .44s cubic-bezier(.34,1.56,.64,1) !important;
+  transform-origin: center 55%;
+}
+html.v2[data-theme] .post-card .pc-foot > span.anim > i::after{
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 13px; height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  pointer-events: none;
+  animation: v65-ring .5s cubic-bezier(.22,.61,.36,1) forwards;
+}
+html.v2[data-theme] .post-card .pc-foot > span.anim > b{
+  animation: v65-bump .34s ease-out !important;
+}
