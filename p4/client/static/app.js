@@ -650,9 +650,7 @@ function card(it, idx=0){
         /* 顺序：认证徽章在前，等级牌在后 */
         return (lvHtml || bHtml) ? '<span class="pc-author-tags">' + bHtml + lvHtml + '</span>' : '';
       })()}
-      <span class="pc-time">发布于${ts(cAt)}</span>
-      ${mAt && mAt > cAt
-        ? `<span class="pc-edited" title="最后更新">更新于${ts(mAt)}</span>` : ''}
+      <span class="pc-time">发布于${ts(cAt)}${mAt && mAt > cAt ? ` · 更新于${ts(mAt)}` : ''}</span>
       ${it.ip_location?`<span class="pc-ip">${esc(it.ip_location)}</span>`:''}
       ${it.has_video?'<span class="pc-kind video">视频</span>':(Number(it.link_tag)===11||Number(it.is_article)===1?'<span class="pc-kind art">文章</span>':'')}
     </div>
@@ -1678,22 +1676,10 @@ function sortCommunityStage(stage){
           if (!real) return;
           const mAt = Number(el.dataset.m || 0);
           const t = el.querySelector('.pc-time');
-          if (t) t.textContent = '发布于' + ts(real);
-          /* 列表数据里 create_at 恒等于 modify_at，所以模板里
-             「mAt > cAt 才显示更新于」永远不成立 —— 拿到真实发布时间后
-             这里补上「更新于」，否则改过时间的帖子看不出更新过。 */
-          let ed = el.querySelector('.pc-edited');
-          if (mAt && mAt > real){
-            if (!ed && t){
-              ed = document.createElement('span');
-              ed.className = 'pc-edited';
-              ed.title = '最后更新';
-              t.insertAdjacentElement('afterend', ed);
-            }
-            if (ed) ed.textContent = '更新于' + ts(mAt);
-          } else if (ed){
-            ed.remove();
-          }
+          if (t) t.textContent = '发布于' + ts(real) +
+            (mAt && mAt > real ? ' · 更新于' + ts(mAt) : '');
+          const staleEd = el.querySelector('.pc-edited');
+          if (staleEd) staleEd.remove();
         });
         cards.sort((a, b) => tOf(b) - tOf(a));
         applyCardOrder(cards);
@@ -2184,8 +2170,7 @@ async function openPost(id, fromEl){
                   : '';
                 return (lvHtml || bHtml) ? '<span class="pa-tags">' + bHtml + lvHtml + '</span>' : '';
               })()}
-              <span class="pa-meta"><span class="pa-time">发布于${ts(L.create_at)}</span>${L.modify_at && L.modify_at > (L.create_at||0)
-                ? `<span class="pa-time pa-edited">更新于${ts(L.modify_at)}</span>` : ''}${L.ip_location ? `<span class="pa-time pa-ip">${esc(L.ip_location)}</span>` : ''}</span>
+              <span class="pa-meta"><span class="pa-time">发布于${ts(L.create_at)}${L.modify_at && L.modify_at > (L.create_at||0) ? ` · 更新于${ts(L.modify_at)}` : ''}</span>${L.ip_location ? `<span class="pa-time pa-ip">${esc(L.ip_location)}</span>` : ''}</span>
               ${me.uid && String(u.userid) !== String(me.uid)
                 ? '<button class="btn-follow" data-uid="' + esc(u.userid||'') + '">关注</button>' : ''}
             </div>
