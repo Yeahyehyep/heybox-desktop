@@ -2781,6 +2781,37 @@ def handle_api(c, route, q):
         r = d.get("result") or {}
         return {"status": d.get("status"), "topics": r.get("topics") or []}
 
+    if route == "/api/topicicon":
+        # 按分区名查图标（帖子 topics 里常只有名字没有图标）
+        nm = (g("name") or "").strip()
+        if not nm:
+            return {"status": "error", "pic": "", "alt": ""}
+        d = api(c, "/bbs/app/topic/search", {"q": nm}, 3600)
+        tops = (d.get("result") or {}).get("topics") or []
+
+        def _find(pred):
+            st = list(tops)
+            while st:
+                t = st.pop()
+                if not isinstance(t, dict):
+                    continue
+                ch = t.get("children")
+                if isinstance(ch, list):
+                    st.extend(ch)
+                if pred(t):
+                    return t
+            return None
+
+        found = _find(lambda t: (t.get("name") or "").strip() == nm)
+        if not found:
+            found = _find(lambda t: (t.get("name") or "").strip() and
+                          (nm in (t.get("name") or "") or (t.get("name") or "").strip() in nm))
+        if not found:
+            return {"status": d.get("status") or "not_found", "pic": "", "alt": ""}
+        pic = found.get("small_pic_url") or found.get("pic_url") or ""
+        alt = found.get("pic_url") or ""
+        return {"status": d.get("status"), "pic": pic, "alt": alt}
+
     if route == "/api/gamesearch":
         # 契约文档里的 /bbs/app/api/search/game/search 已失效（各种变形都 404），
         # 退回通用搜索并限定类型

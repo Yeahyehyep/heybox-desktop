@@ -213,6 +213,38 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, _bo
             let r = d.get("result").cloned().unwrap_or(json!({}));
             Some(json!({"status": d.get("status"), "topics": r.get("topics").cloned().unwrap_or(json!([]))}))
         }
+        "/api/topicicon" => {
+            let c = st.client();
+            let nm = g(q, "name", "");
+            let nm = nm.trim().to_string();
+            if nm.is_empty() { return Some(json!({"status": "error", "pic": "", "alt": ""})); }
+            let d = api(&c, "/bbs/app/topic/search", &[("q".into(), nm.clone())], 3600, "GET").await;
+            let res = d.get("result").cloned().unwrap_or(json!({}));
+            let tops = v_arr(res.get("topics").unwrap_or(&Value::Null));
+            fn find_topic(tops: &[Value], nm: &str, contains: bool) -> Option<Value> {
+                let mut st: Vec<Value> = tops.to_vec();
+                while let Some(t) = st.pop() {
+                    if !t.is_object() { continue; }
+                    for ch in v_arr(t.get("children").unwrap_or(&Value::Null)) { st.push(ch); }
+                    let tn = v_str(&t, "name").trim().to_string();
+                    if tn.is_empty() { continue; }
+                    if if contains { tn == nm || tn.contains(nm) || nm.contains(&tn) } else { tn == nm } {
+                        return Some(t);
+                    }
+                }
+                None
+            }
+            let found = find_topic(&tops, &nm, false).or_else(|| find_topic(&tops, &nm, true));
+            match found {
+                Some(t) => {
+                    let mut pic = v_str(&t, "small_pic_url");
+                    if pic.is_empty() { pic = v_str(&t, "pic_url"); }
+                    let alt = v_str(&t, "pic_url");
+                    Some(json!({"status": d.get("status"), "pic": pic, "alt": alt}))
+                }
+                None => Some(json!({"status": d.get("status"), "pic": "", "alt": ""})),
+            }
+        }
         "/api/gamesearch" => {
             let c = st.client();
             let d = api(&c, "/bbs/app/api/general/search/v1", &[

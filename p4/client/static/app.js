@@ -10008,3 +10008,69 @@ function __diagLog(m){
     });
   }catch(e){}
 })();
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V71 · 分区标签图标按名补全
+        帖子的 topics 里常常只有分区名/id、没有图标（也不是「我订阅的分区」），
+        于是只能显示首字占位。这里对出现占位的 .pc-topic，用分区名向服务端
+        查一次 /api/topicicon（走 /bbs/app/topic/search），拿到图标后把首字换回 img。
+   ═══════════════════════════════════════════════════════════════ */
+const __topicIconCache = new Map();      /* name -> {pic, alt} | null */
+const __topicIconLoading = new Map();    /* name -> Promise */
+
+function applyTopicIcon(tp, r){
+  try{
+    if (!tp || !r || !r.pic) return;
+    if (tp.querySelector('img')) return;
+    const img = document.createElement('img');
+    img.src = imgU(r.pic);
+    img.loading = 'lazy';
+    img.alt = '';
+    if (r.alt && r.alt !== r.pic) img.dataset.full = r.alt;
+    img.onerror = function(){ try { imgFallback(img); } catch(e){} };
+    const ph = tp.querySelector('.pc-topic-ph');
+    if (ph) ph.replaceWith(img); else tp.insertBefore(img, tp.firstChild);
+  }catch(e){}
+}
+
+function fillTopicIcons(root){
+  try{
+    const scope = root || document;
+    const phs = [...scope.querySelectorAll('.pc-topic .pc-topic-ph')];
+    if (!phs.length) return;
+    const names = [];
+    phs.forEach(ph => {
+      const tp = ph.closest('.pc-topic');
+      if (!tp || tp.dataset.iconTried) return;
+      const nm = String(tp.dataset.tname || tp.textContent || '').trim();
+      if (!nm) return;
+      tp.dataset.iconTried = '1';
+      if (__topicIconCache.has(nm)){
+        applyTopicIcon(tp, __topicIconCache.get(nm));
+        return;
+      }
+      if (!names.includes(nm)) names.push(nm);
+    });
+    names.slice(0, 6).forEach(nm => {
+      if (__topicIconLoading.has(nm)) return;
+      const pr = get('/api/topicicon?name=' + encodeURIComponent(nm), 8000)
+        .then(r => { __topicIconCache.set(nm, r && r.pic ? r : null); return r; })
+        .catch(() => { __topicIconCache.set(nm, null); })
+        .finally(() => { __topicIconLoading.delete(nm); try{ fillTopicIcons(document); }catch(e){} });
+      __topicIconLoading.set(nm, pr);
+    });
+  }catch(e){}
+}
+window.fillTopicIcons = fillTopicIcons;
+
+(function(){
+  try{
+    let t = 0;
+    const mo = new MutationObserver(function(){
+      clearTimeout(t);
+      t = setTimeout(function(){ try{ fillTopicIcons(document); }catch(e){} }, 180);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }catch(e){}
+})();
