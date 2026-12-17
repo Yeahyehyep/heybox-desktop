@@ -18304,3 +18304,46 @@ html.v2 .post-card .pc-ip{
   letter-spacing: 0 !important;
   word-spacing: 0 !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V48 · 「文章 / 视频」标识重做：圆角胶囊 + 小图标 + 类型色（iOS 风格）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-kind{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  gap: 4px !important; height: 22px !important; padding: 0 10px 0 8px !important;
+  border-radius: 11px !important; box-sizing: border-box !important;
+  font-size: 11px !important; font-weight: 600 !important; letter-spacing: .2px !important; line-height: 1 !important;
+  border: 1px solid transparent !important;
+  background: rgba(127,127,127,.10) !important; color: var(--text-2) !important;
+  box-shadow: none !important;
+}
+html.v2[data-theme] .post-card .pc-kind .pc-ki{
+  width: 11px !important; height: 11px !important; flex: none !important; display: block !important;
+}
+/* 文章 = 蓝 */
+html.v2[data-theme] .post-card .pc-kind.art{
+  background: rgba(0,113,227,.10) !important; color: #0069d9 !important;
+  border-color: rgba(0,113,227,.16) !important;
+}
+/* 视频 = 橙 */
+html.v2[data-theme] .post-card .pc-kind.video{
+  background: rgba(255,99,64,.12) !important; color: #e5552c !important;
+  border-color: rgba(255,99,64,.20) !important;
+}
+html.v2[data-theme="dark"] .post-card .pc-kind.art{
+  background: rgba(10,132,255,.18) !important; color: #8ec8ff !important;
+  border-color: rgba(10,132,255,.30) !important;
+}
+html.v2[data-theme="dark"] .post-card .pc-kind.video{
+  background: rgba(255,110,70,.18) !important; color: #ffa488 !important;
+  border-color: rgba(255,110,70,.30) !important;
+}
+html.v2[data-theme="glass"] .post-card .pc-kind.art{
+  background: rgba(120,190,255,.22) !important; color: #d6ecff !important;
+  border-color: rgba(255,255,255,.28) !important;
+}
+html.v2[data-theme="glass"] .post-card .pc-kind.video{
+  background: rgba(255,140,100,.22) !important; color: #ffe0d2 !important;
+  border-color: rgba(255,255,255,.28) !important;
+}

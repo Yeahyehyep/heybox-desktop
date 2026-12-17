@@ -622,6 +622,8 @@ async function hydrateUsers(items){
 }
 
 function card(it, idx=0){
+  const ICON_ART_SVG = '<svg class="pc-ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.8h7.2L18 7.6V20.2H7z"/><path d="M14.2 3.8v3.8H18"/><path d="M9.8 12.4h5.4M9.8 16h3.8"/></svg>';
+  const ICON_VID_SVG = '<svg class="pc-ki" viewBox="0 0 24 24" fill="currentColor"><path d="M8.4 5.6a1 1 0 0 1 1.52-.85l9.4 5.5a1.7 1.7 0 0 1 0 2.94l-9.4 5.5A1 1 0 0 1 8.4 17.8z"/></svg>';
   const u=it.user||{};
   /* 发布时间/更新时间：不同接口字段名不一致，这里统一兜底 */
   const cAt = it.create_at || it.create_time || it.publish_time || it.timestamp || 0;
@@ -652,7 +654,7 @@ function card(it, idx=0){
       })()}
       <span class="pc-time">发布于${ts(cAt)}${mAt && mAt > cAt ? ` · 更新于${ts(mAt)}` : ''}</span>
       ${it.ip_location?`<span class="pc-ip">${esc(it.ip_location)}</span>`:''}
-      ${it.has_video?'<span class="pc-kind video">视频</span>':(Number(it.link_tag)===11||Number(it.is_article)===1?'<span class="pc-kind art">文章</span>':'')}
+      ${it.has_video?`<span class="pc-kind video">${ICON_VID_SVG}视频</span>`:(Number(it.link_tag)===11||Number(it.is_article)===1?`<span class="pc-kind art">${ICON_ART_SVG}文章</span>`:'')}
     </div>
     <h2 class="pc-title">${emojiText(hlText(it.title||it.description||'无标题'))}</h2>
     ${it.title&&it.description?`<div class="pc-desc">${emojiText(hlText(it.description))}</div>`:''}
@@ -936,8 +938,8 @@ function favPaint(el, id){
     const head = card.querySelector('.pc-head');
     if (head){
       const sp = document.createElement('span');
-      sp.className = 'pc-kind';
-      sp.textContent = '文章';
+      sp.className = 'pc-kind art';
+      sp.innerHTML = ICON_ART_SVG + '文章';
       sp.title = '长文，点开看完整排版';
       head.appendChild(sp);
     }
