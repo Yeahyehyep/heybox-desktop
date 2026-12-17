@@ -18784,3 +18784,15 @@ html.v2[data-theme] .post-card .pc-topic .pc-topic-ph{
   background: rgba(120,120,128,.18) !important;
   color: var(--text-2, #8a94a6) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V70 · 分区标签名字里的数字比字母矮 1px（实测 C/S 墨迹 9px 高、数字 2 只有 8px）：
+        把名字里的数字包进 .pc-tnum，字号 11→12.5px，让数字墨迹高度和字母一致
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-topic .pc-tname .pc-tnum{
+  font-size: 12.5px !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+  display: inline-block !important;
+}
