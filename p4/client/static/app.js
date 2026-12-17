@@ -1823,11 +1823,13 @@ window.insertMasonryChunked = insertMasonryChunked;
 
 async function loadMore(box){
   if(state.loading||state.done) return;
+  /* 失败冷却 1.5s：滚动事件很密，避免一直狂重试；同时不把失败当成「到底了」 */
+  if(state.failAt && Date.now() - state.failAt < 1500) return;
   state.loading=true;
   const stage=box||$('#stage');
   const spin=el('div','spinner'); stage.appendChild(spin);
   try{
-    let items=[], url=null;
+    let items=[], url=null, d=null;
     if(state.tab==='feeds') url=`/api/feeds?offset=${state.offset}` + (state.forceRefresh ? '&refresh=1' : '');
     else if(state.tab==='news') url = state.offset === 0 ? '/api/hotnews?limit=30' : `/api/news?offset=${state.offset}`;
     else if(state.tab==='topics'&&state.communityId) url=`/api/topic?id=${state.communityId}&offset=${state.offset}`;
@@ -1837,11 +1839,21 @@ async function loadMore(box){
         : `/api/community_feeds?id=${state.communityId}&offset=${state.offset}&limit=10${state.lastval?`&lastval=${state.lastval}`:''}`;
     }
     if(url){
-      const d=await get(url);
+      d=await get(url);
       if(d && d.status==='show_captcha'){
         spin.remove();
         stage.innerHTML=verifyHTML(d.cooldown || 180);
         bindVerify(stage.querySelector('.verify-view'), () => { try { switchTab(state.tab); } catch(e){} }, () => { try { switchTab(state.tab); } catch(e){} });
+        return;
+      }
+      /* 接口失败（网络错误/限流/登录失效…）：一次失败不能把 state.done 设成 true，
+         否则之后的滚动再也不会加载。这里只记失败时间并提示，下次下滑会重试。 */
+      if(d && d.status && d.status !== 'ok'){
+        spin.remove();
+        state.failAt = Date.now();
+        if(!document.getElementById('loadFailTip')){
+          stage.insertAdjacentHTML('beforeend','<div class="end-tip" id="loadFailTip">加载失败，继续下滑重试</div>');
+        }
         return;
       }
       items=arr(d.links).filter(x=>!blocked(x));
@@ -1857,6 +1869,9 @@ async function loadMore(box){
       else stage.insertAdjacentHTML('beforeend','<div class="end-tip">— 到底了 —</div>');
       return;
     }
+    state.failAt = 0;
+    const failTip = document.getElementById('loadFailTip');
+    if (failTip) failTip.remove();
     let list=stage.querySelector('.post-list');
     if(!list){ list=el('div','post-list'); stage.appendChild(list); }
     const cardsHtml = items.map((it,i)=>card(it, state.offset?0:i));
@@ -1889,8 +1904,8 @@ async function loadMore(box){
     renderRight();
   }catch(e){
     spin.remove();
-    stage.innerHTML=`<div class="notice">加载失败：${esc(e.message)}</div>`;
-    state.done=true;
+    state.failAt = Date.now();
+    try { if (typeof toast === 'function') toast('加载失败，稍后重试'); } catch(_){}
   }finally{ state.loading=false; }
 }
 
