@@ -5927,8 +5927,19 @@ function playVideoInline(el){
     el.classList.add('sized');
   }, { once: true });
   /* 视频源失效（后端取不到直链或源站 404）时，浏览器只会给一块黑屏。
-     这里捕获 error 并给出可读提示，同时清掉 playing 状态让用户能重试。 */
-  v.addEventListener('error', () => {
+     这里捕获 error 并给出可读提示，同时清掉 playing 状态让用户能重试。
+     本地流式代理（127.0.0.1:17871）失败时先退回 xhhvid 自定义协议再失败。 */
+  const onVidErr = () => {
+    try {
+      if (v.src && v.src.indexOf('127.0.0.1:17871') >= 0 && el.dataset.vfallback !== '1'){
+        el.dataset.vfallback = '1';
+        v.src = v.src.replace(/^http:\/\/127\.0\.0\.1:\d+\/video/, 'http://xhhvid.localhost/video');
+        v.load();
+        try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } catch(e){}
+        return;
+      }
+    } catch(e){}
+    v.removeEventListener('error', onVidErr);
     el.classList.remove('playing');
     const msg = document.createElement('div');
     msg.className = 'pc-video-fail';
@@ -5936,7 +5947,9 @@ function playVideoInline(el){
     el.innerHTML = '';
     el.appendChild(msg);
     if (typeof window.toast === 'function') toast('视频加载失败');
-  }, { once: true });
+  };
+  v.addEventListener('error', onVidErr);
+  v.addEventListener('loadeddata', () => { try { v.removeEventListener('error', onVidErr); } catch(e){} }, { once: true });
 
   const p = v.play();
   if (p && p.catch) p.catch(() => { /* 自动播放被拦时用户点原生控件即可 */ });

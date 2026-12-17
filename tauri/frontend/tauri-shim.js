@@ -9,7 +9,7 @@
     var _ce = console.error.bind(console);
     console.error = function(){ try { T('js_log', { msg: '[console.error] ' + Array.prototype.slice.call(arguments).map(String).join(' ') }); } catch(_){} return _ce.apply(null, arguments); };
     window.__IMG_ORIGIN__ = 'http://xhhimg.localhost';
-    window.__VID_BASE__ = 'http://xhhvid.localhost/';
+    window.__VID_BASE__ = 'http://127.0.0.1:17871/video';  /* 本地流式代理（Rust TcpListener） */
     window.__openExternal = function(u){ try { T('open_external', { url: String(u) }); } catch(e){} };
     var origFetch = window.fetch.bind(window);
     function qsToObj(qs){
