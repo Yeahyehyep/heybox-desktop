@@ -1893,6 +1893,7 @@ async function loadMore(box){
       layoutMasonry(stage);
     }
     state.offset+=items.length;
+    __diagLog('loadMore: inserted +' + items.length + ' offset=' + state.offset + ' cards=' + document.querySelectorAll('#stage .post-card').length);
     state.forceRefresh = false;   /* 只在刷新那一次生效 */
     if(items.length<10) state.done=true;
     if(state.offset>=MAX_ITEMS){
@@ -9217,15 +9218,19 @@ setTimeout(bindWindow, 800);
 
 (async()=>{
   applyCfg();
+  __diagLog('boot: applyCfg done inner=' + window.innerWidth + 'x' + window.innerHeight + ' dpr=' + (window.devicePixelRatio||1) + ' vis=' + (document.visibilityState||''));
   /* 这两张表要在首次渲染之前就位，否则第一屏的分区图标是空的 */
   await Promise.all([loadEmojiMap(), loadTopicIcons()]);
+  __diagLog('boot: emoji+topics ready topics=' + allTopics.length);
   await refreshMe();
+  __diagLog('boot: refreshMe done');
   renderChorus().then(() => {
     // 首次使用：默认带 4 个热门分区，避免只有「推荐」
     if (!Object.keys(freq).length && allTopics.length){
       allTopics.slice(0, 4).forEach(t => { if (!freq[t.id]) { freq[t.id] = 1; topicOrder.push(String(t.id)); } });
       saveFreq(); renderChorus();
     }
+    __diagLog('boot: renderChorus done chips=' + document.querySelectorAll('#chorus .chorus-item').length);
   });
   loadMore();
   bindViewer(document);
@@ -9912,3 +9917,44 @@ window.renderGames = async function(box){
 })();
 
 
+
+/* ═══════════════════════════════════════════════════════════════
+   V61 · 启动诊断：把启动阶段的分水岭耗时 / 长任务 / 帧间隔 / 窗口尺寸变化
+        写进 exe 同目录的 tauri.log（通过 js_log），用于定位冷启动卡顿
+   ═══════════════════════════════════════════════════════════════ */
+function __diagLog(m){
+  try{
+    if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke){
+      window.__TAURI__.core.invoke('js_log', { msg: '[diag] ' + Math.round(performance.now()) + 'ms ' + m });
+    }
+  }catch(e){}
+}
+(function(){
+  if (!window.__TAURI__) return;
+  try{
+    const po = new PerformanceObserver(list => {
+      list.getEntries().forEach(e => {
+        if (e.duration >= 50) __diagLog('longtask dur=' + Math.round(e.duration) + ' start=' + Math.round(e.startTime));
+      });
+    });
+    po.observe({ entryTypes: ['longtask'], buffered: true });
+  }catch(e){}
+  try{
+    let last = performance.now(), n = 0;
+    function tick(t){
+      const dt = t - last; last = t;
+      if (dt > 120 && performance.now() < 25000) __diagLog('frame gap ' + Math.round(dt) + 'ms');
+      if (++n < 1500) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }catch(e){}
+  try{
+    let lw = window.innerWidth, lh = window.innerHeight;
+    window.addEventListener('resize', function(){
+      if (performance.now() < 15000){
+        __diagLog('resize ' + lw + 'x' + lh + ' -> ' + window.innerWidth + 'x' + window.innerHeight);
+        lw = window.innerWidth; lh = window.innerHeight;
+      }
+    });
+  }catch(e){}
+})();
