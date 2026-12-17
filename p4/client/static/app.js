@@ -654,7 +654,7 @@ function card(it, idx=0){
       })()}
       <span class="pc-time">发布于${ts(cAt)}${mAt && mAt > cAt ? ` · 更新于${ts(mAt)}` : ''}</span>
       ${it.ip_location?`<span class="pc-ip">${esc(it.ip_location)}</span>`:''}
-      ${it.has_video?`<span class="pc-kind video">${ICON_VID_SVG}视频</span>`:(Number(it.link_tag)===11||Number(it.is_article)===1?`<span class="pc-kind art">${ICON_ART_SVG}文章</span>`:'')}
+      ${it.has_video?'<span class="pc-kind video">视频</span>':(Number(it.link_tag)===11||Number(it.is_article)===1?'<span class="pc-kind art">文章</span>':'')}
     </div>
     <h2 class="pc-title">${emojiText(hlText(it.title||it.description||'无标题'))}</h2>
     ${it.title&&it.description?`<div class="pc-desc">${emojiText(hlText(it.description))}</div>`:''}
@@ -939,7 +939,7 @@ function favPaint(el, id){
     if (head){
       const sp = document.createElement('span');
       sp.className = 'pc-kind art';
-      sp.innerHTML = ICON_ART_SVG + '文章';
+      sp.textContent = '文章';
       sp.title = '长文，点开看完整排版';
       head.appendChild(sp);
     }
