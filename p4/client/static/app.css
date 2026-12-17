@@ -18483,3 +18483,52 @@ html.v2[data-theme] .post-card .pc-kind{
   letter-spacing: .3px !important;
 }
 html.v2[data-theme] .post-card .pc-kind .pc-ki{ display: none !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V53 · 视频卡片展示修复 + 视频标识改玫瑰红
+        旧规则把封面 img 设成 width/height:auto（不撑满容器）→
+        容器按 video_info 比例增高后，下方露出大片底色（screenshot 的浅色空区）。
+        现在封面绝对定位铺满容器（object-fit: cover），播放键/时长浮层居中即可。
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .pc-media.one .pc-video{
+  position: relative !important;
+  overflow: hidden !important;
+  border-radius: 14px !important;
+  background: #0b0c0f !important;
+}
+html.v2 .pc-media.one .pc-video > img{
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important; height: 100% !important;
+  max-width: 100% !important; max-height: none !important;
+  object-fit: cover !important;
+  margin: 0 !important;
+  display: block !important;
+  aspect-ratio: auto !important;
+}
+html.v2 .pc-media.one .pc-video:not([style*="aspect-ratio"]){ aspect-ratio: 16 / 9 !important }
+/* 播放态：video 绝对铺满、contain 保留全画面 */
+html.v2 .pc-media.one .pc-video.playing .pc-video-el,
+html.v2 .pc-media.one .pc-video.playing video{
+  position: absolute !important; inset: 0 !important;
+  width: 100% !important; height: 100% !important;
+  max-width: 100% !important; max-height: 100% !important;
+  object-fit: contain !important; border-radius: 0 !important;
+}
+html.v2 .pc-media.one .pc-video.playing{ min-height: 0 !important }
+
+/* 视频标识：橙 → 玫瑰红（iOS systemPink 系） */
+html.v2[data-theme] .post-card .pc-kind.video{
+  background: linear-gradient(180deg, #ff6b81 0%, #e6304f 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 10px -4px rgba(230,48,79,.55), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.12) !important;
+}
+html.v2[data-theme="dark"] .post-card .pc-kind.video{
+  background: linear-gradient(180deg, #f25d75 0%, #cf2745 100%) !important;
+  box-shadow: 0 4px 12px -4px rgba(200,30,60,.55), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.25) !important;
+}
+html.v2[data-theme="glass"] .post-card .pc-kind.video{
+  background: linear-gradient(180deg, rgba(255,107,129,.9) 0%, rgba(230,48,79,.88) 100%) !important;
+  box-shadow: 0 4px 12px -4px rgba(200,30,60,.5), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.15) !important;
+}
