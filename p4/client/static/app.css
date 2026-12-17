@@ -18532,3 +18532,34 @@ html.v2[data-theme="glass"] .post-card .pc-kind.video{
   background: linear-gradient(180deg, rgba(255,107,129,.9) 0%, rgba(230,48,79,.88) 100%) !important;
   box-shadow: 0 4px 12px -4px rgba(200,30,60,.5), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.15) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V56 · 列表内联视频点全屏(放大)后回到首页观感 —— V53 的
+        「position:absolute!important; width/height:100%!important」
+        压掉了浏览器 :fullscreen 的 UA 样式（position:fixed; inset:0），
+        全屏元素仍按 .pc-video 卡片(约 420×236)的包含块定位 → 画面缩在卡片里、
+        背景是首页 → 看起来像「闪退回主页面」。
+        这里单独给 :fullscreen 的 video 铺满视口（detail 的 #postVideo 同规则）。
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .pc-video video:fullscreen,
+html.v2 .pc-video video:-webkit-full-screen,
+html.v2 video:fullscreen,
+html.v2 video:-webkit-full-screen{
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  background: #000 !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  transform: none !important;
+  z-index: 2147483000 !important;
+}
+html.v2 video::backdrop,
+html.v2 video:-webkit-full-screen::backdrop{
+  background: #000 !important;
+}
