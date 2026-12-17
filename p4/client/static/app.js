@@ -94,13 +94,13 @@ function ts(t){
   if(!t) return '';
   const n=Number(t), d=Date.now()/1000-n;
   if(d<60) return '刚刚';
-  if(d<3600) return Math.floor(d/60)+' 分钟前';
-  if(d<86400) return Math.floor(d/3600)+' 小时前';
+  if(d<3600) return Math.floor(d/60)+'分钟前';
+  if(d<86400) return Math.floor(d/3600)+'小时前';
   /* 超过一天就用具体日期，不再写「23 天前」这种含糊的相对量 */
   const x=new Date(n*1000);
   const md = `${x.getMonth()+1}月${x.getDate()}日`;
   const hm = `${String(x.getHours()).padStart(2,'0')}:${String(x.getMinutes()).padStart(2,'0')}`;
-  if (d < 86400*2) return '昨天 '+hm;
+  if (d < 86400*2) return '昨天'+hm;
   if (x.getFullYear() === new Date().getFullYear()) return md;
   return `${x.getFullYear()}年${md}`;
 }
@@ -650,9 +650,9 @@ function card(it, idx=0){
         /* 顺序：认证徽章在前，等级牌在后 */
         return (lvHtml || bHtml) ? '<span class="pc-author-tags">' + bHtml + lvHtml + '</span>' : '';
       })()}
-      <span class="pc-time">发布于 ${ts(cAt)}</span>
+      <span class="pc-time">发布于${ts(cAt)}</span>
       ${mAt && mAt > cAt
-        ? `<span class="pc-edited" title="最后更新">更新于 ${ts(mAt)}</span>` : ''}
+        ? `<span class="pc-edited" title="最后更新">更新于${ts(mAt)}</span>` : ''}
       ${it.ip_location?`<span class="pc-ip">${esc(it.ip_location)}</span>`:''}
       ${it.has_video?'<span class="pc-kind video">视频</span>':(Number(it.link_tag)===11||Number(it.is_article)===1?'<span class="pc-kind art">文章</span>':'')}
     </div>
@@ -927,8 +927,8 @@ function favPaint(el, id){
     /* .ac 卡片的时间在 .ac-time，帖子卡片在 .pc-time */
     const timeEl = card.querySelector('.pc-time') || card.querySelector('.ac-time');
     if (timeEl){
-      timeEl.textContent = '发布于 ' + ts(v.created) +
-        (v.modified && v.modified > v.created ? ' · 更新于 ' + ts(v.modified) : '');
+      timeEl.textContent = '发布于' + ts(v.created) +
+        (v.modified && v.modified > v.created ? ' · 更新于' + ts(v.modified) : '');
     }
     /* 更新时间已经拼进 .pc-time，这里只清理旧版遗留的独立 .pc-edited 元素 */
     const stale = card.querySelector('.pc-edited');
@@ -1678,7 +1678,7 @@ function sortCommunityStage(stage){
           if (!real) return;
           const mAt = Number(el.dataset.m || 0);
           const t = el.querySelector('.pc-time');
-          if (t) t.textContent = '发布于 ' + ts(real);
+          if (t) t.textContent = '发布于' + ts(real);
           /* 列表数据里 create_at 恒等于 modify_at，所以模板里
              「mAt > cAt 才显示更新于」永远不成立 —— 拿到真实发布时间后
              这里补上「更新于」，否则改过时间的帖子看不出更新过。 */
@@ -1690,7 +1690,7 @@ function sortCommunityStage(stage){
               ed.title = '最后更新';
               t.insertAdjacentElement('afterend', ed);
             }
-            if (ed) ed.textContent = '更新于 ' + ts(mAt);
+            if (ed) ed.textContent = '更新于' + ts(mAt);
           } else if (ed){
             ed.remove();
           }
@@ -2184,8 +2184,8 @@ async function openPost(id, fromEl){
                   : '';
                 return (lvHtml || bHtml) ? '<span class="pa-tags">' + bHtml + lvHtml + '</span>' : '';
               })()}
-              <span class="pa-meta"><span class="pa-time">发布于 ${ts(L.create_at)}</span>${L.modify_at && L.modify_at > (L.create_at||0)
-                ? `<span class="pa-time pa-edited">更新于 ${ts(L.modify_at)}</span>` : ''}${L.ip_location ? `<span class="pa-time pa-ip">${esc(L.ip_location)}</span>` : ''}</span>
+              <span class="pa-meta"><span class="pa-time">发布于${ts(L.create_at)}</span>${L.modify_at && L.modify_at > (L.create_at||0)
+                ? `<span class="pa-time pa-edited">更新于${ts(L.modify_at)}</span>` : ''}${L.ip_location ? `<span class="pa-time pa-ip">${esc(L.ip_location)}</span>` : ''}</span>
               ${me.uid && String(u.userid) !== String(me.uid)
                 ? '<button class="btn-follow" data-uid="' + esc(u.userid||'') + '">关注</button>' : ''}
             </div>
@@ -3412,8 +3412,8 @@ function acCard(x){
       (u.avatar ? '<img class="ac-av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ac-av"></span>') +
       '<span class="ac-name" data-user="' + esc(u.userid||'') + '">' + esc(u.username||'') + '</span>' +
       ((bHtml || lvHtml) ? '<span class="ac-tags">' + bHtml + lvHtml + '</span>' : '') +
-      '<span class="ac-time">发布于 ' + ts(cAt) +
-        (edited ? ' · 更新于 ' + ts(mAt) : '') + '</span>' +
+      '<span class="ac-time">发布于' + ts(cAt) +
+        (edited ? ' · 更新于' + ts(mAt) : '') + '</span>' +
     '</div>' +
     '<div class="ac-body">' +
       '<div class="ac-main">' +

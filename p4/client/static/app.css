@@ -18288,3 +18288,19 @@ html.v2[data-theme] .ac-tags .lv-bar.lv-flat > b,
 html.v2 .uh-card .uh-line .lv-bar.lv-flat b{
   transform: none !important;     /* 取消之前误加的 +0.5px 下移 */
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V46 · 帖子时间行收紧：去掉「发布于 10 小时前」多余空格（ts() 不再含空格、模板去掉空格），
+        圆点分隔间距收紧，时间行与作者名/等级牌垂直对齐不变
+   ═══════════════════════════════════════════════════════════════ */
+html.v2 .post-card .pc-edited::before,
+html.v2 .pa-time.pa-edited::before{
+  margin: 0 4px !important;
+}
+html.v2 .post-card .pc-time,
+html.v2 .post-card .pc-edited,
+html.v2 .post-card .pc-ip{
+  letter-spacing: 0 !important;
+  word-spacing: 0 !important;
+}
