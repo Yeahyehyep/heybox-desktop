@@ -18748,3 +18748,16 @@ html.v2[data-theme] .ac-share:hover{
 }
 html.v2[data-theme] .ac-like.on:hover{ color: #e0613a !important; background: transparent !important; }
 html.v2[data-theme] .ac-stat.pc-fav.on:hover{ color: #e0a030 !important; background: transparent !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V68 · 分区标签文字视觉中心偏上（比图标高 ~1.5px）：
+        .pc-topic 是 flex align-items:center，文字行盒居中了，
+        但字形墨迹中心在行盒里偏上 → 看起来靠上。
+        把文字包一层 .pc-tname，下移 1px 对齐图标中心。
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-topic .pc-tname{
+  display: inline-block !important;
+  line-height: 1 !important;
+  transform: translateY(1px);
+}
