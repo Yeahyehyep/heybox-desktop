@@ -18619,3 +18619,21 @@ html.v2[data-theme="glass"] .post-card .pc-kind.video{
   border-color: rgba(255,255,255,.16) !important;
   box-shadow: inset 0 .5px 0 rgba(255,255,255,.18) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V62 · 单图卡片「加载完图片撑大一下」：未加载时按服务器比例(--ar)占位
+        （以前 .pc-media.one img 是 width/height:auto + aspect-ratio:auto，
+         图片没加载时高度=0，加载完卡片突然长出一大截，把下面内容顶下去）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-media.one > img:not(.img-ok)[style*="--ar"]{
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: var(--ar) !important;
+  max-height: none !important;
+  max-width: 100% !important;
+  object-fit: cover !important;
+  margin: 0 !important;
+  border-radius: var(--r-sm) !important;
+  background: var(--surface-3) !important;
+}

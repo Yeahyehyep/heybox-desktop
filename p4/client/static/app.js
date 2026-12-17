@@ -554,7 +554,7 @@ function mediaHtml(it){
       /* onerror 兜底：缩略图挂掉先换原图，原图也挂就标记为失效。
          实测有些老帖子的 thumbs 给的是 /web/bbs/xxx 这种缺 /thumb.jpeg
          后缀的不完整地址，源站直接 404。 */
-      return `<img src="${imgU(showSrc)}" loading="lazy" decoding="async" data-src="${esc(showSrc)}" data-full="${esc(full)}"${animated?' data-anim="1"':''}${ar?` style="aspect-ratio:${ar}"`:''} data-try="0" onerror="imgFallback(this)" alt="">`;
+      return `<img src="${imgU(showSrc)}" loading="lazy" decoding="async" data-src="${esc(showSrc)}" data-full="${esc(full)}"${animated?' data-anim="1"':''}${ar?` style="aspect-ratio:${ar};--ar:${ar}"`:''} data-try="0" onerror="imgFallback(this)" alt="">`;
     }).join('')}</div>`;
 }
 /* 搜索结果的标题/摘要带服务端高亮标记 <em>…</em>，
@@ -9912,6 +9912,7 @@ window.renderGames = async function(box){
   }
   document.addEventListener('load', function(e){
     const el = e.target;
+    if (el && el.tagName === 'IMG') { try { el.classList.add('img-ok'); } catch(_){} }
     if (el && el.tagName === 'IMG' && el.closest && el.closest('.post-list[data-masonry="1"] .m-col')) schedule();
   }, true);
 })();
