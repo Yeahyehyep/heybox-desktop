@@ -18761,3 +18761,26 @@ html.v2[data-theme] .post-card .pc-topic .pc-tname{
   line-height: 1 !important;
   transform: translateY(1px);
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V69 · 分区标签：无图标/图标挂掉时用首字占位，但占位字比标签文字小（9px vs 11px）、
+        圆角方块 14px 也和 16px 圆形图标不一致 → 看起来"图标没显示/字特别小"。
+        ① .pc-topic-ph 改成 16px 圆形、字 11px，和图标/标签文字同尺寸
+        ② 已让 makePh 处理 .pc-topic（图标失败 → 换成首字占位）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-topic .pc-topic-ph{
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 16px !important;
+  height: 16px !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  font-style: normal !important;
+  flex: none !important;
+  background: rgba(120,120,128,.18) !important;
+  color: var(--text-2, #8a94a6) !important;
+}

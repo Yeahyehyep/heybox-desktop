@@ -471,6 +471,17 @@ function imgFallback(el){
 }
 /* 分区图标彻底失败时，用分区名的首字占位，否则只剩一个空圈 */
 function makePh(el){
+  /* 分区标签（.pc-topic）图标加载失败：把 img 换成首字占位，而不是留一个空圈 */
+  const tp = el && el.closest && el.closest('.pc-topic');
+  if (tp && !tp.querySelector('.pc-topic-ph')){
+    const nm = tp.dataset.tname || tp.textContent || '';
+    const ch = String(nm || '·').trim().slice(0, 1) || '·';
+    const ph = document.createElement('i');
+    ph.className = 'pc-topic-ph';
+    ph.textContent = ch;
+    if (el.parentNode) el.parentNode.replaceChild(ph, el);
+    return;
+  }
   const ring = el.closest && el.closest('.chorus-opt .ring, .chorus-item .ring');
   if (ring && !ring.querySelector('.ph-char')){
     const opt = ring.closest('.chorus-opt, .chorus-item');
