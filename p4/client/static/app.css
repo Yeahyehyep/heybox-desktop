@@ -18637,3 +18637,14 @@ html.v2[data-theme] .post-card .pc-media.one > img:not(.img-ok)[style*="--ar"]{
   border-radius: var(--r-sm) !important;
   background: var(--surface-3) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V64 · 首屏卡片出来那一刻「推荐」大标题 / 分区栏整体左移 7~8px：
+        内容区 .page 是 margin:0 auto 居中；卡片插入后 #scroller 变成可滚动，
+        12px 滚动条出现 → 可用宽度变窄 → 居中内容左移。
+        给滚动容器常驻滚动条槽位（scrollbar-gutter: stable），出现/消失都不再挤动内容。
+   ═══════════════════════════════════════════════════════════════ */
+#scroller, .scroller{
+  scrollbar-gutter: stable;
+}
