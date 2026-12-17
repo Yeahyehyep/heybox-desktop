@@ -18724,3 +18724,27 @@ html.v2[data-theme] .post-card .pc-foot > span > span{
 html.v2[data-theme] .post-card .pc-foot > .pc-stat{
   cursor: pointer !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V67 · 底栏按钮 hover 不要变色（现在 hover 会把文字/图标刷成 --text，浅色主题下看着就是变黑）
+        非激活态 hover 保持原来的 --text-3；激活态（.on）保持点赞橙/收藏金
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-foot > span:not(.on):hover{
+  color: var(--text-3) !important;
+  background: transparent !important;
+}
+html.v2[data-theme] .post-card .pc-foot > span.on:hover{
+  background: transparent !important;
+}
+html.v2[data-theme] .post-card .pc-foot > .pc-like.on:hover{ color: #e0613a !important; }
+html.v2[data-theme] .post-card .pc-foot > .pc-fav.on:hover{ color: #e0a030 !important; }
+/* 动态/收藏/历史卡（.ac）的底栏同样处理 */
+html.v2[data-theme] .ac-stat:not(.on):hover,
+html.v2[data-theme] .ac-like:not(.on):hover,
+html.v2[data-theme] .ac-share:hover{
+  color: var(--text-3) !important;
+  background: transparent !important;
+}
+html.v2[data-theme] .ac-like.on:hover{ color: #e0613a !important; background: transparent !important; }
+html.v2[data-theme] .ac-stat.pc-fav.on:hover{ color: #e0a030 !important; background: transparent !important; }
