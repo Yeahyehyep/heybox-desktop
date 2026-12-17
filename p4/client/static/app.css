@@ -18563,3 +18563,59 @@ html.v2 video::backdrop,
 html.v2 video:-webkit-full-screen::backdrop{
   background: #000 !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V58 · 文章/视频标识再改：去掉高饱和渐变，改成 iOS 低饱和「灰调玻璃胶囊」
+        —— 文章=雾霾蓝（steel blue），视频=雾霾玫瑰（dusty rose），仅浅色着色
+        + 极细边框 + 顶部 0.5px 内高光；深色/玻璃主题各自降饱和
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-kind{
+  height: 21px !important;
+  padding: 0 9px !important;
+  border-radius: 10.5px !important;
+  gap: 0 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: .3px !important;
+  line-height: 1 !important;
+  border: 0.5px solid transparent !important;
+  text-shadow: none !important;
+  transition: background .16s ease !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.45) !important;
+}
+/* 文章：雾霾蓝 */
+html.v2[data-theme] .post-card .pc-kind.art{
+  color: #3f5878 !important;
+  background: rgba(70,110,160,.10) !important;
+  border-color: rgba(70,110,160,.12) !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.5) !important;
+}
+/* 视频：雾霾玫瑰 */
+html.v2[data-theme] .post-card .pc-kind.video{
+  color: #8a4a55 !important;
+  background: rgba(150,70,80,.09) !important;
+  border-color: rgba(150,70,80,.11) !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.5) !important;
+}
+/* 深色 */
+html.v2[data-theme="dark"] .post-card .pc-kind.art{
+  color: #9db7d9 !important;
+  background: rgba(120,160,210,.13) !important;
+  border-color: rgba(120,160,210,.14) !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.08) !important;
+}
+html.v2[data-theme="dark"] .post-card .pc-kind.video{
+  color: #d9a3ab !important;
+  background: rgba(210,120,130,.13) !important;
+  border-color: rgba(210,120,130,.14) !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.08) !important;
+}
+/* 玻璃主题：半透明白玻璃 */
+html.v2[data-theme="glass"] .post-card .pc-kind.art,
+html.v2[data-theme="glass"] .post-card .pc-kind.video{
+  color: rgba(255,255,255,.78) !important;
+  background: rgba(255,255,255,.12) !important;
+  border-color: rgba(255,255,255,.16) !important;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.18) !important;
+}
