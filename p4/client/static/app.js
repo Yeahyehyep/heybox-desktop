@@ -9831,3 +9831,36 @@ window.renderGames = async function(box){
     if (stage) obs.observe(stage, { childList: true, subtree: true });
   } catch(e){}
 })();
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V57 · 瀑布流图片加载后重平衡
+        单图卡片 .pc-media.one img 是 width/height:auto（高度要等图片加载才知道），
+        insertMasonryChunked 插入时立刻量列高 → 图片没加载的卡片量出来很矮 →
+        被放进某一列后图片加载完把该列撑得很高 → 另一列下方整段空白（帖子像没加载出来）。
+        这里监听列表内图片 load，检测两列高度差超过阈值时重新 layoutMasonry 平衡。
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  let t = 0;
+  function rebalance(){
+    try{
+      document.querySelectorAll('.post-list[data-masonry="1"]').forEach(list => {
+        const cols = [...list.querySelectorAll(':scope > .m-col')];
+        if (cols.length !== 2) return;
+        const h0 = cols[0].getBoundingClientRect().height;
+        const h1 = cols[1].getBoundingClientRect().height;
+        if (Math.abs(h0 - h1) > 80){
+          try { if (typeof layoutMasonry === 'function') layoutMasonry(document); } catch(e){}
+        }
+      });
+    }catch(e){}
+  }
+  function schedule(){
+    clearTimeout(t);
+    t = setTimeout(rebalance, 240);
+  }
+  document.addEventListener('load', function(e){
+    const el = e.target;
+    if (el && el.tagName === 'IMG' && el.closest && el.closest('.post-list[data-masonry="1"] .m-col')) schedule();
+  }, true);
+})();
