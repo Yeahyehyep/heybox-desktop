@@ -18414,3 +18414,62 @@ html.v2[data-theme="glass"] .post-card .pc-kind.video{
 }
 html.v2[data-theme="glass"] .post-card .pc-kind.art .pc-ki{ color: #64a8ff !important }
 html.v2[data-theme="glass"] .post-card .pc-kind.video .pc-ki{ color: #ffb340 !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V51 · 文章/视频标识重做（参考 iOS 26 Liquid Glass 的 "filled glass pill"）：
+        高光渐变胶囊 + 白色系统符号图标 + 白色文字 + 柔和同色投影
+        （文章：蓝渐变；视频：橙渐变；深色/玻璃主题各自调深）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-kind{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  gap: 3.5px !important;
+  height: 21px !important; padding: 0 9px 0 7px !important;
+  border-radius: 10.5px !important; box-sizing: border-box !important;
+  font-size: 10.5px !important; font-weight: 600 !important; letter-spacing: .4px !important; line-height: 1 !important;
+  color: #ffffff !important;
+  background: linear-gradient(180deg, #5aa9ff 0%, #2f7fe6 100%) !important;
+  border: 0 !important;
+  box-shadow: 0 4px 10px -4px rgba(47,127,230,.55),
+              inset 0 1px 0 rgba(255,255,255,.45),
+              inset 0 -1px 0 rgba(0,0,0,.12) !important;
+  text-shadow: 0 1px 1px rgba(0,40,90,.18) !important;
+  transition: filter .16s ease, transform .16s ease !important;
+}
+html.v2[data-theme] .post-card .pc-kind .pc-ki{
+  width: 11px !important; height: 11px !important; flex: none !important; display: block !important;
+  color: #ffffff !important; opacity: .96 !important;
+  filter: drop-shadow(0 1px 0 rgba(0,30,70,.18));
+}
+/* 文章 = 蓝 */
+html.v2[data-theme] .post-card .pc-kind.art{
+  background: linear-gradient(180deg, #5aa9ff 0%, #2f7fe6 100%) !important;
+  color: #ffffff !important; border: 0 !important;
+  box-shadow: 0 4px 10px -4px rgba(47,127,230,.55), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.12) !important;
+}
+/* 视频 = 橙 */
+html.v2[data-theme] .post-card .pc-kind.video{
+  background: linear-gradient(180deg, #ffb659 0%, #ff7a3a 100%) !important;
+  color: #ffffff !important; border: 0 !important;
+  box-shadow: 0 4px 10px -4px rgba(255,120,58,.55), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.12) !important;
+}
+html.v2[data-theme] .post-card .pc-kind:hover{ filter: brightness(1.06) !important }
+
+/* 深色：渐变稍暗、投影更深 */
+html.v2[data-theme="dark"] .post-card .pc-kind.art{
+  background: linear-gradient(180deg, #4a97f0 0%, #1f6cd6 100%) !important;
+  box-shadow: 0 4px 12px -4px rgba(10,90,200,.55), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.25) !important;
+}
+html.v2[data-theme="dark"] .post-card .pc-kind.video{
+  background: linear-gradient(180deg, #f7a548 0%, #e8652e 100%) !important;
+  box-shadow: 0 4px 12px -4px rgba(200,80,20,.55), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.25) !important;
+}
+/* 玻璃主题：半透明叠加，保留玻璃感 */
+html.v2[data-theme="glass"] .post-card .pc-kind.art{
+  background: linear-gradient(180deg, rgba(90,169,255,.88) 0%, rgba(47,127,230,.86) 100%) !important;
+  box-shadow: 0 4px 12px -4px rgba(20,90,200,.5), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.15) !important;
+}
+html.v2[data-theme="glass"] .post-card .pc-kind.video{
+  background: linear-gradient(180deg, rgba(255,182,89,.9) 0%, rgba(255,122,58,.88) 100%) !important;
+  box-shadow: 0 4px 12px -4px rgba(200,90,20,.5), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.15) !important;
+}
