@@ -621,6 +621,9 @@ async function hydrateUsers(items){
   return items;
 }
 
+
+
+
 const ICON_ART_SVG = '<svg class="pc-ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.8h7.2L18 7.6V20.2H7z"/><path d="M14.2 3.8v3.8H18"/><path d="M9.8 12.4h5.4M9.8 16h3.8"/></svg>';
 const ICON_VID_SVG = '<svg class="pc-ki" viewBox="0 0 24 24" fill="currentColor"><path d="M8.4 5.6a1 1 0 0 1 1.52-.85l9.4 5.5a1.7 1.7 0 0 1 0 2.94l-9.4 5.5A1 1 0 0 1 8.4 17.8z"/></svg>';
 function card(it, idx=0){
@@ -1244,6 +1247,9 @@ function chorusCapacity(){
   return Math.max(1, n);
 }
 
+let __chorusBoot = true;
+setTimeout(function(){ __chorusBoot = false; }, 1500);
+
 async function renderChorus(){
   const box = document.querySelector('#chorus');
   if (!box) return;
@@ -1318,7 +1324,8 @@ async function renderChorus(){
     const el = chorusItemEl(t);
     box.appendChild(el);
     bindChorusItem(el);
-    growChorusItem(el);
+    /* 启动阶段（前 1.5s）直接以最终宽度出现，不跑 width 过渡动画 —— 启动不卡一下 */
+    if (!__chorusBoot) growChorusItem(el);
   });
   /* 增删都靠 width 过渡推开邻居，不再跑 FLIP —— 那会强制同步布局，
      和 width 动画抢同一帧，表现就是一顿一顿的。 */
@@ -9815,8 +9822,10 @@ window.renderGames = async function(box){
       feDisp.setAttribute('scale', String(SCALE));
       document.documentElement.classList.add('v2-lg-refract');
     }
-    refresh();
-    try { new ResizeObserver(function(){ refresh(); }).observe(nav); } catch(e){}
+    /* 别在启动关键路径上同步算位移图（像素循环 + PNG 编码要 15~22ms）：等首帧画完再建 */
+    let __refT = 0;
+    setTimeout(refresh, 180);
+    try { new ResizeObserver(function(){ clearTimeout(__refT); __refT = setTimeout(refresh, 160); }).observe(nav); } catch(e){}
   } catch(e){}
 })();
 
@@ -9865,7 +9874,29 @@ window.renderGames = async function(box){
         const h0 = cols[0].getBoundingClientRect().height;
         const h1 = cols[1].getBoundingClientRect().height;
         if (Math.abs(h0 - h1) > 80){
-          try { if (typeof layoutMasonry === 'function') layoutMasonry(document); } catch(e){}
+          /* 增量平衡：把较高列末尾的卡片搬到较矮列（最多 4 张），不重建整列 DOM；
+             仍差太多才退回 layoutMasonry */
+          try {
+            for (let k = 0; k < 4; k++){
+              const a = cols[0].getBoundingClientRect().height;
+              const b = cols[1].getBoundingClientRect().height;
+              const diff = a - b;
+              if (Math.abs(diff) <= 80) break;
+              const tall = diff > 0 ? cols[0] : cols[1];
+              const short = diff > 0 ? cols[1] : cols[0];
+              const last = tall.lastElementChild;
+              if (!last || !last.classList.contains('post-card')) break;
+              short.appendChild(last);
+              const a2 = cols[0].getBoundingClientRect().height;
+              const b2 = cols[1].getBoundingClientRect().height;
+              if (Math.abs(a2 - b2) >= Math.abs(diff)){ tall.appendChild(last); break; }
+            }
+            const da = cols[0].getBoundingClientRect().height;
+            const db = cols[1].getBoundingClientRect().height;
+            if (Math.abs(da - db) > 120){
+              try { if (typeof layoutMasonry === 'function') layoutMasonry(document); } catch(e){}
+            }
+          } catch(e){}
         }
       });
     }catch(e){}
@@ -9879,3 +9910,5 @@ window.renderGames = async function(box){
     if (el && el.tagName === 'IMG' && el.closest && el.closest('.post-list[data-masonry="1"] .m-col')) schedule();
   }, true);
 })();
+
+
