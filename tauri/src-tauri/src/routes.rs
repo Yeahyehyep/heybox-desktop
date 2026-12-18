@@ -679,6 +679,19 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             crate::client::cache_map().lock().unwrap().clear();
             return json!({"ok": v_str(&d, "status") == "ok", "status": d.get("status"), "msg": v_str(&d, "msg")});
         }
+        "/api/like" => {
+            /* 列表卡片点赞：action=add/cancel → award_type 1/0（实测 1=赞、0=取消） */
+            if !st.logged_in() { return json!({"ok": false, "msg": "需要登录"}); }
+            let lid = g(q, "linkid", "");
+            if lid.is_empty() { return json!({"ok": false, "msg": "缺少 link_id"}); }
+            let atype = if g(q, "action", "add") == "cancel" { "0" } else { "1" };
+            let d = c.request("/bbs/app/profile/award/link", &[
+                ("link_id".into(), lid),
+                ("award_type".into(), atype.to_string()),
+            ], "POST").await;
+            crate::client::cache_map().lock().unwrap().clear();
+            return json!({"ok": v_str(&d, "status") == "ok", "status": d.get("status"), "msg": v_str(&d, "msg"), "result": d.get("result").cloned().unwrap_or(Value::Null)});
+        }
         "/api/award" => {
             if !st.logged_in() { return json!({"ok": false, "msg": "需要登录"}); }
             let d = c.request("/bbs/app/profile/award/link", &[

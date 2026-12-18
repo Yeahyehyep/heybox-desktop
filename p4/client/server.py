@@ -2685,6 +2685,23 @@ def handle_api(c, route, q):
                 "user": r.get("user") or {}}
 
     # ── 写接口（真改服务器数据，调用前都要确认登录态）─────────
+    if route == "/api/like":
+        # 列表卡片点赞：action=add/cancel → award_type 1/0（实测 1=赞、0=取消）
+        if not CONFIG.get("cookie"):
+            return {"ok": False, "msg": "需要登录"}
+        lid = g("linkid")
+        if not lid:
+            return {"ok": False, "msg": "缺少 link_id"}
+        atype = "0" if g("action") == "cancel" else "1"
+        try:
+            d = c.request("/bbs/app/profile/award/link",
+                          {"link_id": lid, "award_type": atype}, method="POST")
+        except Exception as e:
+            return {"ok": False, "msg": str(e)[:120]}
+        _cache.clear()
+        return {"ok": d.get("status") == "ok", "status": d.get("status"),
+                "msg": d.get("msg", ""), "result": d.get("result")}
+
     if route == "/api/award":
         if not CONFIG.get("cookie"):
             return {"ok": False, "msg": "需要登录"}
