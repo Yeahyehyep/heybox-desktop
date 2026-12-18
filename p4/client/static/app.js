@@ -150,7 +150,7 @@ function richText(t){
       return t2 ? '<p>' + t2 + '</p>' : '<p class="post-hr"></p>';
     }).join('');
   };
-  if(!arr) return emojiText(paragraphs(t));
+  if(!arr) return atColor(emojiText(paragraphs(t)));
   /* 数组里常见这种结构：
        [0] type=html  正文 HTML 里已经内嵌了图片
        [1..] type=img 同样的图又单独列了一遍
@@ -180,7 +180,7 @@ function richText(t){
     });
     out.push(seg);
   });
-  return emojiText(out.join(''));
+  return atColor(emojiText(out.join('')));
 }
 /* 统一 GET：带超时。
    原来直接 await fetch(u)，接口卡住时请求永远挂着，
@@ -2384,7 +2384,7 @@ async function openPost(id, fromEl){
           <div class="cm-box">
             <div class="cm-composer">
               <div class="cm-pending" id="cmPending" hidden></div>
-              <textarea id="cmInput" rows="1" placeholder="说点什么…" autocomplete="off"></textarea>
+              <div id="cmInput" class="cm-editor" contenteditable="true" role="textbox" aria-multiline="true" data-ph="说点什么…" spellcheck="false"></div>
               <div class="cm-toolbar">
                 <button class="cm-ico" id="cmEmoji" title="表情" type="button">
                   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0M9 9.5h.01M15 9.5h.01" stroke-linecap="round"/></svg>
@@ -2393,7 +2393,7 @@ async function openPost(id, fromEl){
                   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 0 1 2.2 0L15 16" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <button class="cm-ico cm-at" id="cmAt" title="提醒谁看（@）" type="button">@</button>
-                <span class="cm-tip" id="cmTip">表情 · 图片 · @好友</span>
+                <button class="cm-ico cm-cy2" id="cmCy" title="插眼（CY）" type="button">Cy</button>
                 <button id="cmSend" type="button">发送</button>
               </div>
             </div>
@@ -2485,6 +2485,11 @@ async function openPost(id, fromEl){
         'stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M5 15l7-7 7 7"/></svg>';   /* 和主页同一个 chevron */
       side.appendChild(btn);
+      /* 悬在评论输入栏上方：输入栏高度会随多行输入/图片缩略图变化，用 ResizeObserver 跟着 */
+      const cmBoxEl = inner.querySelector('.cm-box');
+      const fitTop = () => { try { btn.style.setProperty('bottom', ((cmBoxEl ? cmBoxEl.offsetHeight : 0) + 14) + 'px', 'important'); } catch(e){} };
+      fitTop();
+      if (window.ResizeObserver && cmBoxEl){ try { new ResizeObserver(fitTop).observe(cmBoxEl); } catch(e){} }
       btn.onclick = () => {
         sc.scrollTo({ top: 0, behavior: 'smooth' });
       };
@@ -2596,36 +2601,57 @@ async function openPost(id, fromEl){
         pending.splice(Number(b.dataset.rm), 1);
         renderPending();
       });
+      const uploadFiles = async (files) => {
+        for (const f of files){
+          toast('图片上传中…（' + (f.name || '') + '）');
+          const b64 = await new Promise(res => {
+            const r = new FileReader();
+            r.onload = () => res(String(r.result).split(',')[1] || '');
+            r.readAsDataURL(f);
+          });
+          try{
+            const r = await fetch('/api/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: f.name || 'upload.png', mime: f.type || 'image/png', data: b64 })
+            }).then(x => x.json());
+            if (r.ok && r.url) pending.push(r.url);
+            else toast(r.msg || '上传失败');
+          }catch(e){ toast('上传失败'); }
+        }
+        renderPending();
+        if (pending.length) toast('已添加 ' + pending.length + ' 张图片');
+      };
       const pickImage = () => {
         const fi = document.createElement('input');
         fi.type = 'file';
         fi.accept = 'image/*';
         fi.multiple = true;
-        fi.onchange = async () => {
+        fi.onchange = () => {
           const files = Array.from(fi.files || []).slice(0, Math.max(0, 9 - pending.length));
           if (!files.length){ toast('最多 9 张图片'); return; }
-          for (const f of files){
-            toast('图片上传中…（' + (f.name || '') + '）');
-            const b64 = await new Promise(res => {
-              const r = new FileReader();
-              r.onload = () => res(String(r.result).split(',')[1] || '');
-              r.readAsDataURL(f);
-            });
-            try{
-              const r = await fetch('/api/upload', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: f.name || 'upload.png', mime: f.type || 'image/png', data: b64 })
-              }).then(x => x.json());
-              if (r.ok && r.url) pending.push(r.url);
-              else toast(r.msg || '上传失败');
-            }catch(e){ toast('上传失败'); }
-          }
-          renderPending();
-          if (pending.length) toast('已添加 ' + pending.length + ' 张图片');
+          uploadFiles(files);
         };
         fi.click();
       };
+      /* Ctrl+V 粘贴图片 → 自动上传为待发图片 */
+      inp.addEventListener('paste', (ev) => {
+        const cd = ev.clipboardData || window.clipboardData;
+        if (!cd) return;
+        const files = [];
+        const items = cd.items || [];
+        for (const it of items){
+          if (it.kind === 'file' && /^image\//.test(it.type || '')){
+            const f = it.getAsFile && it.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+        if (!files.length) return;
+        ev.preventDefault();
+        const room = Math.max(0, 9 - pending.length);
+        if (!room){ toast('最多 9 张图片'); return; }
+        uploadFiles(files.slice(0, room));
+      });
       window.__cmPending = () => pending;
       box.addEventListener('click', (ev) => {
         const btn = ev.target.closest && ev.target.closest('button');
@@ -2639,6 +2665,7 @@ async function openPost(id, fromEl){
 
     try{ bindEmojiPicker(inner); }catch(e){ console.warn('bindEmojiPicker', e); }
     try{ bindMentionPicker(inner); }catch(e){ console.warn('bindMentionPicker', e); }
+    try{ bindCyPicker(inner); }catch(e){ console.warn('bindCyPicker', e); }
     /* 游戏卡：点一下关详情、开搜索面板、按游戏名搜内容 */
     inner.querySelectorAll('.pg-game').forEach(g => {
       g.onclick = () => {
@@ -2717,7 +2744,7 @@ async function openPost(id, fromEl){
     const cmInput = inner.querySelector('#cmInput');
     const cmSend = inner.querySelector('#cmSend');
     if (cmSend) cmSend.onclick = async () => {
-      const text = (cmInput.value || '').trim();
+      const text = (cmText(cmInput) || '').trim();
       const lid = likeBtn ? likeBtn.dataset.lid : '';
       if (!text) return toast('写点什么');
       if (!lid) return toast('拿不到帖子 id');
@@ -2731,7 +2758,7 @@ async function openPost(id, fromEl){
         const r = await get(cu);
         if (r.ok) {
           toast('已发送');
-          cmInput.value = '';
+          cmInput.innerHTML = '';
           if (window.__cmPending) window.__cmPending().length = 0;
           openPost(lid, fromEl);          /* 重新拉一遍，让新评论出现 */
         } else toast(r.msg || '发送失败');
@@ -2938,6 +2965,49 @@ function fmtNum(n){
   if (n >= 10000) return (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + '万';
   return String(n);
 }
+/* V96 · contenteditable 评论编辑器辅助：读文本（emoji img→[cube_xxx]，@chip→@昵称）、光标处插入节点 */
+function cmText(el){
+  let out = '';
+  (function walk(n){
+    for (const c of n.childNodes){
+      if (c.nodeType === 3) out += String(c.nodeValue || '').replace(/\u200b/g, '');
+      else if (c.nodeType === 1){
+        if (c.classList && c.classList.contains('cm-em')) out += (c.getAttribute('data-code') || '');
+        else if (c.tagName === 'BR') out += '\n';
+        else if (c.classList && c.classList.contains('cm-at')) out += c.textContent;
+        else walk(c);
+      }
+    }
+  })(el);
+  return out;
+}
+function cmInsert(inp, node, after){
+  try { inp.focus(); } catch(e){}
+  const sel = window.getSelection();
+  let range;
+  if (sel && sel.rangeCount && inp.contains(sel.anchorNode)) range = sel.getRangeAt(0);
+  else { range = document.createRange(); range.selectNodeContents(inp); range.collapse(false); }
+  range.deleteContents();
+  const t = after ? document.createTextNode(after) : null;
+  const frag = document.createDocumentFragment();
+  frag.appendChild(node);
+  if (t) frag.appendChild(t);
+  range.insertNode(frag);
+  try {
+    const r2 = document.createRange();
+    r2.setStartAfter(t || node);
+    r2.collapse(true);
+    sel.removeAllRanges(); sel.addRange(r2);
+  } catch(e){}
+}
+/* 评论正文里 @昵称 上色（只处理标签外的文本） */
+function atColor(html){
+  if (!html || html.indexOf('@') < 0) return html;
+  return String(html).split(/(<[^>]*>)/g).map(seg => seg.charAt(0) === '<' ? seg :
+    seg.replace(/@[\u4e00-\u9fa5A-Za-z0-9_\-]{1,24}/g, m => '<span class="cm-mention">' + m + '</span>')).join('');
+}
+window.cmText = cmText; window.cmInsert = cmInsert;
+
 function floorHTML(f,i=0){
   const u=f.user||{}, subs=arr(f.top_comment).slice(0,3);
   const total = f.child_num || subs.length;
@@ -2959,6 +3029,7 @@ function floorHTML(f,i=0){
         ${(()=>{const lv=(u.level_info&&u.level_info.level)||u.level||0;return lv?(levelBadge(lv)||`<span class="lv-bar lv-anim lv-low" style="background-image:url(/static/icon/level/lv_10_10.png);--lv-speed:7s"><b>Lv.${esc(String(lv))}</b></span>`):''})()}
         <span class="pos">${ts(f.create_at)}${f.ip_location?' '+esc(f.ip_location):''}</span>
         <span class="like${Number(f.is_support) === 1 ? ' on' : ''}" data-cid="${esc(String(f.commentid || ''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${f.up||0}</b></span>
+        ${(u && u.userid && me.uid && String(u.userid) === String(me.uid)) ? '<span class="cm-del" data-cid="' + esc(String(f.commentid || '')) + '" title="删除这条评论">删除</span>' : ''}
       </div>
       <div class="floor-text">${richText(f.text)||esc(f.text||'')}</div>
       ${cmImgs(f.imgs)}
@@ -3005,6 +3076,7 @@ function subHTML(s){
       (s.is_link_owner ? '<span class="sub-me">楼主</span>' : '') +
       (ru.username ? `<span class="rt">回复 <b data-user="${ru.userid||''}">${esc(ru.username)}</b></span>` : '') +
       `<span class="stm">${ts(s.create_at)}${s.ip_location?' '+esc(s.ip_location):''}</span>` +
+      (String(u.userid||'') && me.uid && String(u.userid) === String(me.uid||'') ? `<span class="cm-del" data-cid="${esc(String(s.commentid||''))}" title="删除这条回复">删除</span>` : '') +
     `</div>` +
     `<div class="st">${richText(s.text)||esc(s.text||'')}</div>` +
     cmImgs(s.imgs) +
@@ -3012,6 +3084,8 @@ function subHTML(s){
 }
 function bindFloors(root){
   bindCmImgs(root);
+  try{ bindFloorDelete(root); }catch(e){}
+  try{ bindSubDelete(root); }catch(e){}
   root.querySelectorAll('[data-sub]').forEach(b=>{
     let expanded = false, box = null;
     const total = Number(b.dataset.total || 0);
@@ -3098,12 +3172,15 @@ function bindEmojiPicker(root){
     pop.querySelectorAll('.em.cube').forEach(b => {
       b.onclick = (ev) => {
         ev.preventDefault();
-        const ch = b.dataset.code;
-        const s = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
-        const e = inp.selectionEnd == null ? s : inp.selectionEnd;
-        inp.value = inp.value.slice(0, s) + ch + inp.value.slice(e);
-        inp.focus();
-        try { inp.selectionStart = inp.selectionEnd = s + ch.length; } catch (e2) {}
+        const ch = b.dataset.code || '';
+        const src = (b.querySelector('img') || {}).src || '';
+        const node = document.createElement('img');
+        node.className = 'cm-em';
+        node.setAttribute('data-code', ch);
+        node.src = src;
+        node.alt = ch;
+        cmInsert(inp, node, '\u200b');
+        try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(e2){}
       };
     });
   };
@@ -3145,12 +3222,11 @@ function bindMentionPicker(root){
         el2.onclick = (ev) => {
           ev.preventDefault(); ev.stopPropagation();
           const name = el2.dataset.name || '';
-          const t = '@' + name + ' ';
-          const s = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
-          const e2 = inp.selectionEnd == null ? s : inp.selectionEnd;
-          inp.value = inp.value.slice(0, s) + t + inp.value.slice(e2);
-          inp.focus();
-          try { inp.selectionStart = inp.selectionEnd = s + t.length; } catch(_){}
+          const node = document.createElement('span');
+          node.className = 'cm-at';
+          node.setAttribute('contenteditable', 'false');
+          node.textContent = '@' + name;
+          cmInsert(inp, node, '\u00a0');
           try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(_){}
           pop.hidden = true; btn.classList.remove('on');
         };
@@ -3184,6 +3260,81 @@ function bindMentionPicker(root){
   });
 }
 window.bindMentionPicker = bindMentionPicker;
+
+/* V96 · 删除自己的评论/回复（小黑盒 /bbs/app/comment/delete，comment_id） */
+function bindFloorDelete(root){
+  root.querySelectorAll('.cm-del[data-cid]').forEach(el => {
+    if (el.dataset.bound === '1') return;
+    el.dataset.bound = '1';
+    el.onclick = async (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const cid = el.dataset.cid;
+      if (!cid || el.dataset.busy === '1') return;
+      el.dataset.busy = '1';
+      if (!window.confirm('确定要删除这条评论吗？')){ delete el.dataset.busy; return; }
+      try{
+        const r = await get('/api/delcomment?commentid=' + encodeURIComponent(cid));
+        if (r.ok){
+          const host = el.closest('.sub-row') || el.closest('.floor');
+          if (host) host.remove();
+          toast('已删除');
+          try { if (window.__curPostId) openPost(window.__curPostId); } catch(e){}
+        } else toast(r.msg || '删除失败');
+      }catch(e){ toast('删除失败'); }
+      delete el.dataset.busy;
+    };
+  });
+}
+function bindSubDelete(root){ /* 楼中楼的 .cm-del 已包含在 bindFloorDelete(root) 的 querySelectorAll 里 */ }
+
+/* V96 · Cy 插眼：弹小框输入内容 → POST /api/comment?...&is_cy=1（官方 create 接口 is_cy=1） */
+function bindCyPicker(root){
+  const btn = root.querySelector('#cmCy');
+  const box = root.querySelector('.cm-box');
+  if (!btn || !box) return;
+  let pop = null;
+  const build = () => {
+    pop = el('div', 'cy-pop');
+    pop.hidden = true;
+    pop.innerHTML = '<div class="cy-t">插眼（CY）：给帖子插个真眼，之后可在「我的 → 插眼」里找到</div>' +
+      '<textarea class="cy-input" rows="2" placeholder="写点 CY 内容…"></textarea>' +
+      '<div class="cy-row"><button type="button" class="cy-cancel">取消</button><button type="button" class="cy-ok">发布 CY</button></div>';
+    box.appendChild(pop);
+    pop.querySelector('.cy-cancel').onclick = (ev) => { ev.stopPropagation(); pop.hidden = true; btn.classList.remove('on'); };
+    pop.querySelector('.cy-ok').onclick = async (ev) => {
+      ev.stopPropagation();
+      const ta = pop.querySelector('.cy-input');
+      const tx = String(ta.value || '').trim();
+      if (!tx) return toast('写点 CY 内容');
+      const lid = window.__curPostId || '';
+      if (!lid) return toast('拿不到帖子 id');
+      const ok = pop.querySelector('.cy-ok');
+      ok.disabled = true; ok.textContent = '发布中…';
+      try{
+        const r = await get('/api/comment?linkid=' + encodeURIComponent(lid) + '&text=' + encodeURIComponent(tx) + '&is_cy=1');
+        if (r.ok){
+          toast('已插眼');
+          pop.hidden = true; btn.classList.remove('on'); ta.value = '';
+          try { openPost(lid); } catch(e){}
+        } else toast(r.msg || 'CY 发布失败');
+      }catch(e){ toast('CY 发布失败'); }
+      ok.disabled = false; ok.textContent = '发布 CY';
+    };
+  };
+  btn.onclick = (ev) => {
+    ev.stopPropagation();
+    if (!pop) build();
+    pop.hidden = !pop.hidden;
+    btn.classList.toggle('on', !pop.hidden);
+    if (!pop.hidden){ try { pop.querySelector('.cy-input').focus(); } catch(_){} }
+  };
+  document.addEventListener('click', (ev) => {
+    if (pop && !pop.hidden && !pop.contains(ev.target) && ev.target !== btn){
+      pop.hidden = true; btn.classList.remove('on');
+    }
+  });
+}
+window.bindCyPicker = bindCyPicker;
 
 /* 关面板/切层时把里面的视频都停掉 —— 否则声音会在看不见的地方继续播 */
 /* 详情页退出后，把它的进度同步回列表页里同一个视频 */

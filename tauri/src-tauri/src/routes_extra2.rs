@@ -333,6 +333,15 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             let r = d.get("result").cloned().unwrap_or(json!({}));
             Some(json!({"status": d.get("status"), "tasks": r.get("post_task_list").cloned().unwrap_or(json!([]))}))
         }
+        "/api/delcomment" => {
+            if cookie.is_empty() { return Some(json!({"ok": false, "msg": "需要登录"})); }
+            let cid = g(q, "commentid", "");
+            if cid.is_empty() { return Some(json!({"ok": false, "msg": "缺少 comment_id"})); }
+            let c = st.client();
+            let d = c.request("/bbs/app/comment/delete", &[("comment_id".into(), cid)], "POST").await;
+            crate::client::cache_map().lock().unwrap().clear();
+            return Some(json!({"ok": d.get("status").and_then(|v| v.as_str()) == Some("ok"), "status": d.get("status"), "msg": d.get("msg").and_then(|v| v.as_str()).unwrap_or("")}));
+        }
         "/api/upload" => {
             if cookie.is_empty() { return Some(json!({"ok": false, "msg": "需要登录"})); }
             let data = body.get("data").cloned().unwrap_or_default();

@@ -19665,3 +19665,91 @@ html.v2[data-theme] #postPanel .at-pop .at-item span{ overflow: hidden; text-ove
 html.v2[data-theme] #postPanel .at-pop .at-empty{
   padding: 10px 4px; text-align: center; color: var(--text-3); font-size: 11.5px;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V96 · 评论框升级
+     · contenteditable 编辑器：表情显示成图标（img.cm-em）、@ 显示成蓝色胶囊（span.cm-at）
+     · 评论正文中的 @昵称 也上蓝色（.cm-mention）
+     · 自己的评论/回复有「删除」入口（.cm-del）
+     · 输入栏与评论列表之间加分隔线（.cm-box border-top）
+     · 发送按钮文字居中（inline-flex center + line-height 1）
+     · 回顶按钮再往上（JS 用 ResizeObserver 贴着输入栏顶；CSS 兜底 130px）
+     · Cy 插眼弹层 .cy-pop
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] #postPanel .cm-box{
+  border-top: 1px solid var(--line-soft) !important;
+  background: var(--surface) !important;
+}
+html.v2[data-theme] #postPanel .cm-editor{
+  outline: none;
+  word-break: break-word;
+  overflow-y: auto;
+}
+html.v2[data-theme] #postPanel .cm-editor:empty::before{
+  content: attr(data-ph);
+  color: var(--text-3);
+  pointer-events: none;
+}
+html.v2[data-theme] #postPanel .cm-em{
+  width: 20px; height: 20px; vertical-align: -4px; margin: 0 1px;
+  display: inline-block; object-fit: contain;
+}
+html.v2[data-theme] #postPanel .cm-at{
+  color: var(--accent-2); font-weight: 600;
+}
+html.v2[data-theme] #postPanel .cm-mention{
+  color: var(--accent-2); font-weight: 600;
+}
+html.v2[data-theme] #postPanel .cm-del{
+  flex: none; font-size: 10px; color: var(--text-3); cursor: pointer;
+  margin-left: 2px; padding: 1px 6px; border-radius: 5px; opacity: .7;
+  transition: background .13s, color .13s, opacity .13s;
+}
+html.v2[data-theme] #postPanel .cm-del:hover{
+  background: var(--surface-3); color: #e0613a; opacity: 1;
+}
+html.v2[data-theme] #postPanel .cm-box #cmSend{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  line-height: 1 !important; padding-bottom: 1px !important;
+  margin-left: auto !important;
+}
+html.v2[data-theme] #postPanel .cm-toolbar .cm-cy2{
+  font-size: 11.5px !important; font-weight: 700 !important; letter-spacing: .2px;
+}
+html.v2[data-theme] #postPanel .cm-toolbar .cm-cy2.on{
+  color: var(--accent-2) !important; background: var(--accent-soft) !important;
+}
+html.v2[data-theme] #postPanel #backTopBtn.back-top{
+  bottom: 130px !important;
+}
+/* Cy 弹层 */
+html.v2[data-theme] #postPanel .cy-pop{
+  position: absolute; left: 12px; bottom: calc(100% + 2px);
+  width: min(300px, 82vw); z-index: 21; padding: 10px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35); box-sizing: border-box;
+}
+html.v2[data-theme] #postPanel .cy-pop[hidden]{ display: none !important; }
+html.v2[data-theme] #postPanel .cy-pop .cy-t{ font-size: 10.5px; color: var(--text-3); line-height: 1.5; margin-bottom: 6px; }
+html.v2[data-theme] #postPanel .cy-pop .cy-input{
+  width: 100% !important; box-sizing: border-box; resize: none;
+  border-radius: 10px !important; border: 1px solid var(--line-soft) !important;
+  background: var(--surface-2) !important; color: var(--text) !important;
+  font-size: 12px; line-height: 1.5; padding: 7px 9px !important; outline: none !important;
+  font-family: inherit;
+}
+html.v2[data-theme] #postPanel .cy-pop .cy-row{ display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+html.v2[data-theme] #postPanel .cy-pop .cy-row button{
+  height: 30px !important; padding: 0 14px !important; border-radius: 999px !important;
+  font-size: 11.5px !important; cursor: pointer; border: 0 !important; font-weight: 600 !important;
+  flex: none !important;
+}
+html.v2[data-theme] #postPanel .cy-pop .cy-cancel{
+  background: var(--surface-2) !important; color: var(--text-2) !important;
+  border: 1px solid var(--line-soft) !important;
+}
+html.v2[data-theme] #postPanel .cy-pop .cy-ok{
+  background: var(--accent) !important; color: #fff !important;
+}
+html.v2[data-theme] #postPanel .cy-pop .cy-ok:disabled{ opacity: .55 !important; }

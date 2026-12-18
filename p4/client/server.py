@@ -2733,6 +2733,20 @@ def handle_api(c, route, q):
         return {"ok": d.get("status") == "ok", "status": d.get("status"),
                 "msg": d.get("msg", "")}
 
+    if route == "/api/delcomment":
+        # 删除自己的评论/回复：/bbs/app/comment/delete（body: comment_id）
+        if not CONFIG.get("cookie"):
+            return {"ok": False, "msg": "需要登录"}
+        cid = g("commentid")
+        if not cid:
+            return {"ok": False, "msg": "缺少 comment_id"}
+        try:
+            d = c.request("/bbs/app/comment/delete", {"comment_id": cid}, method="POST")
+        except Exception as e:
+            return {"ok": False, "msg": str(e)[:120]}
+        _cache.clear()
+        return {"ok": d.get("status") == "ok", "status": d.get("status"), "msg": d.get("msg", "")}
+
     if route == "/api/comment":
         if not CONFIG.get("cookie"):
             return {"ok": False, "msg": "需要登录"}
