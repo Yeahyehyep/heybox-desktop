@@ -2970,15 +2970,20 @@ function bindCmImgs(root){
 
 function subHTML(s){
   const u=s.user||{}, ru=s.replyuser||{};
+  /* V90 楼中楼：两行式
+     ┌ 昵称 [楼主]  回复 @某人 …………………… 时间 地点
+     └ 正文（单独一行，读起来更爽）
+     图片跟在正文下面 */
   return `<div class="sub-row" data-scid="${esc(String(s.commentid || ''))}">` +
-    `<span class="sub-main">` +
+    `<div class="sr-head">` +
       `<span class="who" data-user="${u.userid||''}">${esc(u.username||'')}</span>` +
       (s.is_link_owner ? '<span class="sub-me">楼主</span>' : '') +
       (ru.username ? `<span class="rt">回复 <b data-user="${ru.userid||''}">${esc(ru.username)}</b></span>` : '') +
-      `<span class="st">：${richText(s.text)||esc(s.text||'')}</span>` +
-    `</span>` +
+      `<span class="stm">${ts(s.create_at)}${s.ip_location?' '+esc(s.ip_location):''}</span>` +
+    `</div>` +
+    `<div class="st">${richText(s.text)||esc(s.text||'')}</div>` +
     cmImgs(s.imgs) +
-    `<span class="stm">${ts(s.create_at)}${s.ip_location?' '+esc(s.ip_location):''}</span></div>`;
+  `</div>`;
 }
 function bindFloors(root){
   bindCmImgs(root);
