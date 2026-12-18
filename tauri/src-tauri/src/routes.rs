@@ -629,6 +629,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             return json!({
                 "count": n,
                 "faved": if link.get("is_favour").and_then(|v| v.as_bool()).unwrap_or(false) { 1 } else { 0 },
+                "awarded": if link.get("is_award_link").and_then(|v| v.as_i64()).unwrap_or(0) == 1 { 1 } else { 0 },
                 "article": if link.get("is_article").and_then(|v| v.as_bool()).unwrap_or(false) { 1 } else { 0 },
                 "created": link.get("create_at").and_then(|v| v.as_i64()).unwrap_or(0),
                 "modified": link.get("modify_at").and_then(|v| v.as_i64()).unwrap_or(0),

@@ -374,6 +374,28 @@ function playPop(el){
 }
 window.playPop = playPop;
 
+/* 真实数据同步：点赞/收藏接口只回 status:ok，不带数字；动作成功后再拉一次
+   /api/favcount（link/tree 轻量条数：up / count / awarded / faved）把界面写成服务端真值 */
+async function refreshPostStats(lid, root){
+  try{
+    if (!lid) return null;
+    const d = await get('/api/favcount?link_id=' + encodeURIComponent(String(lid)));
+    if (!d || d.err) return d;
+    const box = root || document;
+    const setNum = (el, n) => {
+      if (!el || typeof n !== 'number') return;
+      const sp = el.querySelector('span') || el.querySelector('b');
+      if (sp) sp.textContent = String(n);
+    };
+    const likeEl = box.querySelector('.pf-like') || box.querySelector('.pc-like');
+    const favEl = box.querySelector('.pf-fav') || box.querySelector('.pc-fav');
+    if (likeEl){ setNum(likeEl, Number(d.up)); if (d.awarded != null) likeEl.classList.toggle('on', Number(d.awarded) === 1); }
+    if (favEl){ setNum(favEl, Number(d.count)); if (d.faved != null) favEl.classList.toggle('on', Number(d.faved) === 1); }
+    return d;
+  }catch(e){ return null; }
+}
+window.refreshPostStats = refreshPostStats;
+
 /* 图片加载失败兜底：缩略图 → 原图 → 标记失效（CSS 显示占位）
    有些老帖子的 thumbs 是不完整的 /web/bbs/... 地址，源站 404。 */
 /* 我关注的人的 uid 集合：缓存一份，用来把关注按钮初始化成「已关注」 */
@@ -1040,6 +1062,7 @@ function bindFavClick(){
         if (typeof window.toast === 'function') toast(on ? '已收藏' : '已取消收藏');
         favTimeSet(id, on);
         if (favCache) favCache.delete(id);
+        try { refreshPostStats(id, el.closest('.post-card')); } catch(e){}
       } else {
         el.classList.toggle('on', !on);   /* 回滚 */
         if (typeof window.toast === 'function') toast('收藏失败');
@@ -2554,6 +2577,7 @@ async function openPost(id, fromEl){
           }
           favTimeSet(lid, on);
           toast(on ? '已收藏' : '已取消收藏');
+          try { refreshPostStats(lid, inner); } catch(e){}
         } else {
           favBtn.classList.toggle('on', !on);
           toast(r.msg || '操作失败');
@@ -2581,6 +2605,7 @@ async function openPost(id, fromEl){
           const sp = likeBtn.querySelector('span');
           if (sp) sp.textContent = String(Math.max(0, (Number(sp.textContent) || 0) + (liked ? -1 : 1)));
           toast(liked ? '已取消点赞' : '已点赞');
+          try { refreshPostStats(lid, inner); } catch(e){}
         } else toast(r.msg || '操作失败');
       } catch (e) { toast('操作失败'); }
       delete likeBtn.dataset.busy;
@@ -6850,6 +6875,8 @@ document.addEventListener('click',e=>{
         if (d && (d.ok === false)) throw new Error(d.msg || 'fail');
         const n = Number(d && (d.up || d.count));
         if (bEl && n > 0) bEl.textContent = String(n);
+        /* 服务端只回 ok，真实数字再拉一次 favcount 覆盖掉本地乐观值 */
+        try { refreshPostStats(lid, likeEl.closest('.post-card')); } catch(e){}
         if (typeof toast === 'function') toast(liked ? '已取消点赞' : '已点赞');
       })
       .catch(err => {
