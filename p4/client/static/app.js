@@ -3547,7 +3547,7 @@ function bindFloorReply(root){
       const fl = el.closest('.floor'); if (!fl) return;
       const isSub = !!el.closest('.sub-row');
       let cid = fl.dataset.cid, nm = '';
-      if (isSub){ const sr = el.closest('.sub-row'); if (sr && sr.dataset.scid) cid = sr.dataset.scid; const wh = el.closest('.sr-head') && el.closest('.sr-head').querySelector('.who'); nm = wh ? wh.textContent : ''; }
+      if (isSub){ const sr = el.closest('.sub-row'); if (sr && sr.dataset.scid) cid = sr.dataset.scid; const wh = sr ? sr.querySelector('.sr-head .who') : null; nm = wh ? wh.textContent.trim() : ''; }
       else { const nmEl = fl.querySelector('.floor-top .name'); nm = nmEl ? nmEl.textContent : ''; }
       setReplyTarget(cid, nm || '', fl.dataset.cid);
     };

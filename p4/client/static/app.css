@@ -20251,3 +20251,44 @@ html[data-theme="light"] #postPanel .cm-confirm{
   border-color: rgba(15,23,32,.08) !important;
   box-shadow: 0 24px 64px rgba(15,23,32,.22), 0 3px 10px rgba(15,23,32,.08) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V112 · 楼主标签文字居中；楼中楼时间/IP 与删除按钮垂直对齐；删除确认卡片加宽、按钮配色更稳
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .me{
+  padding: 0 5px !important;
+  line-height: 1 !important;
+  height: 16px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  transform: none !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
+  padding: 0 4px !important;
+  line-height: 1 !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+}
+/* 楼中楼头部：stm（时间 IP）align-self 是 flow-start → 比删除按钮高 2px；都强制中线对齐 */
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .stm{
+  align-self: center !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .cm-del{
+  align-self: center !important;
+}
+/* 删除确认卡片：加宽 + 按钮颜色更沉稳（白字可读） */
+html.v2[data-theme] #postPanel .cm-confirm{
+  width: 286px !important; max-width: 88% !important;
+  padding: 20px 18px 16px !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-ok{
+  background: #c94a44 !important;
+  background-image: none !important;
+  color: #fff !important;
+  box-shadow: 0 4px 10px rgba(0,0,0,.16) !important;
+  text-shadow: none !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-ok:hover{
+  background: #b23f3a !important;
+  filter: none !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-m{ font-size: 12px !important; }
