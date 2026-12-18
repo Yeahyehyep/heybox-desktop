@@ -18951,3 +18951,63 @@ html[data-theme] .btn-follow.done:hover{
   transform: none !important;
 }
 html[data-theme] .btn-follow[disabled]{ opacity: .6 !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V77 · 关闭按钮：iOS 26 液态玻璃（折射滤镜 + 镜面高光，一直显示不降透明）
+        backdrop-filter 里挂 lgCloseRefract（JS 生成的 32×32 圆形位移图），
+        边缘把背后内容 inward 折射出「玻璃厚边」；上缘一道锐利高光，
+        底部弱反光；浅色/深色各一套。
+   ═══════════════════════════════════════════════════════════════ */
+html.v2.v2-close-lg[data-theme] .btn-close,
+html.v2.v2-close-lg[data-theme] .panel-bar .btn-close,
+html.v2.v2-close-lg[data-theme] .post-main-bar .btn-close{
+  -webkit-backdrop-filter: url(#lgCloseRefract) blur(1.2px) saturate(180%) brightness(1.06) !important;
+  backdrop-filter: url(#lgCloseRefract) blur(1.2px) saturate(180%) brightness(1.06) !important;
+  background: linear-gradient(180deg, rgba(255,255,255,.24) 0%, rgba(255,255,255,.07) 46%, rgba(255,255,255,.12) 100%) !important;
+  border: 0.5px solid rgba(255,255,255,.32) !important;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255,255,255,.62),
+    inset 0 -0.5px 0 rgba(255,255,255,.14),
+    inset 0 0 8px rgba(255,255,255,.08),
+    0 6px 16px rgba(0,0,0,.26) !important;
+  transition: background .18s ease, box-shadow .18s ease, transform .12s ease !important;
+}
+html.v2.v2-close-lg[data-theme] .btn-close:hover,
+html.v2.v2-close-lg[data-theme] .panel-bar .btn-close:hover,
+html.v2.v2-close-lg[data-theme] .post-main-bar .btn-close:hover{
+  background: linear-gradient(180deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,.12) 46%, rgba(255,255,255,.16) 100%) !important;
+  border-color: rgba(255,255,255,.42) !important;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255,255,255,.75),
+    inset 0 -0.5px 0 rgba(255,255,255,.18),
+    inset 0 0 10px rgba(255,255,255,.12),
+    0 8px 20px rgba(0,0,0,.32) !important;
+}
+/* 浅色主题：白玻璃 */
+html.v2.v2-close-lg[data-theme="light"] .btn-close,
+html.v2.v2-close-lg[data-theme="light"] .panel-bar .btn-close,
+html.v2.v2-close-lg[data-theme="light"] .post-main-bar .btn-close{
+  background:
+    radial-gradient(88% 88% at 30% 16%, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 56%),
+    linear-gradient(145deg, rgba(233,242,255,.94) 0%, rgba(255,255,255,.72) 42%, rgba(203,222,250,.70) 100%) !important;
+  border: 1px solid rgba(255,255,255,.95) !important;
+  color: #3d4652 !important;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -2px 3px rgba(77,120,190,.26),
+    inset 0 0 0 1px rgba(255,255,255,.4),
+    0 1px 1px rgba(20,40,80,.10),
+    0 6px 16px -4px rgba(40,80,140,.30),
+    0 0 0 1px rgba(80,120,180,.18) !important;
+}
+html.v2.v2-close-lg[data-theme="light"] .btn-close:hover,
+html.v2.v2-close-lg[data-theme="light"] .panel-bar .btn-close:hover,
+html.v2.v2-close-lg[data-theme="light"] .post-main-bar .btn-close:hover{
+  background: linear-gradient(180deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.6) 52%, rgba(255,255,255,.7) 100%) !important;
+  border-color: rgba(0,0,0,.12) !important;
+  box-shadow:
+    inset 0 0.5px 0 #fff,
+    inset 0 -0.5px 0 rgba(0,0,0,.06),
+    0 6px 16px rgba(0,0,0,.16) !important;
+}

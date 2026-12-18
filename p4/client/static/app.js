@@ -2403,51 +2403,6 @@ async function openPost(id, fromEl){
     });
   })();
 
-  /* 滚动时关闭按钮退场/回归（iOS 风格动效）：
-     下滑 → 170ms 内淡出 + 轻微上移缩小；停下 620ms → 420ms 弹簧回弹（末段轻微过冲）
-     WebView2 的 CSS transition 不稳，这里继续用 rAF 自己按时间+缓动函数补间 */
-  (function(){
-    const sc = inner.querySelector('.post-main-scroll');
-    const bar = inner.querySelector('.panel-bar') || inner.querySelector('.post-main-bar');
-    const btn = bar && bar.querySelector('.btn-close');
-    if (!sc || !btn) return;
-    let raf = 0, idle = 0;
-    let p = 0;                                   /* 0 = 显示，1 = 隐藏 */
-    const easeHide  = t => t * t;                                     /* 收起：加速 */
-    const easeShow  = t => 1 - Math.pow(1 - t, 3);                   /* 展开：ease-out */
-    const springOut = t => {                                         /* 弹性：末段过冲再回弹 */
-      const c1 = 1.70158, c3 = c1 + 1;
-      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-    };
-    const apply = () => {
-      if (Math.abs(p) < 0.0005){
-        btn.style.opacity = '';
-        return;
-      }
-      /* 只降透明度、不消失、永远可点（不压阅读也太显眼） */
-      btn.style.opacity = String(Math.max(0.32, Math.min(1, 1 - 0.68 * p)));
-    };
-    const tweenTo = (to, dur, ease) => {
-      cancelAnimationFrame(raf);
-      const from = p, t0 = performance.now();
-      const step = (now) => {
-        const t = Math.min(1, (now - t0) / dur);
-        p = from + (to - from) * ease(t);
-        apply();
-        if (t < 1) raf = requestAnimationFrame(step);
-        else { p = to; apply(); raf = 0; }
-      };
-      raf = requestAnimationFrame(step);
-    };
-    const hide = () => { if (p < 1) tweenTo(1, 170, easeHide); };
-    const show = () => { if (p > 0) tweenTo(0, 420, springOut); };
-    sc.addEventListener('scroll', () => {
-      hide();
-      clearTimeout(idle);
-      idle = setTimeout(show, 620);
-    }, { passive: true });
-  })();
-
   /* 图片轮播（文章模式不渲染 .post-media，这里要确认节点存在） */
     if (gallery.length > 1 && inner.querySelector('.post-media')){
       const wrap = inner.querySelector('.post-media');
@@ -10112,5 +10067,69 @@ window.fillTopicIcons = fillTopicIcons;
       t = setTimeout(function(){ try{ fillTopicIcons(document); }catch(e){} }, 180);
     });
     mo.observe(document.body, { childList: true, subtree: true });
+  }catch(e){}
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V77 · 关闭按钮液态玻璃：生成 32×32 圆形法线位移图 + SVG 折射滤镜，
+        给 .btn-close 的 backdrop-filter: url(#lgCloseRefract) 用（同顶栏那套）
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  try{
+    if (!document.documentElement.classList.contains('v2')) return;
+    if (document.getElementById('lgCloseRefract')) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const FID = 'lgCloseRefract';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;';
+    const defs = document.createElementNS(NS, 'defs');
+    const filter = document.createElementNS(NS, 'filter');
+    filter.setAttribute('id', FID);
+    filter.setAttribute('filterUnits', 'userSpaceOnUse');
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+    const feImg = document.createElementNS(NS, 'feImage');
+    feImg.setAttribute('preserveAspectRatio', 'none');
+    feImg.setAttribute('result', 'map');
+    const feDisp = document.createElementNS(NS, 'feDisplacementMap');
+    feDisp.setAttribute('in', 'SourceGraphic');
+    feDisp.setAttribute('in2', 'map');
+    feDisp.setAttribute('xChannelSelector', 'R');
+    feDisp.setAttribute('yChannelSelector', 'G');
+    feDisp.setAttribute('scale', '9');
+    filter.appendChild(feImg); filter.appendChild(feDisp);
+    defs.appendChild(filter); svg.appendChild(defs);
+    document.body.appendChild(svg);
+
+    const W = 32, H = 32, R = 16;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(W, H);
+    const d = img.data;
+    const band = 12, cx = W / 2, cy = H / 2;
+    for (let y = 0; y < H; y++){
+      for (let x = 0; x < W; x++){
+        const px = x + .5 - cx, py = y + .5 - cy;
+        const r = Math.hypot(px, py) || 1;
+        const sd = r - R;                         /* 圆的 SDF（负=内部） */
+        let t = 1 - (-sd) / band;                 /* 边缘 1 → 中心 0 */
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        const k = t * t * (3 - 2 * t);
+        const dx = -(px / r) * k, dy = -(py / r) * k;   /* 向内折射（透镜） */
+        const i = (y * W + x) * 4;
+        d[i]     = Math.round(127.5 + dx * 127.5);
+        d[i + 1] = Math.round(127.5 + dy * 127.5);
+        d[i + 2] = 128;
+        d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    filter.setAttribute('x', '0'); filter.setAttribute('y', '0');
+    filter.setAttribute('width', String(W)); filter.setAttribute('height', String(H));
+    feImg.setAttribute('width', String(W)); feImg.setAttribute('height', String(H));
+    feImg.setAttributeNS('http://www.w3.org/1999/xlink', 'href', c.toDataURL('image/png'));
+    document.documentElement.classList.add('v2-close-lg');
   }catch(e){}
 })();
