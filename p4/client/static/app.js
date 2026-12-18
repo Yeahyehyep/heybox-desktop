@@ -2403,29 +2403,51 @@ async function openPost(id, fromEl){
     });
   })();
 
-  /* 滚动时关闭按钮变淡，停下 700ms 恢复；用 rAF 自己做补间，
-     不走 CSS transition（这台 WebView2 的 transition 会卡在起始值） */
+  /* 滚动时关闭按钮退场/回归（iOS 风格动效）：
+     下滑 → 170ms 内淡出 + 轻微上移缩小；停下 620ms → 420ms 弹簧回弹（末段轻微过冲）
+     WebView2 的 CSS transition 不稳，这里继续用 rAF 自己按时间+缓动函数补间 */
   (function(){
     const sc = inner.querySelector('.post-main-scroll');
     const bar = inner.querySelector('.panel-bar') || inner.querySelector('.post-main-bar');
-    if (!sc || !bar) return;
-    let cur = 1, target = 1, raf = 0, idle = 0;
-    const tick = () => {
-      cur += (target - cur) * 0.22;
-      if (Math.abs(target - cur) < 0.01){ cur = target; raf = 0; }
-      bar.style.opacity = String(cur);
-      if (raf) raf = requestAnimationFrame(tick);
+    const btn = bar && bar.querySelector('.btn-close');
+    if (!sc || !btn) return;
+    let raf = 0, idle = 0;
+    let p = 0;                                   /* 0 = 显示，1 = 隐藏 */
+    const easeHide  = t => t * t;                                     /* 收起：加速 */
+    const easeShow  = t => 1 - Math.pow(1 - t, 3);                   /* 展开：ease-out */
+    const springOut = t => {                                         /* 弹性：末段过冲再回弹 */
+      const c1 = 1.70158, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
     };
-    const setTarget = (v) => {
-      target = v;
-      if (!raf) raf = requestAnimationFrame(tick);
+    const apply = () => {
+      if (Math.abs(p) < 0.0005){
+        btn.style.opacity = ''; btn.style.transform = ''; btn.style.pointerEvents = '';
+        return;
+      }
+      btn.style.opacity = String(Math.max(0, Math.min(1, 1 - p)));
+      /* p 可以略小于 0（弹簧过冲）→ scale 略 >1，形成回弹 */
+      btn.style.transform = 'translateY(' + (-6 * p).toFixed(2) + 'px) scale(' + (1 - 0.12 * p).toFixed(4) + ')';
+      btn.style.pointerEvents = p > 0.5 ? 'none' : '';
     };
+    const tweenTo = (to, dur, ease) => {
+      cancelAnimationFrame(raf);
+      const from = p, t0 = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / dur);
+        p = from + (to - from) * ease(t);
+        apply();
+        if (t < 1) raf = requestAnimationFrame(step);
+        else { p = to; apply(); raf = 0; }
+      };
+      raf = requestAnimationFrame(step);
+    };
+    const hide = () => { if (p < 1) tweenTo(1, 170, easeHide); };
+    const show = () => { if (p > 0) tweenTo(0, 420, springOut); };
     sc.addEventListener('scroll', () => {
-      setTarget(0.45);
+      hide();
       clearTimeout(idle);
-      idle = setTimeout(() => setTarget(1), 700);
+      idle = setTimeout(show, 620);
     }, { passive: true });
-    bar.style.opacity = '1';
   })();
 
   /* 图片轮播（文章模式不渲染 .post-media，这里要确认节点存在） */

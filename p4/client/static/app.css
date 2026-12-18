@@ -18871,3 +18871,33 @@ html[data-theme] .btn-follow.done:hover{
   box-shadow: inset 0 0 0 1px var(--line) !important;
   transform: none;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V75 · 关注按钮加号：原来是文字字形 '+'（14px），字形本身偏下 2px 且太小，
+        看着不居中不和文字平。改成 CSS 画的正十字：两条 1.8px 线在
+        固定 11px 盒子里交叉 → 垂直/水平都正好居中，用 flex 居中与文字齐平。
+   ═══════════════════════════════════════════════════════════════ */
+html[data-theme] .btn-follow::before{
+  content: '' !important;
+  width: 11px !important; height: 11px !important;
+  flex: none;
+  display: block !important;
+  background:
+    linear-gradient(currentColor, currentColor) center / 11px 1.8px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1.8px 11px no-repeat !important;
+  transform: translateY(-1px) !important;   /* 汉字墨迹中心在行盒里偏上 0.5~1px，十字上移 1px 才与文字齐 */
+  opacity: .95;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+/* 已关注的对勾也改成手绘（两条边旋转），跟加号同尺寸、同对齐方式 */
+html[data-theme] .btn-follow.done::before{
+  content: '' !important;
+  width: 8px !important; height: 4.5px !important;
+  background: none !important;
+  border-left: 1.8px solid currentColor !important;
+  border-bottom: 1.8px solid currentColor !important;
+  transform: rotate(-45deg) translate(1px, -1px) !important;
+  margin-right: 1px;
+}
