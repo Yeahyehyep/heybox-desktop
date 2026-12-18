@@ -2813,7 +2813,43 @@ async function openPost(id, fromEl, opts){
           try { setReplyTarget(null); } catch(_){}
           cmInput.innerHTML = '';
           if (window.__cmPending) window.__cmPending().length = 0;
-          openPost(lid, fromEl, { quiet: true });   /* 静默重载：不闪加载骨架/不再播面板动画 */
+          /* V117 · 发完评论保持当前排序刷新：
+             以前一律静默 openPost 整页重载 → 排序回到第一个按钮（热门），且新评论可能不在首页。
+             现在：若当前停在正序/倒序 → 清掉排序缓存后重新点一次该排序按钮（重新拉全量、新评论出现在排序位置）；
+             默认视图 → 静默 openPost（不闪骨架）即可。 */
+          try {
+            const sb = document.querySelector('#postPanel .cm-sorts');
+            const curBtn = sb ? sb.querySelector('button.on') : null;
+            const firstBtn = sb ? sb.querySelector('button') : null;
+            const curKey = curBtn ? (curBtn.dataset.sort || '') : '';
+            const firstKey = firstBtn ? (firstBtn.dataset.sort || '') : '';
+            if (curBtn && curKey && curKey !== firstKey) {
+              try {
+                Object.keys(window.__cmSortCache || {}).forEach(k => {
+                  if (k.indexOf(String(lid) + '|') === 0) delete window.__cmSortCache[k];
+                });
+              } catch(e){}
+              /* 小黑盒 link/tree 偶尔要 0.3~1s 才把新评论放进列表 → 稍等再拉；若第一轮还没出现，最多重试 2 次 */
+              let newCid = '';
+              try { newCid = String((((r.result || {}).comment || {}).comment || [])[0] ? ((((r.result || {}).comment || {}).comment || [])[0] || {}).commentid || '' : ''); } catch(e){}
+              await new Promise(res => setTimeout(res, 500));
+              for (let attempt = 0; attempt < 3; attempt++) {
+                if (attempt) await new Promise(res => setTimeout(res, 1200));
+                try {
+                  Object.keys(window.__cmSortCache || {}).forEach(k2 => { if (k2.indexOf(String(lid) + '|') === 0) delete window.__cmSortCache[k2]; });
+                } catch(e){}
+                curBtn.classList.remove('on');
+                if (typeof curBtn.onclick === 'function') await curBtn.onclick(); else curBtn.click();
+                if (!newCid) break;
+                let hit = false;
+                try { hit = !!document.querySelector('#postPanel #floorList .floor[data-cid="' + newCid + '"]') || !!document.querySelector('#postPanel .sub-row[data-scid="' + newCid + '"]'); } catch(e){}
+                if (hit) break;
+              }
+            } else {
+              await new Promise(res => setTimeout(res, 400));
+              await openPost(lid, fromEl, { quiet: true });
+            }
+          } catch(e) { try { await openPost(lid, fromEl, { quiet: true }); } catch(_){} }
         } else toast(r.msg || '发送失败');
       } catch (e) { toast('发送失败'); }
       cmSend.disabled = false;
