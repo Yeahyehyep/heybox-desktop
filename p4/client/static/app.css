@@ -19327,3 +19327,43 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-wrap > .sub-row:not(:has(.sr
   text-align: center !important; color: var(--text-3) !important;
   font-size: 10.5px !important; padding: 6px 0 !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V91 · 评论区细节修正
+     ① 楼主牌：实测 pill 内文字偏左 1.2px、偏下 1px →
+        左 padding +1 / 右 -1 把字往右推 1px，padding-bottom 3 把字往上推 1.5px；
+        同时撤掉 V82 给 .me 的 translateY(.5px)（pill 盒中心本来对齐到 252，不需要再下移）。
+     ② 主评论（floor-top）昵称改回主题蓝 —— 楼中楼 .who 一直是 accent-2，主评论是黑的，
+        同一屏两种名字颜色不一致。hover 再亮一档。
+     ③ 「展开全部N条回复」：去掉数字两侧空格（JS 文案），字号 11、字距 -.1px；
+        描边换成主题色 42% + 淡主题色底，原来 border 用 --line-soft 几乎看不见。
+        背景用 color-mix，深/浅主题通用。
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .me{
+  padding: 0 4px 3px 6px !important;
+  transform: none !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .name{
+  color: var(--accent-2) !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .name:hover{
+  color: #7cc0ff !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .sub-wrap .more-reply{
+  border: 1px solid color-mix(in srgb, var(--accent-2) 42%, transparent) !important;
+  background: color-mix(in srgb, var(--accent-2) 8%, transparent) !important;
+  color: var(--accent-2) !important;
+  font-size: 11px !important;
+  letter-spacing: -.1px !important;
+  padding: 4px 13px !important;
+  font-weight: 500 !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .sub-wrap .more-reply:hover{
+  background: color-mix(in srgb, var(--accent-2) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent-2) 62%, transparent) !important;
+  color: var(--accent-2) !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .sub-wrap .more-reply:disabled{
+  opacity: .55 !important;
+}

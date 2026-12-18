@@ -2939,7 +2939,7 @@ function floorHTML(f,i=0){
       ${cmImgs(f.imgs)}
       ${subs.length || total ? `<div class="sub-wrap">
         ${subs.map(subHTML).join('')}
-        ${(total>subs.length||f.has_more)?`<button class="more-reply" data-sub="${f.commentid}" data-total="${total}">展开全部 ${total} 条回复</button>`:''}
+        ${(total>subs.length||f.has_more)?`<button class="more-reply" data-sub="${f.commentid}" data-total="${total}">展开全部${total}条回复</button>`:''}
       </div>` : ''}
     </div>
   </div>`;
@@ -2994,7 +2994,7 @@ function bindFloors(root){
       if (expanded && box){
         /* 收起：移除展开出来的那批，恢复按钮文案 */
         box.remove(); box = null; expanded = false;
-        b.textContent = '展开全部 ' + total + ' 条回复';
+        b.textContent = '展开全部' + total + '条回复';
         b.classList.remove('open');
         return;
       }
