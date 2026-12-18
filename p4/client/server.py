@@ -1224,26 +1224,16 @@ def handle_api(c, route, q):
 
     if route == "/api/floors":
         lid = g("link_id")
-        # 抓包显示 App 现在走 tree/v2（返回结构不同，带 child_num；
-        # 这里先试 v2，解析不出再退回 v1，保证评论永远有内容）
-        d = {"status": "failed"}
-        _floors2 = []
-        try:
-            d2 = api(c, "/bbs/app/link/tree/v2",
-                     {"link_id": lid, "limit": g("limit", "50"), "offset": g("offset", "0")}, 20)
-            if d2.get("status") == "ok":
-                _floors2 = _tree_v2_floors(d2.get("result") or {})
-                d = d2
-        except Exception:
-            d = {"status": "failed"}
-        if not _floors2:
-            d = api(c, "/bbs/app/link/tree",
-                    {"link_id": lid, "page": g("page", "1"), "limit": g("limit", "50")}, 20)
+        # 正序/倒序其实不需要另换接口：link/tree 的同一页自带 user / top_comment，
+        # 排序在本机按 create_at 排。以前走 tree/v2 把它摊平成扁平字段（没有 user 对象），
+        # 前端 floorHTML 取 f.user 拿不到头像/昵称/等级，只剩正文。
+        d = api(c, "/bbs/app/link/tree",
+                {"link_id": lid, "page": g("page", "1"), "limit": g("limit", "50")}, 20)
         st = d.get("status")
         if st != "ok":
             return {"status": st, "need_login": st == "show_captcha", "msg": d.get("msg", "")}
         r = d.get("result") or {}
-        floors = _norm_floors(_floors2 if _floors2 else c.extract_floors(r))
+        floors = _floors_from_comments(r) or _norm_floors(c.extract_floors(r))
         # link/tree 本身不认 sort 参数（实测 4 种取值返回完全一致），
         # 所以正序/倒序只能在本机排。热门走 /api/hotcmt 那个独立接口。
         srt = g("sort")

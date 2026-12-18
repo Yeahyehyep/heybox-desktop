@@ -465,30 +465,20 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
         }
         "/api/floors" => {
             let lid = g(q, "link_id", "");
-            let mut floors2: Vec<Value> = vec![];
-            let mut d = json!({"status": "failed"});
-            let d2 = api(&c, "/bbs/app/link/tree/v2", &[
-                ("link_id".into(), lid.clone()),
+            // 正序/倒序不用 tree/v2（它被摊平成扁平字段、没有 user 对象，前端渲染不出头像昵称）。
+            // link/tree 的同一页自带 user / top_comment，排序在本机按 create_at 排。
+            let d = api(&c, "/bbs/app/link/tree", &[
+                ("link_id".into(), lid),
+                ("page".into(), g(q, "page", "1")),
                 ("limit".into(), g(q, "limit", "50")),
-                ("offset".into(), g(q, "offset", "0")),
             ], 20, "GET").await;
-            if v_str(&d2, "status") == "ok" {
-                floors2 = tree_v2_floors(d2.get("result").unwrap_or(&Value::Null));
-                d = d2;
-            }
-            if floors2.is_empty() {
-                d = api(&c, "/bbs/app/link/tree", &[
-                    ("link_id".into(), lid),
-                    ("page".into(), g(q, "page", "1")),
-                    ("limit".into(), g(q, "limit", "50")),
-                ], 20, "GET").await;
-            }
             let stt = v_str(&d, "status");
             if stt != "ok" {
                 return json!({"status": stt, "need_login": stt == "show_captcha", "msg": v_str(&d, "msg"), "cooldown": crate::client::captcha_left()});
             }
             let r = d.get("result").cloned().unwrap_or(json!({}));
-            let mut floors = if !floors2.is_empty() { floors2 } else { extract_floors(&r) };
+            let mut floors = floors_from_comments(&r);
+            if floors.is_empty() { floors = extract_floors(&r); }
             floors = norm_floors(floors);
             let srt = g(q, "sort", "");
             if srt == "time_aes" || srt == "time_desc" {

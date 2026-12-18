@@ -2578,6 +2578,13 @@ async function openPost(id, fromEl){
       } catch (e) { toast('点赞失败'); }
       likeBtn.disabled = false;
     };
+    /* 评论数：点了给同款反馈（首页卡片底栏的评论按钮有 pop 动效）并聚焦输入框 */
+    const pfStatic = inner.querySelector('.post-foot .pf-static');
+    if (pfStatic) pfStatic.onclick = () => {
+      if (typeof playPop === 'function') playPop(pfStatic);
+      const inp0 = inner.querySelector('#cmInput');
+      if (inp0){ try { inp0.focus(); } catch(e){} }
+    };
     /* 发评论 */
     const cmInput = inner.querySelector('#cmInput');
     const cmSend = inner.querySelector('#cmSend');
@@ -2659,6 +2666,11 @@ async function openPost(id, fromEl){
           bindFloors(listEl);
           bindFloorLikes(listEl);
           listEl.scrollTop = 0;
+          /* 切排序的进场动效：整列楼层自下而上淡入，逐条错开一点 */
+          try{
+            listEl.classList.remove('sortAnim'); void listEl.offsetWidth; listEl.classList.add('sortAnim');
+            setTimeout(() => { try { listEl.classList.remove('sortAnim'); } catch(_){} }, 700);
+          }catch(_){}
         } catch (e) {
           listEl.innerHTML = '<div class="notice">切换失败：' + esc(e.message) + '</div>';
         }

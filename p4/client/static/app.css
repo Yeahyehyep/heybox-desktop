@@ -19018,3 +19018,65 @@ html.v2.v2-close-lg[data-theme="light"] .post-main-bar .btn-close:hover{
     0 8px 20px -4px rgba(40,80,140,.38),
     0 0 0 1px rgba(80,120,180,.22) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V79 · 帖子详情
+     ① 关闭圆钮下移 4px，与标题行视觉对齐（原来 top:10 → 标题中心约在 14）
+     ② 评论排序切换：楼层自下而上淡入、逐条错开（floorHTML 已带 animation-delay）
+     ③ 详情底栏按钮（点赞/收藏/评论/分享）跟首页卡片底栏同步：
+         hover 不要底板/边框、不变色；评论数 cursor:pointer；
+        点击动效用同一套 v65-pop 图标弹跳 + 光环 + 数字 bump
+   ═══════════════════════════════════════════════════════════════ */
+html #postPanel .post-main-bar,
+html #postPanel .post-main .panel-bar,
+html #postPanel .post-main-full .panel-bar{
+  top: 14px !important;
+}
+
+@keyframes floorSortIn{
+  from{ opacity: 0; transform: translateY(10px); }
+  to  { opacity: 1; transform: none; }
+}
+#floorList.sortAnim > .floor{
+  animation: floorSortIn .28s cubic-bezier(.2,.8,.3,1) both;
+}
+
+html.v2[data-theme] .cm-head .post-foot .pf-btn{ position: relative; }
+html.v2[data-theme] .cm-head .post-foot .pf-btn > i{ position: relative; }
+html.v2[data-theme] .cm-head .post-foot .pf-btn:hover{
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  color: var(--text-3) !important;
+}
+html.v2[data-theme] .cm-head .post-foot .pf-btn:hover i{ color: var(--text-3) !important; }
+html.v2[data-theme] .cm-head .post-foot .pf-btn.pf-static{ cursor: pointer !important; }
+html.v2[data-theme] .cm-head .post-foot .pf-like.on,
+html.v2[data-theme] .cm-head .post-foot .pf-like.on i,
+html.v2[data-theme] .cm-head .post-foot .pf-like.on:hover,
+html.v2[data-theme] .cm-head .post-foot .pf-like.on:hover i{ color: #e0613a !important; }
+html.v2[data-theme] .cm-head .post-foot .pf-fav.on,
+html.v2[data-theme] .cm-head .post-foot .pf-fav.on i,
+html.v2[data-theme] .cm-head .post-foot .pf-fav.on:hover,
+html.v2[data-theme] .cm-head .post-foot .pf-fav.on:hover i{ color: #e0a030 !important; }
+html.v2[data-theme] .cm-head .post-foot .pf-btn.anim > i,
+html.v2[data-theme] .cm-head .post-foot .pf-btn.anim > svg{
+  animation: v65-pop .44s cubic-bezier(.34,1.56,.64,1) !important;
+  transform-origin: center 55%;
+}
+html.v2[data-theme] .cm-head .post-foot .pf-btn.anim > i::after{
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 13px; height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  pointer-events: none;
+  animation: v65-ring .5s cubic-bezier(.22,.61,.36,1) forwards;
+}
+html.v2[data-theme] .cm-head .post-foot .pf-btn.anim > span{
+  animation: v65-bump .34s ease-out !important;
+  display: inline-block;
+}
