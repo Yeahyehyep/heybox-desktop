@@ -2895,25 +2895,8 @@ async function openPost(id, fromEl, opts){
             if (num && d.num) num.textContent = d.num;
             if (d.num) totalNum2 = Number(d.num) || totalNum2;
           } else {
-            /* 正序/倒序：link/tree 不认 sort 参数（实测四种取值一样），所以把全部页取回来本地全局排序 */
-            const all = [], ids = new Set();
-            let pg = 1, pages = 1;
-            do {
-              const dd = await get('/api/floors?link_id=' + encodeURIComponent(lid) +
-                                    '&limit=50&sort=' + encodeURIComponent(key) + '&page=' + pg);
-              const fs0 = arr(dd.floors);
-              const mm = dd.meta || {};
-              if (pg === 1 && mm.total_page) pages = Math.max(1, Number(mm.total_page) || 1);
-              if (!fs0.length) break;
-              fs0.forEach(ff => {
-                const id0 = String(ff.commentid || ff.floor_num || '');
-                if (id0 && !ids.has(id0)) { ids.add(id0); all.push(ff); }
-              });
-              pg++;
-            } while (pg <= Math.min(pages, 80));
-            all.sort((x, y) => (Number(x.create_at) || 0) - (Number(y.create_at) || 0));
-            if (key === 'time_desc') all.reverse();
-            fs = all;
+            /* 正序/倒序：并发拉全部分页（每页 50，4 路并发）+ 30s 缓存，再本地全局排序 */
+            fs = await fetchAllFloors(lid, key, totalNum2 || Number(meta.total_floor_num || 0), Number(d.total_page || meta.total_page || 0));
             if (!totalNum2) totalNum2 = fs.length;
           }
           const CH = 40;
@@ -3075,6 +3058,49 @@ function atColor(html){
     seg.replace(/@[\u4e00-\u9fa5A-Za-z0-9_\-]{1,24}/g, m => '<span class="cm-mention">' + m + '</span>')).join('');
 }
 window.cmText = cmText; window.cmInsert = cmInsert;
+
+/* V103 · 正序/倒序取全量：并发拉所有分页（每页 50，4 路并发）+ 30 秒内存缓存，再本地全局排序。
+   之前串行一页页拉（3 页 = 3 次往返）所以点排序要好幾秒。 */
+async function fetchAllFloors(lid, sort, totalNum, totalPages){
+  window.__cmSortCache = window.__cmSortCache || {};
+  const ck = String(lid) + '|' + String(sort);
+  const hit = window.__cmSortCache[ck];
+  if (hit && Date.now() - hit.t < 30000) return hit.floors.slice();
+  const size = 50;
+  const tn = Number(totalNum) || 0;
+  /* 分页数必须用接口的 total_page：link/tree 的 limit 不生效，每页 3~17 条不定（limit 50 也是一页十几条），
+     用 ceil(total_num/50) 算页数会只拉到第一页。 */
+  const tp = Number(totalPages) || 0;
+  let pages = tp > 0 ? tp : (tn > 0 ? Math.ceil(tn / 5) : 1);
+  pages = Math.max(1, Math.min(60, pages));
+  const chunks = new Array(pages);
+  let next = 0;
+  const worker = async () => {
+    for (;;){
+      const i = next++;
+      if (i >= pages) return;
+      try {
+        const dd = await get('/api/floors?link_id=' + encodeURIComponent(lid) +
+                             '&limit=' + size + '&sort=' + encodeURIComponent(sort) + '&page=' + (i + 1));
+        chunks[i] = arr(dd.floors);
+      } catch(e){ chunks[i] = []; }
+    }
+  };
+  const ws = [];
+  const n = Math.min(4, pages);
+  for (let k = 0; k < n; k++) ws.push(worker());
+  await Promise.all(ws);
+  const all = [], ids = new Set();
+  chunks.forEach(cs => (cs || []).forEach(ff => {
+    const id0 = String(ff.commentid || ff.floor_num || '');
+    if (id0 && !ids.has(id0)){ ids.add(id0); all.push(ff); }
+  }));
+  all.sort((x, y) => (Number(x.create_at) || 0) - (Number(y.create_at) || 0));
+  if (sort === 'time_desc') all.reverse();
+  window.__cmSortCache[ck] = { t: Date.now(), floors: all };
+  return all.slice();
+}
+window.fetchAllFloors = fetchAllFloors;
 
 function floorHTML(f,i=0){
   const u=f.user||{}, subs=arr(f.top_comment).slice(0,3);
