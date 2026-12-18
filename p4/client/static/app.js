@@ -3010,10 +3010,18 @@ function bindFloors(root){
           const id = x.dataset.scid;
           if (id) shown.add(String(id));
         });
-        const rest = arr(d.comments).filter(x => !shown.has(String(x.commentid || '')));
+        const raw = arr(d.comments);
+        const rest = raw.filter(x => !shown.has(String(x.commentid || '')));
+        /* child_num 说有回复、sub/comments 实际返回 0 条（那条回复已被删除/折叠/隐藏）：
+           不再撑出「没有更多回复了」的空盒子，直接把按钮收掉并提示一下 */
+        if (!rest.length){
+          b.remove();
+          if (wrap && !wrap.querySelector('.sub-row[data-scid]')){ try { wrap.remove(); } catch(_){} }
+          if (!raw.length) toast('这条回复已被删除');
+          return;
+        }
         box = el('div','sub-list more');
-        box.innerHTML = rest.map(subHTML).join('') ||
-          '<div class="sub-row">没有更多回复了</div>';
+        box.innerHTML = rest.map(subHTML).join('');
         b.parentNode.insertBefore(box, b);
         expanded = true;
         b.textContent = '收起回复';
