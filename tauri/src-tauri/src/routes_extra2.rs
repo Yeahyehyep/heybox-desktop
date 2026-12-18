@@ -261,18 +261,27 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             let d = api(&c, "/bbs/app/api/emojis/list", &[], 86400, "GET").await;
             let r = d.get("result").cloned().unwrap_or(json!({}));
             let mut map = serde_json::Map::new();
+            let mut groups = Vec::new();
             for grp in v_arr(r.get("emoji_groups").unwrap_or(&Value::Null)) {
                 let gcode = v_str(&grp, "group_code");
+                let mut gname = v_str(&grp, "expression_pack_name");
+                if gname.is_empty() {
+                    gname = match gcode.as_str() { "grandemoji" => "大表情 1".to_string(), "bigemoji" => "大表情 2".to_string(), _ => { let n = v_str(&grp, "group_name"); if n.is_empty() { "表情".to_string() } else { n } } };
+                }
+                let mut emojis = Vec::new();
                 for e in v_arr(grp.get("emojis").unwrap_or(&Value::Null)) {
                     let code = { let a = v_str(&e, "code"); if a.is_empty() { v_str(&e, "name") } else { a } };
-                    let img = e.get("img").cloned().unwrap_or(json!(""));
-                    if !code.is_empty() && img.as_str().map(|s| !s.is_empty()).unwrap_or(false) {
-                        map.insert(code.clone(), img.clone());
-                        if !gcode.is_empty() { map.insert(format!("{}_{}", gcode, code), img); }
+                    let img = v_str(&e, "img");
+                    if !code.is_empty() && !img.is_empty() {
+                        map.insert(code.clone(), json!(img.clone()));
+                        if !gcode.is_empty() { map.insert(format!("{}_{}", gcode, code), json!(img.clone())); }
+                        let nm = { let a = v_str(&e, "name"); if a.is_empty() { code.clone() } else { a } };
+                        emojis.push(json!({"code": code, "name": nm, "img": img}));
                     }
                 }
+                groups.push(json!({"code": gcode, "name": gname, "emojis": emojis}));
             }
-            Some(json!({"status": d.get("status"), "map": map.clone(), "version": v_str(&r, "emoji_version"), "count": map.len()}))
+            return Some(json!({"status": d.get("status"), "map": map.clone(), "groups": groups, "version": v_str(&r, "emoji_version"), "count": map.len()}));
         }
         "/api/x" => {
             let key = g(q, "k", "");

@@ -2752,7 +2752,7 @@ def handle_api(c, route, q):
             return {"ok": False, "msg": "需要登录"}
         lid = g("linkid")
         text = q.get("text", [""])[0]
-        if not lid or not text.strip():
+        if not lid or (not text.strip() and g("is_cy", "0") != "1"):
             return {"ok": False, "msg": "缺少 link_id 或内容"}
         # web 端抓包确认的 body 格式（普通评论 is_cy=0）：
         #   is_cy & link_id & reply_id=-1 & root_id=-1 & text
@@ -3373,8 +3373,13 @@ def handle_api(c, route, q):
         d = api(c, "/bbs/app/api/emojis/list", {}, 86400)
         r = d.get("result") or {}
         mp = {}
+        groups_out = []
         for grp in (r.get("emoji_groups") or []):
             gcode = grp.get("group_code") or ""
+            gname = grp.get("expression_pack_name") or ""
+            if not gname:
+                gname = {"grandemoji": "大表情 1", "bigemoji": "大表情 2"}.get(gcode) or grp.get("group_name") or gcode or "表情"
+            emojis = []
             for e in (grp.get("emojis") or []):
                 code = e.get("code") or e.get("name")
                 img = e.get("img")
@@ -3382,7 +3387,9 @@ def handle_api(c, route, q):
                     mp[str(code)] = img
                     if gcode:
                         mp[gcode + "_" + str(code)] = img
-        return {"status": d.get("status"), "map": mp,
+                    emojis.append({"code": str(code), "name": str(e.get("name") or code), "img": img})
+            groups_out.append({"code": gcode, "name": gname, "emojis": emojis})
+        return {"status": d.get("status"), "map": mp, "groups": groups_out,
                 "version": r.get("emoji_version") or "",
                 "count": len(mp)}
 

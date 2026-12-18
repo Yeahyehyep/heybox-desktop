@@ -717,9 +717,10 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             if !st.logged_in() { return json!({"ok": false, "msg": "需要登录"}); }
             let lid = g(q, "linkid", "");
             let text = q.get("text").cloned().unwrap_or_default();
-            if lid.is_empty() || text.trim().is_empty() { return json!({"ok": false, "msg": "缺少 link_id 或内容"}); }
+            let is_cy_q = g(q, "is_cy", "0");
+            if lid.is_empty() || (text.trim().is_empty() && is_cy_q != "1") { return json!({"ok": false, "msg": "缺少 link_id 或内容"}); }
             let mut body = vec![
-                ("is_cy".into(), g(q, "is_cy", "0")),
+                ("is_cy".into(), is_cy_q),
                 ("link_id".into(), lid),
                 ("reply_id".into(), g(q, "replyid", "-1")),
                 ("root_id".into(), g(q, "rootid", "-1")),

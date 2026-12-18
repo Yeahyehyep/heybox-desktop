@@ -114,10 +114,11 @@ const IMG = u => `<img src="${imgU(u)}" loading="lazy" decoding="async" data-src
    官方 /bbs/app/api/emojis/list 一次给出全部表情（code → img），
    启动时拉一次存进 EMOJI_MAP；没命中再退回第三方包，最后才降级成胶囊。 */
 let EMOJI_MAP = {};
+let EMOJI_GROUPS = [];
 const EMOJI_FALLBACK = 'https://unpkg.com/@ljxme/walineqaq@1.1.3/heybox_cube/heybox_cube-';
 function emojiText(h){
   if(!h) return h;
-  return h.replace(/\[(cube|heygirl)_([^\]\[]+)\]/g, function(m, kind, name){
+  return h.replace(/\[(cube|heygirl|grandemoji|bigemoji)_([^\]\[]+)\]/g, function(m, kind, name){
     const n = name.trim();
     let src = EMOJI_MAP[n] || EMOJI_MAP[kind + '_' + n] || '';
     if (!src) src = EMOJI_FALLBACK + encodeURIComponent(n) + '.png';
@@ -129,6 +130,7 @@ async function loadEmojiMap(){
   try{
     const d = await get('/api/emojis');
     if (d && d.map) EMOJI_MAP = d.map;
+    if (d && Array.isArray(d.groups)) EMOJI_GROUPS = d.groups;
   }catch(e){ /* 拿不到就用第三方兜底 */ }
 }
 function richText(t){
@@ -2594,6 +2596,10 @@ async function openPost(id, fromEl){
         pendingBox.hidden = false;
         pendingBox.innerHTML = pending.map((u, i) =>
           '<span class="cm-pend-item"><img src="' + imgU(u) + '" alt=""><button type="button" data-rm="' + i + '" title="移除">×</button></span>').join('');
+        /* 点缩略图放大查看（复用全站看图器） */
+        pendingBox.querySelectorAll('.cm-pend-item img').forEach((im, i) => {
+          im.onclick = (ev) => { ev.stopPropagation(); try { openViewer(pending[i], pending.slice()); } catch(e){} };
+        });
       };
       if (pendingBox) pendingBox.addEventListener('click', (ev) => {
         const b = ev.target.closest && ev.target.closest('[data-rm]');
@@ -2746,14 +2752,16 @@ async function openPost(id, fromEl){
     if (cmSend) cmSend.onclick = async () => {
       const text = (cmText(cmInput) || '').trim();
       const lid = likeBtn ? likeBtn.dataset.lid : '';
-      if (!text) return toast('写点什么');
+      const isCy = !!(cmInput && cmInput.querySelector('.cm-cy-tag'));
+      const pendImgs = (window.__cmPending && window.__cmPending()) || [];
+      if (!text && !isCy && !pendImgs.length) return toast('写点什么');
       if (!lid) return toast('拿不到帖子 id');
       cmSend.disabled = true;
       cmSend.textContent = '发送中…';
       try {
-        const imgs = (window.__cmPending && window.__cmPending()) || [];
+        const imgs = pendImgs;
         let cu = '/api/comment?linkid=' + encodeURIComponent(lid) +
-                 '&text=' + encodeURIComponent(text);
+                 '&text=' + encodeURIComponent(text) + (isCy ? '&is_cy=1' : '');
         if (imgs.length) cu += '&imgs=' + encodeURIComponent(imgs.join(';'));
         const r = await get(cu);
         if (r.ok) {
@@ -2975,6 +2983,7 @@ function cmText(el){
         if (c.classList && c.classList.contains('cm-em')) out += (c.getAttribute('data-code') || '');
         else if (c.tagName === 'BR') out += '\n';
         else if (c.classList && c.classList.contains('cm-at')) out += c.textContent;
+        else if (c.classList && c.classList.contains('cm-cy-tag')) { /* CY 图标标记：不算正文 */ }
         else walk(c);
       }
     }
@@ -3141,46 +3150,54 @@ function bindEmojiPicker(root){
   const inp = root.querySelector('#cmInput');
   if (!btn || !box || !inp) return;
   let pop = null;
-  const parts = [];
-  for (let cp = 0xE001; cp <= 0xE03B; cp++) {
-    const hex = cp.toString(16).toUpperCase();
-    parts.push('<button class="em" data-cp="' + cp + '" title="U+' + hex + '">&#x' + hex + ';</button>');
-  }
   const build = () => {
     pop = el('div', 'emj-pop');
     pop.hidden = true;
-    /* cube 表情：小黑盒通用语法是 [cube_名字]，服务端原样保存，前端渲染成图 */
-    /* 接口里每个表情有两个键（流口水 / cube_流口水）指向同一张图，
-       直接遍历会每个表情出现两次；而且带 cube_ 的键拼出来会变成
-       [cube_cube_xxx]。这里按图片地址去重，并优先用不带前缀的名字。 */
-    const seenUrl = new Set();
-    const cubes = [];
-    const keys = Object.keys(EMOJI_MAP || {}).filter(k => !/^heygirl_/i.test(k));
-    /* 先过一遍不带前缀的，保证名字干净 */
-    const ordered = keys.filter(k => !k.startsWith('cube_')).concat(keys.filter(k => k.startsWith('cube_')));
-    for (const k of ordered){
-      const url = EMOJI_MAP[k];
-      if (!url || seenUrl.has(url)) continue;
-      seenUrl.add(url);
-      cubes.push(k.startsWith('cube_') ? k.slice(5) : k);
-      if (cubes.length >= 999) break;
+    let groups = (EMOJI_GROUPS && EMOJI_GROUPS.length) ? EMOJI_GROUPS : null;
+    if (!groups){
+      const seen = new Set(); const arr = [];
+      Object.keys(EMOJI_MAP || {}).forEach(k => {
+        if (/^heygirl_/i.test(k)) return;
+        const u = EMOJI_MAP[k]; if (!u || seen.has(u)) return; seen.add(u);
+        arr.push({ code: k.startsWith('cube_') ? k.slice(5) : k, img: u });
+      });
+      groups = [{ code: 'cube', name: '表情', emojis: arr }];
     }
-    pop.innerHTML = '<div class="emj-sec">表情 · ' + cubes.length + '</div>' +
-      cubes.map(k => '<button class="em cube" data-code="[cube_' + esc(k) + ']" title="' + esc(k) + '">' +
-        '<img src="' + imgU(EMOJI_MAP[k]) + '" alt="' + esc(k) + '" loading="lazy" onerror="imgFallback(this)"></button>').join('');
+    pop.innerHTML = '<div class="emj-tabs">' + groups.map((g, i) =>
+      '<button type="button" class="emj-tab' + (i === 0 ? ' on' : '') + '" data-gi="' + i + '">' + esc(String(g.name || g.code || '表情')) + '</button>').join('') +
+      '</div><div class="emj-grid"></div>';
     box.appendChild(pop);
-    pop.querySelectorAll('.em.cube').forEach(b => {
-      b.onclick = (ev) => {
-        ev.preventDefault();
-        const ch = b.dataset.code || '';
-        const src = (b.querySelector('img') || {}).src || '';
-        const node = document.createElement('img');
-        node.className = 'cm-em';
-        node.setAttribute('data-code', ch);
-        node.src = src;
-        node.alt = ch;
-        cmInsert(inp, node, '\u200b');
-        try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(e2){}
+    const grid = pop.querySelector('.emj-grid');
+    const render = (gi) => {
+      const g = groups[gi] || groups[0] || { code: 'cube', emojis: [] };
+      const gcode = g.code || 'cube';
+      grid.innerHTML = (g.emojis || []).map(e => {
+        const code = String(e.code || '');
+        const tok = '[' + gcode + '_' + code + ']';
+        return '<button type="button" class="em cube" data-code="' + esc(tok) + '" title="' + esc(code) + '">' +
+          '<img src="' + imgU(e.img) + '" alt="' + esc(code) + '" loading="lazy" onerror="imgFallback(this)"></button>';
+      }).join('') || '<div class="emj-empty">这个分类没有表情</div>';
+      grid.querySelectorAll('.em.cube').forEach(b => {
+        b.onclick = (ev) => {
+          ev.preventDefault();
+          const ch = b.dataset.code || '';
+          const src = (b.querySelector('img') || {}).src || '';
+          const node = document.createElement('img');
+          node.className = 'cm-em';
+          node.setAttribute('data-code', ch);
+          node.src = src;
+          node.alt = ch;
+          cmInsert(inp, node, '\u200b');
+          try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(e2){}
+        };
+      });
+    };
+    render(0);
+    pop.querySelectorAll('.emj-tab').forEach(t => {
+      t.onclick = (ev) => {
+        ev.preventDefault(); ev.stopPropagation();
+        pop.querySelectorAll('.emj-tab').forEach(x => x.classList.toggle('on', x === t));
+        render(Number(t.dataset.gi));
       };
     });
   };
@@ -3290,49 +3307,22 @@ function bindSubDelete(root){ /* 楼中楼的 .cm-del 已包含在 bindFloorDele
 /* V96 · Cy 插眼：弹小框输入内容 → POST /api/comment?...&is_cy=1（官方 create 接口 is_cy=1） */
 function bindCyPicker(root){
   const btn = root.querySelector('#cmCy');
-  const box = root.querySelector('.cm-box');
-  if (!btn || !box) return;
-  let pop = null;
-  const build = () => {
-    pop = el('div', 'cy-pop');
-    pop.hidden = true;
-    pop.innerHTML = '<div class="cy-t">插眼（CY）：给帖子插个真眼，之后可在「我的 → 插眼」里找到</div>' +
-      '<textarea class="cy-input" rows="2" placeholder="写点 CY 内容…"></textarea>' +
-      '<div class="cy-row"><button type="button" class="cy-cancel">取消</button><button type="button" class="cy-ok">发布 CY</button></div>';
-    box.appendChild(pop);
-    pop.querySelector('.cy-cancel').onclick = (ev) => { ev.stopPropagation(); pop.hidden = true; btn.classList.remove('on'); };
-    pop.querySelector('.cy-ok').onclick = async (ev) => {
-      ev.stopPropagation();
-      const ta = pop.querySelector('.cy-input');
-      const tx = String(ta.value || '').trim();
-      if (!tx) return toast('写点 CY 内容');
-      const lid = window.__curPostId || '';
-      if (!lid) return toast('拿不到帖子 id');
-      const ok = pop.querySelector('.cy-ok');
-      ok.disabled = true; ok.textContent = '发布中…';
-      try{
-        const r = await get('/api/comment?linkid=' + encodeURIComponent(lid) + '&text=' + encodeURIComponent(tx) + '&is_cy=1');
-        if (r.ok){
-          toast('已插眼');
-          pop.hidden = true; btn.classList.remove('on'); ta.value = '';
-          try { openPost(lid); } catch(e){}
-        } else toast(r.msg || 'CY 发布失败');
-      }catch(e){ toast('CY 发布失败'); }
-      ok.disabled = false; ok.textContent = '发布 CY';
-    };
-  };
+  const inp = root.querySelector('#cmInput');
+  if (!btn || !inp) return;
   btn.onclick = (ev) => {
-    ev.stopPropagation();
-    if (!pop) build();
-    pop.hidden = !pop.hidden;
-    btn.classList.toggle('on', !pop.hidden);
-    if (!pop.hidden){ try { pop.querySelector('.cy-input').focus(); } catch(_){} }
-  };
-  document.addEventListener('click', (ev) => {
-    if (pop && !pop.hidden && !pop.contains(ev.target) && ev.target !== btn){
-      pop.hidden = true; btn.classList.remove('on');
+    ev.preventDefault(); ev.stopPropagation();
+    const has = inp.querySelector('.cm-cy-tag');
+    if (has){ has.remove(); btn.classList.remove('on'); }
+    else {
+      const node = document.createElement('span');
+      node.className = 'cm-cy-tag';
+      node.setAttribute('contenteditable', 'false');
+      node.textContent = 'CY';
+      cmInsert(inp, node, '\u200b');
+      btn.classList.add('on');
     }
-  });
+    try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(_){}
+  };
 }
 window.bindCyPicker = bindCyPicker;
 
