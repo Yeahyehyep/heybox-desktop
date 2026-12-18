@@ -6479,17 +6479,19 @@ function playVideoInline(el){
 
   v.addEventListener('loadedmetadata', () => {
     if (!v.videoWidth || !v.videoHeight) return;
+    /* V102 去黑边：容器尺寸直接按视频实际比例算（内联 !important 压过 CSS 的 width:100%!important）
+       宽取卡片宽度；若算出的高度超过上限（430 / 62vh），高度取上限、宽度按比例缩回去。
+       这样容器比例 === 视频比例，object-fit:contain 就不会在左右/上下留黑边。 */
     const ratio = v.videoWidth / v.videoHeight;
-    el.style.aspectRatio = String(v.videoWidth) + ' / ' + String(v.videoHeight);
-    if (ratio < 1){
-      /* 竖屏：限高，宽度按比例算 */
-      el.style.width = 'auto';
-      el.style.maxWidth = '100%';
-      el.style.justifySelf = 'start';
-    } else {
-      el.style.width = '';
-      el.style.maxWidth = '';
-    }
+    const pbox = el.parentElement;
+    const pw = (pbox && pbox.clientWidth) || el.clientWidth || 360;
+    const mh = Math.min(430, Math.round((window.innerHeight || 800) * 0.62));
+    let w = pw, h = Math.round(w / ratio);
+    if (h > mh){ h = mh; w = Math.round(h * ratio); }
+    if (w > pw){ w = pw; h = Math.round(w / ratio); }
+    el.style.setProperty('aspect-ratio', v.videoWidth + ' / ' + v.videoHeight, 'important');
+    el.style.setProperty('width', w + 'px', 'important');
+    el.style.setProperty('height', h + 'px', 'important');
     el.classList.add('sized');
   }, { once: true });
   /* 视频源失效（后端取不到直链或源站 404）时，浏览器只会给一块黑屏。

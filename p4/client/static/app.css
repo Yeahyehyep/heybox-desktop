@@ -19953,3 +19953,24 @@ html.v2[data-theme] #postPanel .cm-cy-tag img{
   vertical-align: middle;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-2) 35%, transparent);
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V102 · 列表视频去黑边 / 去底部阴影
+     · 黑边：播放时容器是 100% 宽 + max-height 截断，竖屏视频容器比例 ≠ 视频比例，
+       object-fit:contain 就往左右留黑。JS(loadedmetadata) 现在按真实比例把容器宽高
+       算好并用内联 !important 写入，这里再兜一层：容器底色透明、不再出现黑底。
+     · 底部阴影：Chromium 原生控件 enclosure/panel 默认带渐变底（我们之前还额外
+       写了一条 linear-gradient），改成透明。
+   ═══════════════════════════════════════════════════════════════ */
+.pc-media.one .pc-video.playing.sized,
+.pc-video.playing.sized{
+  background: transparent !important;
+}
+.pc-video video::-webkit-media-controls-enclosure{
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+.pc-video video::-webkit-media-controls-panel{
+  background: transparent !important;
+}
