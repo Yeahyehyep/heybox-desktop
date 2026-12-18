@@ -3213,7 +3213,25 @@ function bindFloors(root){
       const old = b.textContent;
       b.textContent = '加载中…';
       try{
-        const d = await get(`/api/sub?root_id=${b.dataset.sub}&limit=20`);
+        /* 楼中楼接口是分页的（limit 最多 20/页）→ 之前只取第一页，73 条回复只能显示 20 条。
+           这里用 lastval 游标循环拉完所有页（最多 40 轮，按 commentid 去重） */
+        const raw = [];
+        const gotIds = new Set();
+        let lastval = '';
+        for (let round = 0; round < 40; round++){
+          const q = '/api/sub?root_id=' + encodeURIComponent(b.dataset.sub) + '&limit=20' +
+                    (lastval ? '&lastval=' + encodeURIComponent(lastval) : '');
+          const d = await get(q);
+          const list = arr(d && d.comments);
+          let added = 0;
+          list.forEach(x => {
+            const id = String(x.commentid || '');
+            if (id && !gotIds.has(id)){ gotIds.add(id); raw.push(x); added++; }
+          });
+          if (!d || !d.has_more || !list.length || !added) break;
+          lastval = String(d.lastval || (list[list.length - 1] && (list[list.length - 1].commentid || '')) || '');
+          if (!lastval) break;
+        }
         /* 楼层里已经显示过的那几条不能再渲染一遍（否则展开后出现重复） */
         const shown = new Set();
         const wrap = b.closest('.sub-wrap') || b.parentNode;
@@ -3221,7 +3239,6 @@ function bindFloors(root){
           const id = x.dataset.scid;
           if (id) shown.add(String(id));
         });
-        const raw = arr(d.comments);
         const rest = raw.filter(x => !shown.has(String(x.commentid || '')) && cmNotDeleted(x));
         /* child_num 说有回复、sub/comments 实际返回 0 条（那条回复已被删除/折叠/隐藏）：
            不再撑出「没有更多回复了」的空盒子，直接把按钮收掉并提示一下 */
