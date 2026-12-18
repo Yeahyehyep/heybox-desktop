@@ -18796,3 +18796,78 @@ html.v2[data-theme] .post-card .pc-topic .pc-tname .pc-tnum{
   letter-spacing: 0 !important;
   display: inline-block !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V74 · 帖子详情右上角关闭按钮「加载完从小变大」：
+     ① 尺寸两套：加载态（#postPanel .panel-bar 里的 .btn-back）被
+        `#postPanel .panel-bar .btn-back{width:30px!important}`（ID 优先级）压成 30px；
+        加载完换成 .post-main-bar 后落到玻璃按钮的 32px → 30→32 跳一下。
+        这里给 #postPanel .panel-bar .btn-close 补 32px（ID+class 优先级更高）。
+     ② #postPanel 进场是 scale(.88)→1（.34s），整个面板连按钮一起从 0.88 放大到 1；
+        换成纯位移淡入（slide 14px），按钮不再缩放过。
+   ═══════════════════════════════════════════════════════════════ */
+#postPanel .panel-bar .btn-close{
+  width:32px!important; height:32px!important; min-width:32px!important;
+}
+#postPanel{
+  transform: translate(-50%, calc(-50% + 14px)) !important;
+}
+#postPanel.show{
+  transform: translate(-50%, -50%) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   V74 · 关注按钮重做：渐变胶囊 + 加号（参考 modern follow pill：
+        渐变底 + 上缘高光 + 柔和投影，hover 轻浮起，已关注变描边+对勾）
+   ═══════════════════════════════════════════════════════════════ */
+html[data-theme] .btn-follow{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  gap: 5px !important;
+  height: 28px !important; padding: 0 14px !important;
+  margin-left: 10px; flex: none;
+  border: 0 !important; border-radius: 999px !important;
+  background: linear-gradient(135deg, #6cc4ff 0%, #4b8dff 52%, #6f6cff 100%) !important;
+  color: #fff !important;
+  font-size: 12px !important; font-weight: 600 !important; letter-spacing: .3px;
+  line-height: 1 !important; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(75,141,255,.34),
+              inset 0 1px 0 rgba(255,255,255,.45),
+              inset 0 -1px 0 rgba(0,0,0,.16) !important;
+  transition: transform .16s cubic-bezier(.2,.9,.3,1.3), box-shadow .18s, filter .18s !important;
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-theme] .btn-follow::before{
+  content: '+' !important; display: inline-block !important;
+  font-size: 14px !important; font-weight: 500 !important; line-height: 1 !important;
+  transform: translateY(-.5px);
+  opacity: .95;
+}
+html[data-theme] .btn-follow:hover{
+  filter: brightness(1.07) saturate(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 7px 18px rgba(75,141,255,.45),
+              inset 0 1px 0 rgba(255,255,255,.5),
+              inset 0 -1px 0 rgba(0,0,0,.16) !important;
+  background: linear-gradient(135deg, #6cc4ff 0%, #4b8dff 52%, #6f6cff 100%) !important;
+}
+html[data-theme] .btn-follow:active{
+  transform: scale(.95);
+  filter: brightness(.96);
+}
+html[data-theme] .btn-follow[disabled]{ opacity: .72; cursor: default; }
+/* 已关注：描边胶囊 + ✓，hover 仍保持描边（不变成蓝色实心） */
+html[data-theme] .btn-follow.done{
+  background: transparent !important;
+  color: var(--text-3) !important;
+  box-shadow: inset 0 0 0 1px var(--line) !important;
+  filter: none;
+  transform: none;
+}
+html[data-theme] .btn-follow.done::before{ content: '✓' !important; font-size: 12px !important; }
+html[data-theme] .btn-follow.done:hover{
+  background: var(--surface-2) !important;
+  color: var(--text-2) !important;
+  box-shadow: inset 0 0 0 1px var(--line) !important;
+  transform: none;
+}
