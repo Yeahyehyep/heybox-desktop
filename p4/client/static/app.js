@@ -2809,47 +2809,65 @@ async function openPost(id, fromEl, opts){
         }
         const r = await get(cu);
         if (r.ok) {
+          let newCmt = null;
+          try { newCmt = ((((r.result || {}).comment || {}).comment || [])[0]) || null; } catch(e){}
+          const newCid = newCmt && newCmt.commentid ? String(newCmt.commentid) : '';
+          const wasReply = !!(window.__replyTo && window.__replyTo.cid);
           toast('已发送');
           try { setReplyTarget(null); } catch(_){}
           cmInput.innerHTML = '';
           if (window.__cmPending) window.__cmPending().length = 0;
-          /* V117 · 发完评论保持当前排序刷新：
-             以前一律静默 openPost 整页重载 → 排序回到第一个按钮（热门），且新评论可能不在首页。
-             现在：若当前停在正序/倒序 → 清掉排序缓存后重新点一次该排序按钮（重新拉全量、新评论出现在排序位置）；
-             默认视图 → 静默 openPost（不闪骨架）即可。 */
+
+          /* V118 · 乐观插入：接口返回的 comment 对象直接渲染成楼层插到顶部，立刻看到自己的评论 */
+          let newFloorEl = null;
+          const insertNewTop = () => {
+            try {
+              const listEl = document.querySelector('#postPanel #floorList');
+              if (!listEl || !newCmt || !newCid) return false;
+              if (listEl.querySelector('.floor[data-cid="' + newCid + '"]')) return true;
+              if (!newFloorEl){
+                const tmp = document.createElement('div');
+                tmp.innerHTML = floorHTML(newCmt, 0);
+                newFloorEl = tmp.firstElementChild;
+              }
+              if (!newFloorEl) return false;
+              const firstFl = listEl.querySelector('.floor');
+              if (firstFl) listEl.insertBefore(newFloorEl, firstFl);
+              else { const emp = listEl.querySelector('.empty'); if (emp) emp.remove(); listEl.appendChild(newFloorEl); }
+              try { bindFloors(listEl); } catch(e){}
+              return true;
+            } catch(e){ return false; }
+          };
+          if (!wasReply) insertNewTop();
+
+          /* V117/V118 · 发完评论保持当前排序刷新；索延迟时重试；刷新后没带上就把乐观插入的补回 */
           try {
             const sb = document.querySelector('#postPanel .cm-sorts');
             const curBtn = sb ? sb.querySelector('button.on') : null;
             const firstBtn = sb ? sb.querySelector('button') : null;
             const curKey = curBtn ? (curBtn.dataset.sort || '') : '';
             const firstKey = firstBtn ? (firstBtn.dataset.sort || '') : '';
+            const clearSortCache = () => { try { Object.keys(window.__cmSortCache || {}).forEach(k => { if (k.indexOf(String(lid) + '|') === 0) delete window.__cmSortCache[k]; }); } catch(e){} };
+            const hasNew = () => {
+              if (!newCid) return true;
+              try { return !!document.querySelector('#postPanel #floorList .floor[data-cid="' + newCid + '"]') || !!document.querySelector('#postPanel .sub-row[data-scid="' + newCid + '"]'); } catch(e){ return false; }
+            };
             if (curBtn && curKey && curKey !== firstKey) {
-              try {
-                Object.keys(window.__cmSortCache || {}).forEach(k => {
-                  if (k.indexOf(String(lid) + '|') === 0) delete window.__cmSortCache[k];
-                });
-              } catch(e){}
-              /* 小黑盒 link/tree 偶尔要 0.3~1s 才把新评论放进列表 → 稍等再拉；若第一轮还没出现，最多重试 2 次 */
-              let newCid = '';
-              try { newCid = String((((r.result || {}).comment || {}).comment || [])[0] ? ((((r.result || {}).comment || {}).comment || [])[0] || {}).commentid || '' : ''); } catch(e){}
+              clearSortCache();
               await new Promise(res => setTimeout(res, 500));
               for (let attempt = 0; attempt < 3; attempt++) {
                 if (attempt) await new Promise(res => setTimeout(res, 1200));
-                try {
-                  Object.keys(window.__cmSortCache || {}).forEach(k2 => { if (k2.indexOf(String(lid) + '|') === 0) delete window.__cmSortCache[k2]; });
-                } catch(e){}
+                clearSortCache();
                 curBtn.classList.remove('on');
                 if (typeof curBtn.onclick === 'function') await curBtn.onclick(); else curBtn.click();
-                if (!newCid) break;
-                let hit = false;
-                try { hit = !!document.querySelector('#postPanel #floorList .floor[data-cid="' + newCid + '"]') || !!document.querySelector('#postPanel .sub-row[data-scid="' + newCid + '"]'); } catch(e){}
-                if (hit) break;
+                if (hasNew()) break;
               }
             } else {
               await new Promise(res => setTimeout(res, 400));
               await openPost(lid, fromEl, { quiet: true });
             }
-          } catch(e) { try { await openPost(lid, fromEl, { quiet: true }); } catch(_){} }
+            if (newCid && !hasNew()) insertNewTop();
+          } catch(e) { try { await openPost(lid, fromEl, { quiet: true }); } catch(_){} if (newCid && !hasNew()) insertNewTop(); }
         } else toast(r.msg || '发送失败');
       } catch (e) { toast('发送失败'); }
       cmSend.disabled = false;
@@ -2930,15 +2948,36 @@ async function openPost(id, fromEl, opts){
         listEl.innerHTML = '<div class="spinner"></div>';
         const lid = String(L.linkid || L.link_id || '');
         const key = btn.dataset.sort || '';
+        /* V118 · 点「热门」= 回到默认列表（/api/post 的 link/tree 全量分页 + 滚动加载）。
+           不再用 /api/hotcmt —— 那个接口只给十几条「精选热评」、没有下一页，
+           所以之前切回热门会缺评论、下滑也加载不出更多。 */
+        if (key === 'hot') {
+          try { await openPost(lid, null, { quiet: true }); } catch(e){ try { openPost(lid); } catch(_){} }
+          return;
+        }
         try {
           let fs = [];
           let totalNum2 = Number(meta.total_floor_num || 0);
           if (key === 'hot') {
-            const d = await get('/api/hotcmt?link_id=' + encodeURIComponent(lid));
-            fs = arr(d.floors);
-            const num = inner.querySelector('.cm-num');
-            if (num && d.num) num.textContent = d.num;
-            if (d.num) totalNum2 = Number(d.num) || totalNum2;
+            /* V118 · 热门也要翻页拉完（原来只取第 1 页 → 切回热门只剩一部分、下滑也加载不出更多） */
+            const allHot = [], hotIds = new Set();
+            let moreH = true;
+            for (let pg = 1; pg <= 30 && moreH; pg++) {
+              const dd = await get('/api/hotcmt?link_id=' + encodeURIComponent(lid) + '&page=' + pg);
+              const lh = arr(dd.floors);
+              let addedH = 0;
+              lh.forEach(ff => {
+                const id0 = String(ff.commentid || ff.floor_num || '');
+                if (id0 && !hotIds.has(id0)) { hotIds.add(id0); allHot.push(ff); addedH++; }
+              });
+              if (pg === 1) {
+                const num = inner.querySelector('.cm-num');
+                if (num && dd.num) num.textContent = dd.num;
+                if (dd.num) totalNum2 = Number(dd.num) || totalNum2;
+              }
+              moreH = !!dd.has_more && lh.length > 0 && addedH > 0;
+            }
+            fs = allHot;
           } else {
             /* 正序/倒序：并发拉全部分页（每页 50，4 路并发）+ 30s 缓存，再本地全局排序 */
             fs = await fetchAllFloors(lid, key, totalNum2 || Number(meta.total_floor_num || 0), Number(d.total_page || meta.total_page || 0));
