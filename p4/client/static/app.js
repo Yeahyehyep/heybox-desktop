@@ -3062,10 +3062,45 @@ function cmInsert(inp, node, after){
   } catch(e){}
 }
 /* 评论正文里 @昵称 上色（只处理标签外的文本） */
+/* V111 · @ 上色：只染「@+认识的名字」。
+   小黑盒服务端会把 \u200b / \u2060 这类零宽分隔符直接剥掉（实测存回来的文本没有），
+   所以靠分隔符断句行不通 → 记住我们 @ 过的昵称（好友列表 / 搜索结果 / 选中过的人），
+   正文里遇到 @ 先按已知昵称最长匹配，匹配到就只染到名字结尾；否则才退回通用 24 字规则。 */
+window.__atNames = window.__atNames || (() => {
+  try { const a = JSON.parse(localStorage.getItem('hb_at_names') || '[]'); return new Set(Array.isArray(a) ? a : []); }
+  catch(e){ return new Set(); }
+})();
+window.addAtName = function(n){
+  try {
+    n = String(n || '').replace(/^@/, '').trim();
+    if (!n) return;
+    window.__atNames.add(n);
+    localStorage.setItem('hb_at_names', JSON.stringify(Array.from(window.__atNames).slice(-500)));
+  } catch(e){}
+};
 function atColor(html){
   if (!html || html.indexOf('@') < 0) return html;
-  return String(html).split(/(<[^>]*>)/g).map(seg => seg.charAt(0) === '<' ? seg :
-    seg.replace(/@[\u4e00-\u9fa5A-Za-z0-9_\-]{1,24}/g, m => '<span class="cm-mention">' + m + '</span>')).join('');
+  let names = [];
+  try { names = Array.from(window.__atNames || []).filter(Boolean).sort((x, y) => y.length - x.length); } catch(e){}
+  const decorate = (seg) => {
+    let out = '', i = 0;
+    while (i < seg.length){
+      const ch = seg[i];
+      if (ch === '@'){
+        const rest = seg.slice(i + 1);
+        let hit = '';
+        for (const nm of names){ if (nm && rest.indexOf(nm) === 0){ hit = nm; break; } }
+        if (!hit){
+          const mm = rest.match(/^[\u4e00-\u9fa5A-Za-z0-9_\-]{1,24}/);
+          if (mm) hit = mm[0];
+        }
+        if (hit){ out += '<span class="cm-mention">@' + hit + '</span>'; i += 1 + hit.length; continue; }
+      }
+      out += ch; i++;
+    }
+    return out;
+  };
+  return String(html).split(/(<[^>]*>)/g).map(seg => seg.charAt(0) === '<' ? seg : decorate(seg)).join('');
 }
 window.cmText = cmText; window.cmInsert = cmInsert;
 
@@ -3394,6 +3429,7 @@ function bindMentionPicker(root){
     const q = pop.querySelector('.at-q');
     const list = pop.querySelector('.at-list');
     const draw = (arr) => {
+      arr.forEach(u => { try { window.addAtName(u.username); }catch(e){} });
       if (!arr.length){ list.innerHTML = '<div class="at-empty">没有找到用户</div>'; return; }
       list.innerHTML = arr.map(u => '<button type="button" class="at-item" data-name="' + esc(u.username) + '">' +
         (u.avatar || u.avartar ? '<img src="' + imgU(u.avatar || u.avartar) + '" alt="" onerror="imgFallback(this)">' : '') +
@@ -3402,6 +3438,7 @@ function bindMentionPicker(root){
         el2.onclick = (ev) => {
           ev.preventDefault(); ev.stopPropagation();
           const name = el2.dataset.name || '';
+          try { window.addAtName(name); }catch(e){}
           const node = document.createElement('span');
           node.className = 'cm-at';
           node.setAttribute('contenteditable', 'false');

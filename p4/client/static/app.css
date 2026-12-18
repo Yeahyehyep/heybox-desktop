@@ -20184,3 +20184,70 @@ html.v2[data-theme] #postPanel .cm-confirm-cancel{
 html.v2[data-theme] #postPanel .cm-confirm-cancel:hover{ background: var(--surface-3) !important; color: var(--text) !important; }
 html.v2[data-theme] #postPanel .cm-confirm-ok{ background: #e0613a !important; color: #fff !important; }
 html.v2[data-theme] #postPanel .cm-confirm-ok:hover{ background: #e9744f !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V111 · 楼中楼正文颜色 = 楼主评论正文色；删除按钮列对齐；删除确认卡片重做
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .st{
+  color: var(--text) !important;
+}
+/* 楼中楼在 .sub-wrap 里左右缩进 12px(+1 border) → 删除按钮右边缘比楼层头部的删除靠左 13px；
+   给楼层顶部的删除加 13px 右边距，两列删除按钮右边缘/视觉中心对齐（实测均 477px） */
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .cm-del{
+  margin-right: 13px !important;
+}
+/* 删除确认卡片重做：柔和红、层次阴影、大圆角、微渐变按钮 */
+html.v2[data-theme] #postPanel .cm-confirm-mask{
+  background: rgba(8,12,20,.42) !important;
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+}
+html.v2[data-theme] #postPanel .cm-confirm{
+  width: 236px !important; max-width: 84% !important;
+  border-radius: 20px !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 90%, #fff 10%), var(--surface)) !important;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent) !important;
+  box-shadow: 0 22px 64px rgba(0,0,0,.42), 0 2px 8px rgba(0,0,0,.22) !important;
+  padding: 18px 16px 14px !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-ic{
+  width: 40px !important; height: 40px !important;
+  margin: 0 auto 10px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 30%, rgba(255,120,110,.24), rgba(255,90,90,.12) 70%) !important;
+  color: #ff5b52 !important;
+  box-shadow: inset 0 0 0 1px rgba(255,90,90,.18);
+}
+html.v2[data-theme] #postPanel .cm-confirm-ic svg{ width: 18px !important; height: 18px !important; }
+html.v2[data-theme] #postPanel .cm-confirm-t{
+  font-size: 14px !important; font-weight: 700 !important; letter-spacing: .2px;
+  color: var(--text) !important; margin-bottom: 5px !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-m{
+  font-size: 11.5px !important; color: var(--text-3) !important; line-height: 1.6 !important;
+  margin-bottom: 14px !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-btns{ gap: 9px !important; }
+html.v2[data-theme] #postPanel .cm-confirm-btns button{
+  height: 32px !important; border-radius: 10px !important; font-size: 12px !important; font-weight: 600 !important;
+  transition: filter .14s ease, transform .12s ease, background .14s ease, border-color .14s ease;
+}
+html.v2[data-theme] #postPanel .cm-confirm-btns button:active{ transform: scale(.97); }
+html.v2[data-theme] #postPanel .cm-confirm-cancel{
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent) !important;
+  color: var(--text-2) !important;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent) !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-cancel:hover{ background: var(--surface-3) !important; color: var(--text) !important; }
+html.v2[data-theme] #postPanel .cm-confirm-ok{
+  background: linear-gradient(135deg, #ff6f63 0%, #e8484d 100%) !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: 0 8px 20px rgba(232,72,77,.38), inset 0 1px 0 rgba(255,255,255,.22) !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-ok:hover{ filter: brightness(1.08); }
+html[data-theme="light"] #postPanel .cm-confirm{
+  background: linear-gradient(180deg, #ffffff 0%, #f7f9fd 100%) !important;
+  border-color: rgba(15,23,32,.08) !important;
+  box-shadow: 0 24px 64px rgba(15,23,32,.22), 0 3px 10px rgba(15,23,32,.08) !important;
+}
