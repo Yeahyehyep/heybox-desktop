@@ -20138,3 +20138,49 @@ html.v2[data-theme] #postPanel .cm-del:hover{
   color: #e0613a !important; border-color: color-mix(in srgb, #e0613a 55%, transparent) !important;
   background: color-mix(in srgb, #e0613a 10%, transparent) !important;
 }
+
+
+/* V109 · 删除评论确认：评论区中心的小弹窗（替代浏览器原生 confirm） */
+html.v2[data-theme] #postPanel .cm-confirm-mask{
+  position: absolute; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.38);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  opacity: 0; transition: opacity .16s ease;
+}
+html.v2[data-theme] #postPanel .cm-confirm-mask.show{ opacity: 1; }
+html.v2[data-theme] #postPanel .cm-confirm{
+  width: 232px; max-width: 82%;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  box-shadow: 0 18px 50px rgba(0,0,0,.42);
+  padding: 16px 14px 12px;
+  text-align: center;
+  box-sizing: border-box;
+  transform: translateY(6px) scale(.96);
+  transition: transform .18s cubic-bezier(.2,.8,.3,1);
+}
+html.v2[data-theme] #postPanel .cm-confirm-mask.show .cm-confirm{ transform: none; }
+html.v2[data-theme] #postPanel .cm-confirm-ic{
+  width: 34px; height: 34px; border-radius: 50%;
+  margin: 0 auto 8px; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, #e0613a 14%, transparent); color: #e0613a;
+}
+html.v2[data-theme] #postPanel .cm-confirm-t{ font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+html.v2[data-theme] #postPanel .cm-confirm-m{ font-size: 11px; color: var(--text-3); line-height: 1.5; margin-bottom: 12px; }
+html.v2[data-theme] #postPanel .cm-confirm-btns{ display: flex; gap: 8px; justify-content: center; }
+html.v2[data-theme] #postPanel .cm-confirm-btns button{
+  flex: 1 !important; height: 30px !important; border-radius: 9px !important;
+  font-size: 12px !important; font-weight: 600 !important; cursor: pointer;
+  border: 1px solid transparent !important; padding: 0 !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  line-height: 1 !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-cancel{
+  background: var(--surface-2) !important; color: var(--text-2) !important;
+  border-color: var(--line-soft) !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-cancel:hover{ background: var(--surface-3) !important; color: var(--text) !important; }
+html.v2[data-theme] #postPanel .cm-confirm-ok{ background: #e0613a !important; color: #fff !important; }
+html.v2[data-theme] #postPanel .cm-confirm-ok:hover{ background: #e9744f !important; }

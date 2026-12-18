@@ -3034,7 +3034,7 @@ function cmText(el){
       else if (c.nodeType === 1){
         if (c.classList && c.classList.contains('cm-em')) out += (c.getAttribute('data-code') || '');
         else if (c.tagName === 'BR') out += '\n';
-        else if (c.classList && c.classList.contains('cm-at')) out += c.textContent;
+        else if (c.classList && c.classList.contains('cm-at')) out += c.textContent + '\u200b';
         else if (c.classList && c.classList.contains('cm-cy-tag')) { /* CY 图标标记：不算正文 */ }
         else walk(c);
       }
@@ -3140,7 +3140,6 @@ function floorHTML(f,i=0){
         ${(()=>{const lv=(u.level_info&&u.level_info.level)||u.level||0;return lv?(levelBadge(lv)||`<span class="lv-bar lv-anim lv-low" style="background-image:url(/static/icon/level/lv_10_10.png);--lv-speed:7s"><b>Lv.${esc(String(lv))}</b></span>`):''})()}
         <span class="pos">${ts(f.create_at)}${f.ip_location?' '+esc(f.ip_location):''}</span>
         <span class="like${Number(f.is_support) === 1 ? ' on' : ''}" data-cid="${esc(String(f.commentid || ''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${f.up||0}</b></span>
-        <span class="cm-reply-btn" data-cid="${esc(String(f.commentid || ''))}" data-name="${esc(u.username||'')}" title="回复">回复</span>
         ${(u && u.userid && me.uid && String(u.userid) === String(me.uid)) ? '<span class="cm-del" data-cid="' + esc(String(f.commentid || '')) + '" title="删除这条评论">删除</span>' : ''}
       </div>
       <div class="floor-text">${Number(f.is_cy) === 1 ? '<img class="cy-badge" src="/static/icon/official_cy_badge.png" alt="Cy" title="插眼" loading="lazy">' : ''}${richText(f.text)||esc(f.text||'')}</div>
@@ -3188,7 +3187,6 @@ function subHTML(s){
       (s.is_link_owner ? '<span class="sub-me">楼主</span>' : '') +
       (ru.username ? `<span class="rt">回复 <b data-user="${ru.userid||''}">${esc(ru.username)}</b></span>` : '') +
       `<span class="stm">${ts(s.create_at)}${s.ip_location?' '+esc(s.ip_location):''}</span>` +
-      `<span class="cm-reply-btn" data-cid="${esc(String(s.commentid||''))}" data-name="${esc(u.username||'')}" title="回复">回复</span>` +
       (String(u.userid||'') && me.uid && String(u.userid) === String(me.uid||'') ? `<span class="cm-del" data-cid="${esc(String(s.commentid||''))}" title="删除这条回复">删除</span>` : '') +
     `</div>` +
     `<div class="st">${Number(s.is_cy) === 1 ? '<img class="cy-badge" src="/static/icon/official_cy_badge.png" alt="Cy" title="插眼" loading="lazy">' : ''}${richText(s.text)||esc(s.text||'')}</div>` +
@@ -3433,6 +3431,31 @@ function bindMentionPicker(root){
 }
 window.bindMentionPicker = bindMentionPicker;
 
+/* V109 · 删除确认：评论区中心的小弹窗（替代浏览器原生 confirm 大框） */
+function cmConfirm(msg){
+  return new Promise(resolve => {
+    const side = document.querySelector('#postPanel .post-side') || document.querySelector('#postPanel') || document.body;
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-confirm-mask';
+    wrap.innerHTML = '<div class="cm-confirm" role="dialog" aria-modal="true">' +
+      '<div class="cm-confirm-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></div>' +
+      '<div class="cm-confirm-t">删除评论</div>' +
+      '<div class="cm-confirm-m">' + esc(msg || '确定要删除这条评论吗？') + '</div>' +
+      '<div class="cm-confirm-btns"><button type="button" class="cm-confirm-cancel">取消</button><button type="button" class="cm-confirm-ok">删除</button></div>' +
+    '</div>';
+    side.appendChild(wrap);
+    const done = (v) => { try { wrap.remove(); } catch(e){} resolve(v); };
+    wrap.querySelector('.cm-confirm-cancel').onclick = (e) => { e.preventDefault(); e.stopPropagation(); done(false); };
+    wrap.querySelector('.cm-confirm-ok').onclick = (e) => { e.preventDefault(); e.stopPropagation(); done(true); };
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) done(false); });
+    document.addEventListener('keydown', function onKey(ev){
+      if (ev.key === 'Escape'){ try{ document.removeEventListener('keydown', onKey); }catch(e){} done(false); }
+    });
+    requestAnimationFrame(() => { try{ wrap.classList.add('show'); }catch(e){} });
+  });
+}
+window.cmConfirm = cmConfirm;
+
 /* V104 · 回复目标：点评论/「回复」→ 输入框上方显示「回复 @xx ×」，发送时带上 replyid/rootid */
 function setReplyTarget(cid, name, rootid){
   if (!cid){
@@ -3488,7 +3511,10 @@ function bindFloorDelete(root){
       const cid = el.dataset.cid;
       if (!cid || el.dataset.busy === '1') return;
       el.dataset.busy = '1';
-      if (!window.confirm('确定要删除这条评论吗？')){ delete el.dataset.busy; return; }
+      let okDel = true;
+      if (window.cmConfirm) okDel = await window.cmConfirm('删除后不可恢复，确定要删除这条评论吗？');
+      else if (!window.confirm('确定要删除这条评论吗？')) okDel = false;
+      if (!okDel){ delete el.dataset.busy; return; }
       try{
         const r = await get('/api/delcomment?commentid=' + encodeURIComponent(cid));
         if (r.ok){
