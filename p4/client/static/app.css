@@ -19937,3 +19937,19 @@ html.v2[data-theme] #postPanel .cm-toolbar .cm-cy2 img{
 html.v2[data-theme] #postPanel .cm-toolbar .cm-cy2.on img{
   box-shadow: 0 0 0 2px var(--accent-2);
 }
+
+
+/* V100 · Cy：工具栏按钮保持文字「Cy」；点一下插入的是官方 CY 图标芯片（ imagem ） */
+html.v2[data-theme] #postPanel .cm-cy-tag{
+  background: transparent !important;
+  padding: 0 !important;
+  height: auto !important;
+  display: inline-flex; align-items: center;
+  vertical-align: middle; margin: 0 2px;
+}
+html.v2[data-theme] #postPanel .cm-cy-tag img{
+  width: 20px !important; height: 20px !important;
+  display: block; border-radius: 5px; object-fit: contain;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-2) 35%, transparent);
+}
