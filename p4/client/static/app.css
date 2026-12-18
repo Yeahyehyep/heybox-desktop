@@ -19203,3 +19203,44 @@ html.v2[data-theme] .post-side-scroll > .floor .floor-top .like.anim b{
   animation: v65-bump .34s ease-out !important;
   display: inline-block;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V82 · 去掉点赞/收藏/评论的光环（v65-ring ::after）——保留图标弹跳和数字 bump
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-card .pc-foot > span.anim > i::after,
+html.v2[data-theme] .cm-head .post-foot .pf-btn.anim > i::after,
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like.anim > i::after{
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V82 · 评论区徽章/等级牌/名称「视觉中心」对齐
+        实测（1400 截图）：名称墨迹中心 178.0，楼主牌 177.5、认证盾牌 177.0、
+        等级牌 177.5、时间 178.0 —— 徽章类整体偏高 0.5~1px。
+        按测量值给徽章各自补下移，统一到 178；楼中楼的「楼主」小牌同理，
+        原来是 vertical-align:1px（inline 基线对齐，偏高更明显）→ 改 middle。
+   ═══════════════════════════════════════════════════════════════ */
+html[data-theme] .post-side-scroll > .floor .floor-top .me{ transform: translateY(.5px); }
+html[data-theme] .post-side-scroll > .floor .floor-top .fl-cert{ transform: translateY(1px); }
+html[data-theme] .post-side-scroll > .floor .floor-top .lv-bar{ transform: translateY(.5px); }
+
+html[data-theme] .sub-row .sub-me{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  height: 16px !important; padding: 0 5px !important;
+  line-height: 1 !important; font-size: 9px !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+  transform: translateY(.5px);
+}
+
+
+/* V82 · 中文昵称（CJK）墨迹中心比徽章高 ~1-1.5px：把昵称往下补 1px 到徽章/时间同一条视觉中线 */
+html[data-theme] .post-side-scroll > .floor .floor-top .name{
+  display: inline-block !important;
+  transform: translateY(1px);
+}
+/* V82 · name nudge */
