@@ -20093,3 +20093,13 @@ html.v2[data-theme] #postPanel .cm-reply .cm-reply-x::after{
 }
 html.v2[data-theme] #postPanel .cm-reply .cm-reply-x::before{ transform: translate(-50%,-50%) rotate(45deg); }
 html.v2[data-theme] #postPanel .cm-reply .cm-reply-x::after{ transform: translate(-50%,-50%) rotate(-45deg); }
+
+
+/* V107 · 评论输入框里的 CY 芯片图标：按主题换（浅色主题反色成白底深字版，深色/glass 用原图深底白字） */
+html[data-theme="light"] .cm-cy-tag img{
+  filter: invert(1) hue-rotate(180deg) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-3) 35%, transparent);
+}
+html:not([data-theme="light"]) .cm-cy-tag img{
+  filter: none !important;
+}
