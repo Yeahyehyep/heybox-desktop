@@ -2208,6 +2208,7 @@ async function openPost(id, fromEl, opts){
   }
   window.__curView = { type: 'post', id: String(id) };
   window.__curPostId = String(id);
+  window.__replyTo = null;
   /* 转场起点：让放大动画从被点击的那张卡片位置长出来（小红书那种观感） */
   if (fromEl && fromEl.getBoundingClientRect){
     const r = fromEl.getBoundingClientRect();
@@ -2385,6 +2386,7 @@ async function openPost(id, fromEl, opts){
           </div>
           <div class="cm-box">
             <div class="cm-composer">
+              <div class="cm-reply" id="cmReply" hidden></div>
               <div class="cm-pending" id="cmPending" hidden></div>
               <div id="cmInput" class="cm-editor" contenteditable="true" role="textbox" aria-multiline="true" data-ph="说点什么…" spellcheck="false"></div>
               <div class="cm-divider"></div>
@@ -2799,9 +2801,15 @@ async function openPost(id, fromEl, opts){
         let cu = '/api/comment?linkid=' + encodeURIComponent(lid) +
                  '&text=' + encodeURIComponent(text) + (isCy ? '&is_cy=1' : '');
         if (imgs.length) cu += '&imgs=' + encodeURIComponent(imgs.join(';'));
+        /* 回复某条评论/楼中楼：reply_id=被回复的评论 id，root_id=所在楼层的根评论 id */
+        if (window.__replyTo && window.__replyTo.cid){
+          cu += '&replyid=' + encodeURIComponent(window.__replyTo.cid) +
+                '&rootid=' + encodeURIComponent(window.__replyTo.rootid || window.__replyTo.cid);
+        }
         const r = await get(cu);
         if (r.ok) {
           toast('已发送');
+          try { setReplyTarget(null); } catch(_){}
           cmInput.innerHTML = '';
           if (window.__cmPending) window.__cmPending().length = 0;
           openPost(lid, fromEl, { quiet: true });   /* 静默重载：不闪加载骨架/不再播面板动画 */
@@ -3123,6 +3131,8 @@ function floorHTML(f,i=0){
         ${(()=>{const lv=(u.level_info&&u.level_info.level)||u.level||0;return lv?(levelBadge(lv)||`<span class="lv-bar lv-anim lv-low" style="background-image:url(/static/icon/level/lv_10_10.png);--lv-speed:7s"><b>Lv.${esc(String(lv))}</b></span>`):''})()}
         <span class="pos">${ts(f.create_at)}${f.ip_location?' '+esc(f.ip_location):''}</span>
         <span class="like${Number(f.is_support) === 1 ? ' on' : ''}" data-cid="${esc(String(f.commentid || ''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${f.up||0}</b></span>
+        <span class="dislike" data-cid="${esc(String(f.commentid || ''))}" title="差评"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg></span>
+        <span class="cm-reply-btn" data-cid="${esc(String(f.commentid || ''))}" data-name="${esc(u.username||'')}" title="回复">回复</span>
         ${(u && u.userid && me.uid && String(u.userid) === String(me.uid)) ? '<span class="cm-del" data-cid="' + esc(String(f.commentid || '')) + '" title="删除这条评论">删除</span>' : ''}
       </div>
       <div class="floor-text">${richText(f.text)||esc(f.text||'')}</div>
@@ -3170,6 +3180,7 @@ function subHTML(s){
       (s.is_link_owner ? '<span class="sub-me">楼主</span>' : '') +
       (ru.username ? `<span class="rt">回复 <b data-user="${ru.userid||''}">${esc(ru.username)}</b></span>` : '') +
       `<span class="stm">${ts(s.create_at)}${s.ip_location?' '+esc(s.ip_location):''}</span>` +
+      `<span class="cm-reply-btn" data-cid="${esc(String(s.commentid||''))}" data-name="${esc(u.username||'')}" title="回复">回复</span>` +
       (String(u.userid||'') && me.uid && String(u.userid) === String(me.uid||'') ? `<span class="cm-del" data-cid="${esc(String(s.commentid||''))}" title="删除这条回复">删除</span>` : '') +
     `</div>` +
     `<div class="st">${richText(s.text)||esc(s.text||'')}</div>` +
@@ -3180,6 +3191,8 @@ function bindFloors(root){
   bindCmImgs(root);
   try{ bindFloorDelete(root); }catch(e){}
   try{ bindSubDelete(root); }catch(e){}
+  try{ bindFloorReply(root); }catch(e){}
+  try{ bindFloorDislikes(root); }catch(e){}
   root.querySelectorAll('[data-sub]').forEach(b=>{
     let expanded = false, box = null;
     const total = Number(b.dataset.total || 0);
@@ -3412,6 +3425,72 @@ function bindMentionPicker(root){
   });
 }
 window.bindMentionPicker = bindMentionPicker;
+
+/* V104 · 回复目标：点评论/「回复」→ 输入框上方显示「回复 @xx ×」，发送时带上 replyid/rootid */
+function setReplyTarget(cid, name, rootid){
+  if (!cid){
+    window.__replyTo = null;
+  } else {
+    window.__replyTo = { cid: String(cid), rootid: String(rootid || cid), name: name || '' };
+  }
+  const box = document.querySelector('#postPanel #cmReply');
+  if (!box) return;
+  if (!window.__replyTo){ box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = '正在回复 <b>@' + esc(window.__replyTo.name) + '</b><button type="button" class="cm-reply-x" title="取消回复">×</button>';
+  const x = box.querySelector('.cm-reply-x');
+  if (x) x.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); setReplyTarget(null); };
+  try { const inp = document.querySelector('#postPanel #cmInput'); if (inp) inp.focus(); } catch(e){}
+}
+window.setReplyTarget = setReplyTarget;
+
+function bindFloorReply(root){
+  root.querySelectorAll('.cm-reply-btn').forEach(el => {
+    if (el.dataset.bound === '1') return;
+    el.dataset.bound = '1';
+    el.onclick = (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const fl = el.closest('.floor');
+      setReplyTarget(el.dataset.cid, el.dataset.name || '', fl ? fl.dataset.cid : '');
+    };
+  });
+  /* 点评论正文也能回复（别抢图片/链接/按钮） */
+  root.querySelectorAll('.floor-text, .sub-row .st').forEach(el => {
+    if (el.dataset.rbound === '1') return;
+    el.dataset.rbound = '1';
+    el.onclick = (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest('a,img,button,.cm-reply-btn')) return;
+      const fl = el.closest('.floor'); if (!fl) return;
+      const isSub = !!el.closest('.sub-row');
+      let cid = fl.dataset.cid, nm = '';
+      if (isSub){ const sr = el.closest('.sub-row'); if (sr && sr.dataset.scid) cid = sr.dataset.scid; const wh = el.closest('.sr-head') && el.closest('.sr-head').querySelector('.who'); nm = wh ? wh.textContent : ''; }
+      else { const nmEl = fl.querySelector('.floor-top .name'); nm = nmEl ? nmEl.textContent : ''; }
+      setReplyTarget(cid, nm || '', fl.dataset.cid);
+    };
+  });
+}
+
+/* V104 · 评论「差评」（点踩）：/api/support stype=2；再点取消 stype=0。图标随浅/深色主题不同 */
+function bindFloorDislikes(root){
+  root.querySelectorAll('.floor-top .dislike').forEach(el => {
+    if (el.dataset.bound === '1') return;
+    el.dataset.bound = '1';
+    el.onclick = async (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const cid = el.dataset.cid; if (!cid || el.dataset.busy === '1') return;
+      el.dataset.busy = '1';
+      const on = el.classList.toggle('on');
+      try { if (typeof playPop === 'function') playPop(el); } catch(e){}
+      try {
+        const r = await get('/api/support?commentid=' + encodeURIComponent(cid) + '&stype=' + (on ? '2' : '0'));
+        if (!r.ok){ el.classList.toggle('on', !on); toast(r.msg || '操作失败'); }
+        else toast(on ? '已差评' : '已取消差评');
+      } catch(e){ el.classList.toggle('on', !on); toast('操作失败'); }
+      delete el.dataset.busy;
+    };
+  });
+}
+window.bindFloorDislikes = bindFloorDislikes;
 
 /* V96 · 删除自己的评论/回复（小黑盒 /bbs/app/comment/delete，comment_id） */
 function bindFloorDelete(root){

@@ -19974,3 +19974,52 @@ html.v2[data-theme] #postPanel .cm-cy-tag img{
 .pc-video video::-webkit-media-controls-panel{
   background: transparent !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V104 · 评论「差评」按钮 + 回复
+     · 差评(点踩)紧跟点赞：图标随主题不同 —— 浅色主题实心、深色/glass 主题描边
+     · 「回复」文字按钮 + 点评论正文也可回复
+     · 输入框上方的回复提示条 .cm-reply（显示 正在回复 @xx + × 取消）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .dislike{
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 6px; cursor: pointer; flex: none;
+  color: var(--text-3); opacity: .85;
+  transition: color .13s, opacity .13s, transform .12s;
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .dislike svg{ display: block; }
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .dislike:hover{
+  background: transparent !important; opacity: 1; color: var(--text-2); transform: scale(1.08);
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .dislike.on{
+  color: #e0613a !important; opacity: 1;
+}
+/* 浅色主题：实心；深色/glass：描边 */
+html[data-theme="light"] .post-side-scroll > .floor .floor-top .dislike svg{ fill: currentColor; stroke: none; }
+html:not([data-theme="light"]) .post-side-scroll > .floor .floor-top .dislike svg{ fill: none; stroke: currentColor; }
+html.v2[data-theme] .post-side-scroll > .floor .cm-reply-btn{
+  flex: none; font-size: 10px; color: var(--text-3); cursor: pointer;
+  margin-left: 2px; padding: 1px 5px; border-radius: 5px; opacity: .85;
+  transition: color .13s, background .13s, opacity .13s;
+}
+html.v2[data-theme] .post-side-scroll > .floor .cm-reply-btn:hover{
+  color: var(--accent-2); background: var(--surface-3); opacity: 1;
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-text,
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .st{ cursor: pointer; }
+html.v2[data-theme] #postPanel .cm-reply{
+  display: flex; align-items: center; gap: 4px;
+  font-size: 11px; color: var(--text-3);
+  padding: 2px 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html.v2[data-theme] #postPanel .cm-reply[hidden]{ display: none !important; }
+html.v2[data-theme] #postPanel .cm-reply b{ color: var(--accent-2); font-weight: 600; }
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x{
+  width: 18px !important; height: 18px !important; min-width: 18px !important;
+  padding: 0 !important; border: 0 !important; background: transparent !important;
+  color: var(--text-3) !important; cursor: pointer; font-size: 13px !important; line-height: 1 !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  border-radius: 50% !important; flex: none !important;
+}
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x:hover{ background: var(--surface-3) !important; color: var(--text) !important; }
