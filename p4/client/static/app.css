@@ -19080,3 +19080,78 @@ html.v2[data-theme] .cm-head .post-foot .pf-btn.anim > span{
   animation: v65-bump .34s ease-out !important;
   display: inline-block;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V80 · 评论区
+     ① 热门/正序/倒序 分段按钮：选中块改成滑动胶囊（cm-thumb），
+        来回切换时滑块平移过去（iOS 分段控件那种），按钮自身背景透明。
+     ② 评论楼顶行（昵称 / 楼主牌 / 认证徽章 / 等级牌 / 时间）：原来是
+        align-items:baseline，各种徽章高度不同 → 上下不齐；改 center 并统一高度。
+     ③ 楼顶右上角点赞：图标与数字在 flex 里居中后微调数字基线。
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .cm-head .cm-sorts{ position: relative; }
+html.v2[data-theme] .cm-head .cm-sorts .cm-thumb{
+  position: absolute; left: 0; top: 0; z-index: 0;
+  pointer-events: none;
+  border-radius: 5px;
+  background: var(--canvas);
+  box-shadow: 0 1px 2px rgba(0,0,0,.25);
+  opacity: 0;
+}
+html.v2[data-theme="light"] .cm-head .cm-sorts .cm-thumb{
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.08);
+}
+html.v2[data-theme] .cm-head .cm-sorts .cm-thumb.go{
+  opacity: 1;
+  transition: transform .28s cubic-bezier(.22,1,.36,1),
+              width .28s cubic-bezier(.22,1,.36,1),
+              height .2s ease, opacity .12s ease;
+}
+html.v2[data-theme] .cm-head .cm-sorts button{
+  position: relative; z-index: 1;
+  background: transparent !important;
+  transition: color .16s ease !important;
+}
+html.v2[data-theme] .cm-head .cm-sorts button.on{
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+}
+
+html[data-theme] .post-side-scroll > .floor .floor-top{
+  align-items: center !important;
+  gap: 7px !important;
+}
+html[data-theme] .post-side-scroll > .floor .floor-top .name{
+  line-height: 1.2 !important;
+}
+html[data-theme] .post-side-scroll > .floor .floor-top .me{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  height: 16px !important; padding: 0 5px !important;
+  line-height: 1 !important; font-size: 9px !important; box-sizing: border-box !important;
+  margin: 0 !important;
+}
+html[data-theme] .post-side-scroll > .floor .floor-top .fl-cert{
+  width: 16px !important; height: 16px !important;
+  margin: 0 !important; vertical-align: middle !important;
+  flex: none;
+}
+html[data-theme] .post-side-scroll > .floor .floor-top .lv-bar{
+  vertical-align: middle !important;
+  margin: 0 !important;
+  flex: none;
+}
+html[data-theme] .post-side-scroll > .floor .floor-top .pos{
+  line-height: 1 !important;
+}
+html[data-theme] .post-side-scroll > .floor .floor-top .like{
+  display: inline-flex !important; align-items: center !important;
+  line-height: 1 !important;
+}
+html[data-theme] .post-side-scroll > .floor .floor-top .like b{
+  display: inline-block !important;
+  line-height: 1 !important;
+  transform: translateY(1px);
+}

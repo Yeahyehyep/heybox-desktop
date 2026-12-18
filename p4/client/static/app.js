@@ -2273,7 +2273,7 @@ async function openPost(id, fromEl){
           <div class="cm-head">
             ${sortsHtml}
             <div class="post-foot">
-              <button class="pf-btn pf-like" data-lid="${esc(String(L.linkid||L.link_id||''))}"><i class="hbi hbi-like">&#xE995;</i><span>${L.link_award_num||0}</span></button><button class="pf-btn pf-fav" data-lid="${esc(String(L.linkid||L.link_id||''))}"><i class="hbi hbi-star">&#xE9F2;</i><span>${L.favour_count||0}</span></button><span class="pf-btn pf-static"><i class="hbi hbi-comment">&#xE970;</i><span>${L.comment_num||totalCm}</span></span><button class="pf-btn pf-share" data-share="${esc(String(L.share_url||''))}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+              <button class="pf-btn pf-like${Number(L.is_award_link) === 1 ? ' on' : ''}" data-lid="${esc(String(L.linkid||L.link_id||''))}"><i class="hbi hbi-like">&#xE995;</i><span>${L.link_award_num||0}</span></button><button class="pf-btn pf-fav" data-lid="${esc(String(L.linkid||L.link_id||''))}"><i class="hbi hbi-star">&#xE9F2;</i><span>${L.favour_count||0}</span></button><span class="pf-btn pf-static"><i class="hbi hbi-comment">&#xE970;</i><span>${L.comment_num||totalCm}</span></span><button class="pf-btn pf-share" data-share="${esc(String(L.share_url||''))}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             </div>
           </div>
           <div class="post-side-scroll" id="floorList">${floors.map((f,i)=>floorHTML(f,i)).join('')||'<div class="empty">还没有评论</div>'}
@@ -2562,20 +2562,24 @@ async function openPost(id, fromEl){
     if (likeBtn) likeBtn.onclick = async () => {
       const lid = likeBtn.dataset.lid;
       if (!lid) return toast('拿不到帖子 id');
-      if (likeBtn.classList.contains('on')) return toast('已经点过啦');
+      if (likeBtn.dataset.busy === '1') return;
+      likeBtn.dataset.busy = '1';
+      const liked = likeBtn.classList.contains('on');
       /* 点下去就先播动画，别等接口 —— 之前放在 r.ok 分支里，
          网络慢或返回异常时用户完全看不到反馈。 */
       if (typeof playPop === 'function') playPop(likeBtn);
       likeBtn.disabled = true;
       try {
-        const r = await get('/api/award?linkid=' + encodeURIComponent(lid) + '&atype=1');
+        /* award_type: 1=点赞，0=取消点赞（实测：1→is_award_link=1，0→0 且数量回落） */
+        const r = await get('/api/award?linkid=' + encodeURIComponent(lid) + '&atype=' + (liked ? '0' : '1'));
         if (r.ok) {
-          likeBtn.classList.add('on');
+          likeBtn.classList.toggle('on', !liked);
           const sp = likeBtn.querySelector('span');
-          if (sp) sp.textContent = (Number(sp.textContent) || 0) + 1;
-          toast('已点赞');
-        } else toast(r.msg || '点赞失败');
-      } catch (e) { toast('点赞失败'); }
+          if (sp) sp.textContent = String(Math.max(0, (Number(sp.textContent) || 0) + (liked ? -1 : 1)));
+          toast(liked ? '已取消点赞' : '已点赞');
+        } else toast(r.msg || '操作失败');
+      } catch (e) { toast('操作失败'); }
+      delete likeBtn.dataset.busy;
       likeBtn.disabled = false;
     };
     /* 评论数：点了给同款反馈（首页卡片底栏的评论按钮有 pop 动效）并聚焦输入框 */
@@ -2619,18 +2623,22 @@ async function openPost(id, fromEl){
           e.stopPropagation();
           const cid = el.dataset.cid;
           if (!cid) return;
-          if (el.classList.contains('on')) return toast('已经赞过');
+          if (el.dataset.busy === '1') return;
+          el.dataset.busy = '1';
+          const on = el.classList.contains('on');
           /* 点下去立刻播动画，别等接口（接口慢或失败时用户也要有反馈） */
           if (typeof playPop === 'function') playPop(el);
           try {
-            const r = await get('/api/support?commentid=' + encodeURIComponent(cid) + '&stype=1');
+            /* support_type: 1=赞, 0=取消（社区实测：1→is_support=1，0→is_support=0） */
+            const r = await get('/api/support?commentid=' + encodeURIComponent(cid) + '&stype=' + (on ? '0' : '1'));
             if (r.ok) {
-              el.classList.add('on');
+              el.classList.toggle('on', !on);
               const n = Number((el.textContent || '').replace(/\D/g, '')) || 0;
-              el.innerHTML = '<i class="hbi hbi-like hbi-star-on">&#xE995;</i> ' + (n + 1);
-              toast('已赞');
-            } else toast(r.msg || '点赞失败');
-          } catch (e) { toast('点赞失败'); }
+              el.innerHTML = '<i class="hbi hbi-like' + (!on ? ' hbi-star-on' : '') + '">&#xE995;</i> <b>' + Math.max(0, n + (on ? -1 : 1)) + '</b>';
+              toast(on ? '已取消点赞' : '已赞');
+            } else toast(r.msg || (on ? '取消点赞失败' : '点赞失败'));
+          } catch (e) { toast(on ? '取消点赞失败' : '点赞失败'); }
+          delete el.dataset.busy;
         };
       });
     }
@@ -2639,10 +2647,32 @@ async function openPost(id, fromEl){
     /* 评论排序：热门走 comment/hot/comments（另一套数据），
        正序/倒序用 link/tree 的同一页由后端按 create_at 排 */
     const sortBox = inner.querySelector('.cm-sorts');
+    /* 排序选中块：一个胶囊滑块在「热门/正序/倒序」之间平滑滑过去（iOS 分段控件） */
+    let placeSortThumb = () => {};
+    if (sortBox){
+      const thumb = document.createElement('span');
+      thumb.className = 'cm-thumb';
+      thumb.setAttribute('aria-hidden', 'true');
+      sortBox.insertBefore(thumb, sortBox.firstChild);
+      const place = (init) => {
+        const cur = sortBox.querySelector('button.on') || sortBox.querySelector('button');
+        if (!cur) return;
+        const b = sortBox.getBoundingClientRect(), r = cur.getBoundingClientRect();
+        if (init) thumb.classList.remove('go');
+        thumb.style.width = r.width + 'px';
+        thumb.style.height = r.height + 'px';
+        thumb.style.transform = 'translate(' + (r.left - b.left) + 'px,' + (r.top - b.top) + 'px)';
+        if (init) requestAnimationFrame(() => { try{ thumb.classList.add('go'); }catch(_){} });
+      };
+      place(true);
+      placeSortThumb = () => place(false);
+      window.addEventListener('resize', () => place(false));
+    }
     if (sortBox) sortBox.querySelectorAll('button').forEach(btn => {
       btn.onclick = async () => {
         if (btn.classList.contains('on')) return;
         sortBox.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+        try{ placeSortThumb(); }catch(_){}
         const listEl = inner.querySelector('#floorList');
         if (!listEl) return;
         listEl.innerHTML = '<div class="spinner"></div>';
@@ -2791,7 +2821,7 @@ function floorHTML(f,i=0){
         })()}
         ${(()=>{const lv=(u.level_info&&u.level_info.level)||u.level||0;return lv?(levelBadge(lv)||`<span class="lv-bar lv-anim lv-low" style="background-image:url(/static/icon/level/lv_10_10.png);--lv-speed:7s"><b>Lv.${esc(String(lv))}</b></span>`):''})()}
         <span class="pos">${ts(f.create_at)}${f.ip_location?' '+esc(f.ip_location):''}</span>
-        <span class="like" data-cid="${esc(String(f.commentid || ''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${f.up||0}</b></span>
+        <span class="like${f.is_support ? ' on' : ''}" data-cid="${esc(String(f.commentid || ''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${f.up||0}</b></span>
       </div>
       <div class="floor-text">${richText(f.text)||esc(f.text||'')}</div>
       ${cmImgs(f.imgs)}
