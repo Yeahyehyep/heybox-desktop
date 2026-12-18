@@ -2661,7 +2661,10 @@ async function openPost(id, fromEl){
         if (init) thumb.classList.remove('go');
         thumb.style.width = r.width + 'px';
         thumb.style.height = r.height + 'px';
-        thumb.style.transform = 'translate(' + (r.left - b.left) + 'px,' + (r.top - b.top) + 'px)';
+        /* 绝对定位的 0,0 在 padding box 原点（border 内侧），要减去边框宽度，
+           否则胶囊整体偏右下 1px，字在胶囊里就不居中了 */
+        const ox = sortBox.clientLeft || 0, oy = sortBox.clientTop || 0;
+        thumb.style.transform = 'translate(' + (r.left - b.left - ox) + 'px,' + (r.top - b.top - oy) + 'px)';
         if (init) requestAnimationFrame(() => { try{ thumb.classList.add('go'); }catch(_){} });
       };
       place(true);
@@ -2821,7 +2824,7 @@ function floorHTML(f,i=0){
         })()}
         ${(()=>{const lv=(u.level_info&&u.level_info.level)||u.level||0;return lv?(levelBadge(lv)||`<span class="lv-bar lv-anim lv-low" style="background-image:url(/static/icon/level/lv_10_10.png);--lv-speed:7s"><b>Lv.${esc(String(lv))}</b></span>`):''})()}
         <span class="pos">${ts(f.create_at)}${f.ip_location?' '+esc(f.ip_location):''}</span>
-        <span class="like${f.is_support ? ' on' : ''}" data-cid="${esc(String(f.commentid || ''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${f.up||0}</b></span>
+        <span class="like${Number(f.is_support) === 1 ? ' on' : ''}" data-cid="${esc(String(f.commentid || ''))}"><i class="hbi hbi-like">&#xE995;</i> <b>${f.up||0}</b></span>
       </div>
       <div class="floor-text">${richText(f.text)||esc(f.text||'')}</div>
       ${cmImgs(f.imgs)}

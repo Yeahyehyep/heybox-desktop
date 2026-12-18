@@ -19155,3 +19155,51 @@ html[data-theme] .post-side-scroll > .floor .floor-top .like b{
   line-height: 1 !important;
   transform: translateY(1px);
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V81 · 评论点赞（楼顶 .like）
+     ① 所有赞都显示红色：floorHTML 用了 f.is_support 真值判断，但接口值是
+        2=未赞 / 1=已赞 / 0=取消过 → 2 也是真值，全部被加上 on。JS 改成 ===1。
+     ② hover 的外框/变色去掉（和首页、详情底栏一致）
+     ③ 数字比图标偏高 → 再往下挪 1px（translateY(2px)）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like:hover{
+  background: transparent !important;
+  color: var(--text-3) !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like.on:hover{
+  color: #e0613a !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like.on:hover .hbi{
+  color: #e0613a !important;
+}
+html[data-theme] .post-side-scroll > .floor .floor-top .like b{
+  transform: translateY(2px);
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V81 · 评论楼 like 也用首页那套点击动效（v65-pop 图标弹跳 + 光环 + 数字 bump）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like{ position: relative; }
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like > i{ position: relative; }
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like.anim > i{
+  animation: v65-pop .44s cubic-bezier(.34,1.56,.64,1) !important;
+  transform-origin: center 55%;
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like.anim > i::after{
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 13px; height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  pointer-events: none;
+  animation: v65-ring .5s cubic-bezier(.22,.61,.36,1) forwards;
+}
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .like.anim b{
+  animation: v65-bump .34s ease-out !important;
+  display: inline-block;
+}
