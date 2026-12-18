@@ -3,6 +3,7 @@
 use crate::client::api;
 use crate::pc;
 use crate::routes::{g, slim_links, v_arr, v_str, AppState};
+use base64::Engine;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -39,7 +40,7 @@ async fn steam_text(http: &reqwest::Client, url: &str, lang: bool) -> Option<Str
     resp.text().await.ok()
 }
 
-pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, _body: &HashMap<String, String>) -> Option<Value> {
+pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, body: &HashMap<String, String>) -> Option<Value> {
     let cookie = st.cookie();
     let pc_cookie = st.pc_cookie();
     let heybox_id = st.heybox_id();
@@ -331,6 +332,19 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, _bo
             let d = api(&c, "/bbs/content_marketing/post/task_list", &[], 180, "GET").await;
             let r = d.get("result").cloned().unwrap_or(json!({}));
             Some(json!({"status": d.get("status"), "tasks": r.get("post_task_list").cloned().unwrap_or(json!([]))}))
+        }
+        "/api/upload" => {
+            if cookie.is_empty() { return Some(json!({"ok": false, "msg": "需要登录"})); }
+            let data = body.get("data").cloned().unwrap_or_default();
+            if data.is_empty() { return Some(json!({"ok": false, "msg": "没有图片数据"})); }
+            let name = body.get("name").cloned().unwrap_or_else(|| "upload.png".into());
+            let mime = body.get("mime").cloned().unwrap_or_else(|| "image/png".into());
+            let bytes = match base64::Engine::decode(&base64::engine::general_purpose::STANDARD, &data) {
+                Ok(b) => b,
+                Err(_) => return Some(json!({"ok": false, "msg": "图片数据不是合法 base64"})),
+            };
+            let c = st.client();
+            return Some(c.upload_image(&bytes, &name, &mime).await);
         }
         "/api/support" => {
             if cookie.is_empty() { return Some(json!({"ok": false, "msg": "需要登录"})); }

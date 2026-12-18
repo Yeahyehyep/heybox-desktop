@@ -4,6 +4,8 @@ use crate::hkey::{gen_nonce, get_hkey};
 use base64::Engine;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
+use sha1::Sha1;
+use sha1::Digest;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -155,6 +157,91 @@ impl ApiClient {
             },
             Err(e) => json!({"status": "failed", "msg": format!("网络错误: {}", e)}),
         }
+    }
+
+
+    /// 评论配图上传：upload info → COS token（签名）→ PUT COS（腾讯云 SHA1 签名）→ callback，回 {ok,url,thumb}
+    pub async fn upload_image(&self, data: &[u8], filename: &str, mime: &str) -> Value {
+        type HmacSha1 = Hmac<Sha1>;
+        fn qh(s: &str, keep_slash: bool) -> String {
+            let mut out = String::new();
+            for b in s.bytes() {
+                let c = b as char;
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' || c == '~' || (keep_slash && c == '/') {
+                    out.push(c);
+                } else {
+                    out.push_str(&format!("%{:02X}", b));
+                }
+            }
+            out
+        }
+        fn hexs(bs: &[u8]) -> String { bs.iter().map(|b| format!("{:02x}", b)).collect() }
+        let info = json!([{ "name": filename, "mimetype": mime, "fsize": data.len(), "width": 0, "height": 0 }]).to_string();
+        let r1 = self.request("/bbs/app/api/qcloud/cos/upload/info/v2", &[
+            ("file_infos".into(), info), ("scope".into(), "bbs".into()), ("need_cache".into(), "0".into())
+        ], "POST").await;
+        let res1 = r1.get("result").cloned().unwrap_or(json!({}));
+        let keys = res1.get("keys").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let key = keys.first().and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let bucket = res1.get("bucket").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let region = res1.get("region").and_then(|v| v.as_str()).unwrap_or("ap-shanghai").to_string();
+        if key.is_empty() || bucket.is_empty() {
+            return json!({"ok": false, "msg": r1.get("msg").and_then(|v| v.as_str()).unwrap_or("拿不到上传凭据")});
+        }
+        let r2 = self.request("/bbs/app/api/qcloud/cos/upload/token/v2", &[
+            ("bucket".into(), bucket.clone()),
+            ("keys".into(), serde_json::to_string(&vec![key.clone()]).unwrap_or_default()),
+            ("mimetypes".into(), serde_json::to_string(&vec![mime.to_string()]).unwrap_or_default()),
+            ("is_multipart_upload".into(), "0".into()),
+        ], "POST").await;
+        let res2 = r2.get("result").cloned().unwrap_or(json!({}));
+        let cred = res2.get("credentials").cloned().unwrap_or(json!({}));
+        let sid = cred.get("tmpSecretId").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let skey = cred.get("tmpSecretKey").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let stoken = cred.get("sessionToken").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if sid.is_empty() | skey.is_empty() {
+            return json!({"ok": false, "msg": r2.get("msg").and_then(|v| v.as_str()).unwrap_or("拿不到临时密钥")});
+        }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+        let start = res2.get("startTime").and_then(|v| v.as_i64()).unwrap_or(now);
+        let end = res2.get("expiredTime").and_then(|v| v.as_i64()).unwrap_or(now + 600);
+        let host = format!("{}.cos.{}.myqcloud.com", bucket, region);
+        let path = format!("/{}", key.trim_start_matches('/'));
+        let key_time = format!("{};{}", start, end);
+        let canon = format!("content-type={}&host={}", qh(mime, false), qh(&host, false));
+        let http_string = format!("put\n{}\n\n{}\n", path, canon);
+        let http_sha = hexs(&Sha1::digest(http_string.as_bytes()));
+        let sign_key = {
+            let mut m = <HmacSha1 as Mac>::new_from_slice(skey.as_bytes()).expect("hmac sha1 key");
+            m.update(key_time.as_bytes());
+            hexs(&m.finalize().into_bytes())
+        };
+        let to_sign = format!("sha1\n{}\n{}\n", key_time, http_sha);
+        let sig = {
+            let mut m = <HmacSha1 as Mac>::new_from_slice(sign_key.as_bytes()).expect("hmac sha1 key");
+            m.update(to_sign.as_bytes());
+            hexs(&m.finalize().into_bytes())
+        };
+        let auth = format!("q-sign-algorithm=sha1&q-ak={}&q-sign-time={}&q-key-time={}&q-header-list=content-type;host&q-url-param-list=&q-signature={}", sid, key_time, key_time, sig);
+        let url = format!("https://{}{}", host, qh(&path, true));
+        let resp = self.http.put(&url)
+            .header("Content-Type", mime)
+            .header("x-cos-security-token", &stoken)
+            .header("Authorization", &auth)
+            .body(data.to_vec())
+            .send().await;
+        match resp {
+            Ok(r) => { let stt = r.status(); if !stt.is_success() { return json!({"ok": false, "msg": format!("COS 上传返回 {}", stt.as_u16())}); } }
+            Err(e) => return json!({"ok": false, "msg": format!("COS 上传失败: {}", e)}),
+        }
+        let r3 = self.request("/bbs/app/api/qcloud/cos/upload/callback/v2?is_finished=true", &[
+            ("keys".into(), serde_json::to_string(&vec![key.clone()]).unwrap_or_default()),
+        ], "POST").await;
+        let res3 = r3.get("result").cloned().unwrap_or(json!({}));
+        let urls = res3.get("preview_urls").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let url0 = urls.first().and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if url0.is_empty() { return json!({"ok": false, "msg": "上传回调没返回地址"}); }
+        json!({"ok": true, "url": url0, "thumb": url0})
     }
 }
 

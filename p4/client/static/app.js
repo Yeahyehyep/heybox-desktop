@@ -2382,17 +2382,23 @@ async function openPost(id, fromEl){
               ? '<div class="floor-more-tip" id="floorMoreTip">上滑加载更多评论</div>' : ''}
           </div>
           <div class="cm-box">
-            <input id="cmInput" placeholder="说点什么…" autocomplete="off">
-            <button class="cm-ico" id="cmEmoji" title="表情">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0M9 9.5h.01M15 9.5h.01" stroke-linecap="round"/></svg>
-            </button>
-            <button class="cm-ico" id="cmImage" title="插入图片">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 0 1 2.2 0L15 16" stroke-linecap="round"/></svg>
-            </button>
-            <button class="cm-cy" id="cmCy" title="插入词条">Cy</button>
-            <button id="cmSend">发送</button>
+            <div class="cm-composer">
+              <div class="cm-pending" id="cmPending" hidden></div>
+              <textarea id="cmInput" rows="1" placeholder="说点什么…" autocomplete="off"></textarea>
+              <div class="cm-toolbar">
+                <button class="cm-ico" id="cmEmoji" title="表情" type="button">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0M9 9.5h.01M15 9.5h.01" stroke-linecap="round"/></svg>
+                </button>
+                <button class="cm-ico" id="cmImage" title="上传图片" type="button">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 0 1 2.2 0L15 16" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button class="cm-ico cm-at" id="cmAt" title="提醒谁看（@）" type="button">@</button>
+                <span class="cm-tip" id="cmTip">表情 · 图片 · @好友</span>
+                <button id="cmSend" type="button">发送</button>
+              </div>
+            </div>
           </div>
-        </aside>
+          </aside>
       </div>`;
 
     /* 滚动加载更多评论：滚到接近底部自动翻页，去重后追加 */
@@ -2576,35 +2582,47 @@ async function openPost(id, fromEl){
       const inp = inner.querySelector('#cmInput');
       if (!box || !inp) return;
       let pending = [];             // 已上传待发送的图片 URL
-      const pickImage = async () => {
-        /* 图片上传依赖 /api/upload，该路由需要移动端签名的 hkey，尚未实现。
-           直接提示，避免用户选完图才看到失败。 */
-        toast('图片上传暂未接通（需要移动端签名）');
-        return;
-        /* eslint-disable no-unreachable */
+      const pendingBox = inner.querySelector('#cmPending');
+      const renderPending = () => {
+        if (!pendingBox) return;
+        if (!pending.length){ pendingBox.hidden = true; pendingBox.innerHTML = ''; return; }
+        pendingBox.hidden = false;
+        pendingBox.innerHTML = pending.map((u, i) =>
+          '<span class="cm-pend-item"><img src="' + imgU(u) + '" alt=""><button type="button" data-rm="' + i + '" title="移除">×</button></span>').join('');
+      };
+      if (pendingBox) pendingBox.addEventListener('click', (ev) => {
+        const b = ev.target.closest && ev.target.closest('[data-rm]');
+        if (!b) return;
+        pending.splice(Number(b.dataset.rm), 1);
+        renderPending();
+      });
+      const pickImage = () => {
         const fi = document.createElement('input');
         fi.type = 'file';
         fi.accept = 'image/*';
+        fi.multiple = true;
         fi.onchange = async () => {
-          const f = fi.files && fi.files[0];
-          if (!f) return;
-          toast('图片上传中…');
-          const b64 = await new Promise(res => {
-            const r = new FileReader();
-            r.onload = () => res(String(r.result).split(',')[1] || '');
-            r.readAsDataURL(f);
-          });
-          try{
-            const r = await fetch('/api/upload', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ name: f.name, mime: f.type, data: b64 })
-            }).then(x => x.json());
-            if (r.ok && r.url){
-              pending.push(r.url);
-              toast('已插入 ' + pending.length + ' 张图片');
-            } else toast(r.msg || '上传失败');
-          }catch(e){ toast('上传失败'); }
+          const files = Array.from(fi.files || []).slice(0, Math.max(0, 9 - pending.length));
+          if (!files.length){ toast('最多 9 张图片'); return; }
+          for (const f of files){
+            toast('图片上传中…（' + (f.name || '') + '）');
+            const b64 = await new Promise(res => {
+              const r = new FileReader();
+              r.onload = () => res(String(r.result).split(',')[1] || '');
+              r.readAsDataURL(f);
+            });
+            try{
+              const r = await fetch('/api/upload', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: f.name || 'upload.png', mime: f.type || 'image/png', data: b64 })
+              }).then(x => x.json());
+              if (r.ok && r.url) pending.push(r.url);
+              else toast(r.msg || '上传失败');
+            }catch(e){ toast('上传失败'); }
+          }
+          renderPending();
+          if (pending.length) toast('已添加 ' + pending.length + ' 张图片');
         };
         fi.click();
       };
@@ -2612,10 +2630,7 @@ async function openPost(id, fromEl){
       box.addEventListener('click', (ev) => {
         const btn = ev.target.closest && ev.target.closest('button');
         if (!btn) return;
-        if (btn.id === 'cmCy'){
-          ev.preventDefault();
-          toast('Cy 词条需要移动端签名，暂未接通');
-        } else if (btn.id === 'cmImage'){
+        if (btn.id === 'cmImage'){
           ev.preventDefault();
           pickImage();
         }
@@ -2623,6 +2638,7 @@ async function openPost(id, fromEl){
     })();
 
     try{ bindEmojiPicker(inner); }catch(e){ console.warn('bindEmojiPicker', e); }
+    try{ bindMentionPicker(inner); }catch(e){ console.warn('bindMentionPicker', e); }
     /* 游戏卡：点一下关详情、开搜索面板、按游戏名搜内容 */
     inner.querySelectorAll('.pg-game').forEach(g => {
       g.onclick = () => {
@@ -2723,6 +2739,15 @@ async function openPost(id, fromEl){
       cmSend.disabled = false;
       cmSend.textContent = '发送';
     };
+    /* 输入框：自适应高度 + Enter 发送（Shift+Enter 换行；中文输入法组词中不触发） */
+    if (cmInput) {
+      const growCm = () => { try { cmInput.style.height = 'auto'; cmInput.style.height = Math.min(120, Math.max(38, cmInput.scrollHeight)) + 'px'; } catch(e){} };
+      cmInput.addEventListener('input', growCm);
+      cmInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (cmSend) cmSend.click(); }
+      });
+      growCm();
+    }
     /* 评论点赞（切换默认/热门后要重新绑，抽成函数） */
     function bindFloorLikes(root){
       root.querySelectorAll('.floor-top .like').forEach(el => {
@@ -3064,7 +3089,7 @@ function bindEmojiPicker(root){
       if (!url || seenUrl.has(url)) continue;
       seenUrl.add(url);
       cubes.push(k.startsWith('cube_') ? k.slice(5) : k);
-      if (cubes.length >= 120) break;
+      if (cubes.length >= 999) break;
     }
     pop.innerHTML = '<div class="emj-sec">表情 · ' + cubes.length + '</div>' +
       cubes.map(k => '<button class="em cube" data-code="[cube_' + esc(k) + ']" title="' + esc(k) + '">' +
@@ -3095,6 +3120,70 @@ function bindEmojiPicker(root){
     }
   });
 }
+
+/* @ 好友：点 @ 按钮 → 搜用户（/api/search?type=user）→ 选中后把「@昵称 」插到光标处 */
+function bindMentionPicker(root){
+  const btn = root.querySelector('#cmAt');
+  const box = root.querySelector('.cm-box');
+  const inp = root.querySelector('#cmInput');
+  if (!btn || !box || !inp) return;
+  let pop = null, timer = null;
+  const build = () => {
+    pop = el('div', 'at-pop');
+    pop.hidden = true;
+    pop.innerHTML = '<input class="at-q" placeholder="搜索要 @ 的人…" autocomplete="off">' +
+      '<div class="at-list"></div>';
+    box.appendChild(pop);
+    const q = pop.querySelector('.at-q');
+    const list = pop.querySelector('.at-list');
+    const draw = (arr) => {
+      if (!arr.length){ list.innerHTML = '<div class="at-empty">没有找到用户</div>'; return; }
+      list.innerHTML = arr.map(u => '<button type="button" class="at-item" data-name="' + esc(u.username) + '">' +
+        (u.avatar || u.avartar ? '<img src="' + imgU(u.avatar || u.avartar) + '" alt="" onerror="imgFallback(this)">' : '') +
+        '<span>' + esc(u.username) + '</span></button>').join('');
+      list.querySelectorAll('.at-item').forEach(el2 => {
+        el2.onclick = (ev) => {
+          ev.preventDefault(); ev.stopPropagation();
+          const name = el2.dataset.name || '';
+          const t = '@' + name + ' ';
+          const s = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+          const e2 = inp.selectionEnd == null ? s : inp.selectionEnd;
+          inp.value = inp.value.slice(0, s) + t + inp.value.slice(e2);
+          inp.focus();
+          try { inp.selectionStart = inp.selectionEnd = s + t.length; } catch(_){}
+          try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(_){}
+          pop.hidden = true; btn.classList.remove('on');
+        };
+      });
+    };
+    q.addEventListener('input', () => {
+      clearTimeout(timer);
+      const v = q.value.trim();
+      if (!v){ list.innerHTML = ''; return; }
+      timer = setTimeout(async () => {
+        try {
+          const d = await get('/api/search?q=' + encodeURIComponent(v) + '&type=user');
+          const arr = (d.items || []).map(x => x.info || {}).filter(u => u && u.username);
+          draw(arr);
+        } catch(_) { draw([]); }
+      }, 260);
+    });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Escape'){ pop.hidden = true; btn.classList.remove('on'); } });
+  };
+  btn.onclick = (ev) => {
+    ev.stopPropagation();
+    if (!pop) build();
+    pop.hidden = !pop.hidden;
+    btn.classList.toggle('on', !pop.hidden);
+    if (!pop.hidden){ try { pop.querySelector('.at-q').focus(); } catch(_){} }
+  };
+  document.addEventListener('click', (ev) => {
+    if (pop && !pop.hidden && !pop.contains(ev.target) && ev.target !== btn){
+      pop.hidden = true; btn.classList.remove('on');
+    }
+  });
+}
+window.bindMentionPicker = bindMentionPicker;
 
 /* 关面板/切层时把里面的视频都停掉 —— 否则声音会在看不见的地方继续播 */
 /* 详情页退出后，把它的进度同步回列表页里同一个视频 */

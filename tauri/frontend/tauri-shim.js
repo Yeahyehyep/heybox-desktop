@@ -28,7 +28,14 @@
           var body = {};
           if (opts && opts.body){
             if (typeof opts.body === 'string'){
-              try { var p = new URLSearchParams(opts.body); p.forEach(function(v,k){ body[k]=v; }); } catch(e){}
+              var _ct = '';
+              try { _ct = String((opts.headers && (opts.headers['Content-Type'] || opts.headers['content-type'])) || ''); } catch(e){}
+              if (_ct.indexOf('json') >= 0){
+                /* JSON body（如 /api/upload 的 {name,mime,data}）：shim 原来只会按 urlencoded 解析，JSON 会变空 body */
+                try { var jo = JSON.parse(opts.body) || {}; Object.keys(jo).forEach(function(k){ body[k] = (typeof jo[k] === 'string') ? jo[k] : JSON.stringify(jo[k]); }); } catch(e){}
+              } else {
+                try { var p = new URLSearchParams(opts.body); p.forEach(function(v,k){ body[k]=v; }); } catch(e){}
+              }
             } else if (typeof FormData !== 'undefined' && opts.body instanceof FormData){
               opts.body.forEach(function(v,k){ if (typeof v === 'string') body[k]=v; });
             }
