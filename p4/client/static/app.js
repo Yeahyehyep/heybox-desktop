@@ -1847,7 +1847,7 @@ async function loadMore(box){
   const stage=box||$('#stage');
   const spin=el('div','spinner'); stage.appendChild(spin);
   try{
-    let items=[], url=null, d=null;
+    let items=[], url=null, d=null, rawN=0;
     if(state.tab==='feeds') url=`/api/feeds?offset=${state.offset}` + (state.forceRefresh ? '&refresh=1' : '');
     else if(state.tab==='news') url = state.offset === 0 ? '/api/hotnews?limit=30' : `/api/news?offset=${state.offset}`;
     else if(state.tab==='topics'&&state.communityId) url=`/api/topic?id=${state.communityId}&offset=${state.offset}`;
@@ -1874,7 +1874,20 @@ async function loadMore(box){
         }
         return;
       }
+      rawN = arr(d.links).length;
       items=arr(d.links).filter(x=>!blocked(x));
+      /* 跨页去重：某页只有 8 条时 offset 会后移不到一页，下一页会重叠上一页尾部 */
+      try{
+        if (!state.seenIds) state.seenIds = new Set();
+        const _seen = state.seenIds;
+        items = items.filter(it => {
+          const k = String(it.linkid || it.link_id || '');
+          if (!k) return true;
+          if (_seen.has(k)) return false;
+          _seen.add(k);
+          return true;
+        });
+      }catch(e){}
       /* V63：单图帖子先把图片预载出真实宽高比写进 it._ar —— 服务端 positions 的比例
          和真实图片比例经常对不上（1.0 vs 0.604、1.6 vs 1.778），单用它会留跳动；
          拿到真实比例后占位与加载后尺寸一致，卡片不再"撑大" */
@@ -1931,10 +1944,16 @@ async function loadMore(box){
       await insertCardsChunked(list, cardsHtml);
       layoutMasonry(stage);
     }
-    state.offset+=items.length;
+    /* 游标按接口原始条数前进（被屏蔽/去重掉的也要算进去，否则会反复拉同一段） */
+    state.offset += (rawN || items.length);
     __diagLog('loadMore: inserted +' + items.length + ' offset=' + state.offset + ' cards=' + document.querySelectorAll('#stage .post-card').length);
     state.forceRefresh = false;   /* 只在刷新那一次生效 */
-    if(items.length<10) state.done=true;
+    /* 一页不足 10 条 ≠ 到底：接口偶尔只吐 8~9 条（13:10 实测推荐流首屏只回 8 条），
+       旧逻辑 items.length<10 就 done=true → 之后下滑永远不再加载。
+       只有空页才算到底（跨页重复由 seenIds 去重后变空 → 自然当到底） */
+    if(items.length<10){
+      try{ __diagLog('loadMore: short page items=' + items.length + ' raw=' + (d && d.links ? arr(d.links).length : -1) + ' tab=' + state.tab + ' offset=' + state.offset); }catch(e){}
+    }
     if(state.offset>=MAX_ITEMS){
       state.done=true;
       stage.insertAdjacentHTML('beforeend',
@@ -6912,6 +6931,7 @@ function refreshFeed(){
   if (state.tab === 'scontent'){ renderSearchPage('link', st); return; }
   state.offset = 0;
   state.done = false;
+  state.seenIds = new Set();
   state.loading = false;
   state.forceRefresh = true;      /* 只有这个入口会真正拉新内容 */
   state.freshSince = Date.now();
