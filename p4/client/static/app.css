@@ -19832,3 +19832,73 @@ html.v2[data-theme] #postPanel .cm-cy-tag{
   border-radius: 9px; background: var(--accent-soft); color: var(--accent-2);
   font-size: 10px; font-weight: 700; vertical-align: middle; user-select: none;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V98 · 细节
+     ① 回顶钮退出/进入的过渡动画：之前 V94 的 transition 只写了 transform/background 并把
+        opacity/visibility 的过渡覆盖掉了，按钮消失瞬间直接跳没。这里补回 opacity+transform+.26s，
+        隐藏时 visibility 延迟 .26s（显示时立即）。
+     ② 分隔线改用独立元素 .cm-divider：原 .cm-toolbar 的 border-top 用 --line-soft 几乎看不见，
+        颜色加深成 text-2 的 34%，且不再受 CY 按钮/工具栏状态影响（之前点 CY 后看不出来）。
+     ③ 表情弹出层靠左（right→left:12px 与输入栏左边对齐）；悬停预览 .emj-prev。
+     ④ 待发图删除 ×：改用 CSS 画两根斜线，视觉中心精确居中（原来字体 × 有基线偏移）。
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] #backTopBtn{
+  transition:
+    opacity .26s cubic-bezier(.22,1,.36,1),
+    transform .26s cubic-bezier(.22,1,.36,1),
+    background .18s ease,
+    box-shadow .18s ease,
+    border-color .18s ease,
+    visibility 0s linear .26s !important;
+}
+html.v2[data-theme] #backTopBtn.show{
+  transition:
+    opacity .26s cubic-bezier(.22,1,.36,1),
+    transform .26s cubic-bezier(.22,1,.36,1),
+    background .18s ease,
+    box-shadow .18s ease,
+    border-color .18s ease,
+    visibility 0s linear 0s !important;
+}
+html.v2[data-theme] #postPanel .cm-toolbar{
+  border-top: 0 !important;
+  margin-top: 0 !important;
+  padding-top: 2px !important;
+}
+html.v2[data-theme] #postPanel .cm-divider{
+  flex: none;
+  height: 1px;
+  margin: 2px 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text-2) 34%, transparent);
+}
+html.v2[data-theme="light"] #postPanel .cm-divider{
+  background: color-mix(in srgb, var(--text-2) 30%, transparent);
+}
+html.v2[data-theme] #postPanel .emj-pop{
+  right: auto !important;
+  left: 12px !important;
+}
+html.v2[data-theme] .emj-prev{
+  position: fixed; z-index: 60; display: none; pointer-events: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 8px 10px 6px; text-align: center;
+  box-shadow: 0 10px 26px rgba(0,0,0,.35);
+}
+html.v2[data-theme] .emj-prev.show{ display: block; }
+html.v2[data-theme] .emj-prev img{ width: 72px; height: 72px; object-fit: contain; display: block; margin: 0 auto 4px; }
+html.v2[data-theme] .emj-prev .nm{ font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+html.v2[data-theme] #postPanel .cm-pend-item button{
+  font-size: 0 !important;
+  line-height: 0 !important;
+}
+html.v2[data-theme] #postPanel .cm-pend-item button::before,
+html.v2[data-theme] #postPanel .cm-pend-item button::after{
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 7px; height: 1.4px; border-radius: 1px; background: #fff;
+  transform-origin: center;
+}
+html.v2[data-theme] #postPanel .cm-pend-item button::before{ transform: translate(-50%,-50%) rotate(45deg); }
+html.v2[data-theme] #postPanel .cm-pend-item button::after{ transform: translate(-50%,-50%) rotate(-45deg); }

@@ -2387,6 +2387,7 @@ async function openPost(id, fromEl){
             <div class="cm-composer">
               <div class="cm-pending" id="cmPending" hidden></div>
               <div id="cmInput" class="cm-editor" contenteditable="true" role="textbox" aria-multiline="true" data-ph="说点什么…" spellcheck="false"></div>
+              <div class="cm-divider"></div>
               <div class="cm-toolbar">
                 <button class="cm-ico" id="cmEmoji" title="表情" type="button">
                   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0M9 9.5h.01M15 9.5h.01" stroke-linecap="round"/></svg>
@@ -3166,8 +3167,37 @@ function bindEmojiPicker(root){
     pop.innerHTML = '<div class="emj-tabs">' + groups.map((g, i) =>
       '<button type="button" class="emj-tab' + (i === 0 ? ' on' : '') + '" data-gi="' + i + '">' + esc(String(g.name || g.code || '表情')) + '</button>').join('') +
       '</div><div class="emj-grid"></div>';
+    document.querySelectorAll('.emj-prev').forEach(x => x.remove());
     box.appendChild(pop);
     const grid = pop.querySelector('.emj-grid');
+    /* 悬停预览：放大图 + 名字小浮层 */
+    const prev = el('div', 'emj-prev');
+    document.body.appendChild(prev);
+    grid.addEventListener('mouseover', (ev) => {
+      const b = ev.target && ev.target.closest && ev.target.closest('.em.cube');
+      if (!b || b === grid.__hv) return;
+      grid.__hv = b;
+      try {
+        const src = (b.querySelector('img') || {}).src || '';
+        prev.innerHTML = '<img src="' + src + '" alt=""><div class="nm">' + esc(b.title || '') + '</div>';
+        prev.classList.add('show');
+        const r = b.getBoundingClientRect();
+        const w = prev.offsetWidth || 96, h = prev.offsetHeight || 110;
+        let left = r.left + r.width / 2 - w / 2;
+        let top = r.top - h - 8;
+        if (top < 8) top = r.bottom + 8;
+        prev.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) + 'px';
+        prev.style.top = top + 'px';
+      } catch(e){}
+    });
+    grid.addEventListener('mouseout', (ev) => {
+      const b = ev.target && ev.target.closest && ev.target.closest('.em.cube');
+      if (b && !(ev.relatedTarget && b.contains(ev.relatedTarget))){
+        grid.__hv = null;
+        prev.classList.remove('show');
+      }
+    });
+    grid.addEventListener('scroll', () => { prev.classList.remove('show'); }, true);
     const render = (gi) => {
       const g = groups[gi] || groups[0] || { code: 'cube', emojis: [] };
       const gcode = g.code || 'cube';
@@ -3206,11 +3236,13 @@ function bindEmojiPicker(root){
     if (!pop) build();
     pop.hidden = !pop.hidden;
     btn.classList.toggle('on', !pop.hidden);
+    if (pop.hidden) document.querySelectorAll('.emj-prev.show').forEach(x => x.classList.remove('show'));
   };
   document.addEventListener('click', (ev) => {
     if (pop && !pop.hidden && !pop.contains(ev.target) && ev.target !== btn) {
       pop.hidden = true;
       btn.classList.remove('on');
+      document.querySelectorAll('.emj-prev.show').forEach(x => x.classList.remove('show'));
     }
   });
 }
@@ -3222,6 +3254,18 @@ function bindMentionPicker(root){
   const inp = root.querySelector('#cmInput');
   if (!btn || !box || !inp) return;
   let pop = null, timer = null;
+  let friends = null;
+  const loadFriends = async () => {
+    if (friends) return friends;
+    try {
+      const st = await get('/api/status', 8000);
+      const uid = (st && st.heybox_id) || (me && me.uid) || '';
+      const d = await get('/api/userfollow?userid=' + encodeURIComponent(String(uid)));
+      const us = (d && d.users) || [];
+      friends = us.map(u => ({ username: u.username, userid: u.userid, avatar: u.avatar || u.avartar })).filter(u => u.username);
+    } catch(e) { friends = []; }
+    return friends || [];
+  };
   const build = () => {
     pop = el('div', 'at-pop');
     pop.hidden = true;
@@ -3249,10 +3293,11 @@ function bindMentionPicker(root){
         };
       });
     };
+    pop.__redraw = draw;
     q.addEventListener('input', () => {
       clearTimeout(timer);
       const v = q.value.trim();
-      if (!v){ list.innerHTML = ''; return; }
+      if (!v){ loadFriends().then(arr => { try { if (pop && !pop.hidden) draw(arr); } catch(e){} }); return; }
       timer = setTimeout(async () => {
         try {
           const d = await get('/api/search?q=' + encodeURIComponent(v) + '&type=user');
@@ -3268,7 +3313,13 @@ function bindMentionPicker(root){
     if (!pop) build();
     pop.hidden = !pop.hidden;
     btn.classList.toggle('on', !pop.hidden);
-    if (!pop.hidden){ try { pop.querySelector('.at-q').focus(); } catch(_){} }
+    if (!pop.hidden){
+      try { pop.querySelector('.at-q').focus(); } catch(_){}
+      const qq = pop.querySelector('.at-q');
+      if (qq && !qq.value.trim()){
+        loadFriends().then(arr => { try { if (pop && !pop.hidden && pop.__redraw) pop.__redraw(arr); } catch(e){} });
+      }
+    }
   };
   document.addEventListener('click', (ev) => {
     if (pop && !pop.hidden && !pop.contains(ev.target) && ev.target !== btn){
