@@ -2421,13 +2421,11 @@ async function openPost(id, fromEl){
     };
     const apply = () => {
       if (Math.abs(p) < 0.0005){
-        btn.style.opacity = ''; btn.style.transform = ''; btn.style.pointerEvents = '';
+        btn.style.opacity = '';
         return;
       }
-      btn.style.opacity = String(Math.max(0, Math.min(1, 1 - p)));
-      /* p 可以略小于 0（弹簧过冲）→ scale 略 >1，形成回弹 */
-      btn.style.transform = 'translateY(' + (-6 * p).toFixed(2) + 'px) scale(' + (1 - 0.12 * p).toFixed(4) + ')';
-      btn.style.pointerEvents = p > 0.5 ? 'none' : '';
+      /* 只降透明度、不消失、永远可点（不压阅读也太显眼） */
+      btn.style.opacity = String(Math.max(0.32, Math.min(1, 1 - 0.68 * p)));
     };
     const tweenTo = (to, dur, ease) => {
       cancelAnimationFrame(raf);

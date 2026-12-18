@@ -18901,3 +18901,53 @@ html[data-theme] .btn-follow.done::before{
   transform: rotate(-45deg) translate(1px, -1px) !important;
   margin-right: 1px;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V76 · 关注按钮重做（iOS App Store 风格）：
+        不再用渐变/加号 —— 浅灰胶囊 + iOS 蓝粗字（获取 按钮那种），
+        简洁干净；已关注 → 更淡的灰胶囊 + 灰字；
+        按下有轻微缩放，hover 底色变蓝调。
+   ═══════════════════════════════════════════════════════════════ */
+html[data-theme] .btn-follow{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  gap: 0 !important;
+  height: 28px !important; padding: 0 16px !important;
+  margin-left: 10px !important; flex: none;
+  border: 0 !important; border-radius: 999px !important;
+  background: rgba(120,120,128,.13) !important;
+  color: #0a84ff !important;
+  font-size: 13px !important; font-weight: 600 !important; letter-spacing: .2px;
+  line-height: 1 !important; cursor: pointer;
+  box-shadow: none !important;
+  transition: background .18s ease, color .18s ease, transform .12s ease !important;
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-theme] .btn-follow::before{ content: none !important; display: none !important; }
+html[data-theme="dark"] .btn-follow{ background: rgba(120,120,128,.22) !important; color: #4da3ff !important; }
+html[data-theme] .btn-follow:hover{
+  background: rgba(10,132,255,.14) !important;
+  color: #0a84ff !important;
+  transform: none;
+  box-shadow: none !important;
+  filter: none !important;
+}
+html[data-theme="dark"] .btn-follow:hover{ background: rgba(77,163,255,.20) !important; color: #64b1ff !important; }
+html[data-theme] .btn-follow:active{
+  transform: scale(.94) !important;
+  background: rgba(10,132,255,.24) !important;
+  filter: none !important;
+}
+html[data-theme] .btn-follow.done{
+  background: rgba(120,120,128,.08) !important;
+  color: var(--text-3) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  filter: none !important;
+}
+html[data-theme] .btn-follow.done:hover{
+  background: rgba(120,120,128,.14) !important;
+  color: var(--text-2) !important;
+  transform: none !important;
+}
+html[data-theme] .btn-follow[disabled]{ opacity: .6 !important; }
