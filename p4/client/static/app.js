@@ -2396,7 +2396,7 @@ async function openPost(id, fromEl){
                   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 0 1 2.2 0L15 16" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <button class="cm-ico cm-at" id="cmAt" title="提醒谁看（@）" type="button">@</button>
-                <button class="cm-ico cm-cy2" id="cmCy" title="插眼（CY）" type="button">Cy</button>
+                <button class="cm-ico cm-cy2" id="cmCy" title="插眼（CY）" type="button"><img src="/static/icon/official_cy_badge.png" alt="CY"></button>
                 <button id="cmSend" type="button">发送</button>
               </div>
             </div>
@@ -3217,7 +3217,7 @@ function bindEmojiPicker(root){
           node.setAttribute('data-code', ch);
           node.src = src;
           node.alt = ch;
-          cmInsert(inp, node, '\u200b');
+          cmInsert(inp, node);
           try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(e2){}
         };
       });
@@ -3287,7 +3287,7 @@ function bindMentionPicker(root){
           node.className = 'cm-at';
           node.setAttribute('contenteditable', 'false');
           node.textContent = '@' + name;
-          cmInsert(inp, node, '\u00a0');
+          cmInsert(inp, node);
           try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(_){}
           pop.hidden = true; btn.classList.remove('on');
         };
@@ -3369,7 +3369,7 @@ function bindCyPicker(root){
       node.className = 'cm-cy-tag';
       node.setAttribute('contenteditable', 'false');
       node.textContent = 'CY';
-      cmInsert(inp, node, '\u200b');
+      cmInsert(inp, node);
       btn.classList.add('on');
     }
     try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch(_){}

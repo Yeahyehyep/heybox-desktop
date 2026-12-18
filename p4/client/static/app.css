@@ -19902,3 +19902,38 @@ html.v2[data-theme] #postPanel .cm-pend-item button::after{
 }
 html.v2[data-theme] #postPanel .cm-pend-item button::before{ transform: translate(-50%,-50%) rotate(45deg); }
 html.v2[data-theme] #postPanel .cm-pend-item button::after{ transform: translate(-50%,-50%) rotate(-45deg); }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V99 · 细节
+     · 关闭圆钮 hover 动效：浮起 + 放大（原来 hover 只换底色，没有位移/缩放）
+     · 评论输入框聚焦不再显示蓝色边框（:focus-within 改回原描边/底色）
+     · 表情悬停预览被面板挡住：.emj-prev 的 z-index 60 低于 #postPanel(82) → 提到 500
+     · Cy 按钮改用官方图标 official_cy_badge.png
+     · 插入表情/@/CY 后不再多一个空格（JS 去掉 u200b / nbsp）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2.v2-close-lg[data-theme] .btn-close:hover,
+html.v2.v2-close-lg[data-theme] .panel-bar .btn-close:hover,
+html.v2.v2-close-lg[data-theme] .post-main-bar .btn-close:hover{
+  transform: translateY(-1px) scale(1.07) !important;
+}
+html.v2.v2-close-lg[data-theme] .btn-close:active,
+html.v2.v2-close-lg[data-theme] .panel-bar .btn-close:active,
+html.v2.v2-close-lg[data-theme] .post-main-bar .btn-close:active{
+  transform: scale(.94) !important;
+}
+html.v2[data-theme] #postPanel .cm-composer:focus-within{
+  border-color: var(--line-soft) !important;
+  background: var(--surface-2) !important;
+}
+html.v2[data-theme] .emj-prev{
+  z-index: 500 !important;
+}
+html.v2[data-theme] #postPanel .cm-toolbar .cm-cy2 img{
+  width: 22px !important; height: 22px !important; display: block !important;
+  object-fit: contain; border-radius: 6px;
+  pointer-events: none;
+}
+html.v2[data-theme] #postPanel .cm-toolbar .cm-cy2.on img{
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
