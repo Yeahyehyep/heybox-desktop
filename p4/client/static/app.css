@@ -20361,3 +20361,17 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
   padding: 0 4px !important;
   transform: translateY(.5px) !important;
 }
+
+
+/* V115 · 删除确认按钮恢复普通红（无光晕无渐变）：#d25048 白字；悬停 #c0463e */
+html.v2[data-theme] #postPanel .cm-confirm-ok{
+  background: #d25048 !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-ok:hover{
+  background: #c0463e !important;
+  color: #fff !important;
+}
