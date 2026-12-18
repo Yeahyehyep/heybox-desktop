@@ -20347,3 +20347,17 @@ html[data-theme="light"] #postPanel .cm-confirm{
   border-color: rgba(15,23,32,.10) !important;
   box-shadow: 0 18px 48px rgba(15,23,32,.18), 0 2px 6px rgba(15,23,32,.06) !important;
 }
+
+
+/* V114 · 楼主标签：像素级微调 —— 屏幕截图像素测量显示字形偏上约 1px（WebView2 与无头渲染差异），
+   下移 0.5px 并清零字间距（原来 .145px 字距在末字后也占位，视觉上偏左），左右内边距保持对称 */
+html.v2[data-theme] .post-side-scroll > .floor .floor-top .me{
+  letter-spacing: 0 !important;
+  padding: 0 5px !important;
+  transform: translateY(.5px) !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
+  letter-spacing: 0 !important;
+  padding: 0 4px !important;
+  transform: translateY(.5px) !important;
+}
