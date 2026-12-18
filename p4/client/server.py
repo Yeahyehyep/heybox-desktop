@@ -2752,7 +2752,8 @@ def handle_api(c, route, q):
             return {"ok": False, "msg": "需要登录"}
         lid = g("linkid")
         text = q.get("text", [""])[0]
-        if not lid or (not text.strip() and g("is_cy", "0") != "1"):
+        _imgs0 = (g("imgs", "") or "").strip()
+        if not lid or (not text.strip() and g("is_cy", "0") != "1" and not _imgs0):
             return {"ok": False, "msg": "缺少 link_id 或内容"}
         # web 端抓包确认的 body 格式（普通评论 is_cy=0）：
         #   is_cy & link_id & reply_id=-1 & root_id=-1 & text

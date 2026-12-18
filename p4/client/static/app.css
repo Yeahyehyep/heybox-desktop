@@ -20375,3 +20375,78 @@ html.v2[data-theme] #postPanel .cm-confirm-ok:hover{
   background: #c0463e !important;
   color: #fff !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V116 · 删除确认卡片 = iOS Alert 风格
+     毛玻璃卡片、无图标、居中标题 + 说明；底部 .5px 分隔线 + 两枚通栏按钮
+     （取消系统蓝 / 删除系统红），圆角 24px
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] #postPanel .cm-confirm-mask{
+  background: rgba(0,0,0,.32) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm{
+  width: 280px !important; max-width: 86% !important;
+  padding: 0 !important;
+  border-radius: 24px !important;
+  overflow: hidden !important;
+  background: rgba(44,44,46,.82) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(180%) !important;
+  backdrop-filter: blur(30px) saturate(180%) !important;
+  border: .5px solid rgba(255,255,255,.14) !important;
+  box-shadow: 0 24px 70px rgba(0,0,0,.5) !important;
+  text-align: center !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-ic{ display: none !important; }
+html.v2[data-theme] #postPanel .cm-confirm-t{
+  padding: 20px 16px 0 !important; margin: 0 !important;
+  font-size: 16.5px !important; font-weight: 600 !important; letter-spacing: .1px;
+  color: rgba(255,255,255,.93) !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-m{
+  padding: 6px 18px 20px !important; margin: 0 !important;
+  font-size: 12.5px !important; line-height: 1.45 !important;
+  color: rgba(235,235,245,.58) !important;
+  white-space: nowrap !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-btns{
+  display: flex !important; gap: 0 !important;
+  border-top: .5px solid rgba(255,255,255,.16) !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-btns button{
+  flex: 1 !important; height: 46px !important; border-radius: 0 !important;
+  font-size: 15px !important; font-weight: 400 !important;
+  border: 0 !important; background: transparent !important;
+  box-shadow: none !important; text-shadow: none !important;
+  padding: 0 !important;
+  transition: background .12s ease !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-btns button:active{ transform: none !important; background: rgba(255,255,255,.08) !important; }
+html.v2[data-theme] #postPanel .cm-confirm-cancel{
+  color: #0a84ff !important;
+  border-right: .5px solid rgba(255,255,255,.16) !important;
+  background: transparent !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-cancel:hover{ background: rgba(255,255,255,.05) !important; color: #0a84ff !important; }
+html.v2[data-theme] #postPanel .cm-confirm-ok{
+  color: #ff453a !important; font-weight: 600 !important;
+  background: transparent !important;
+}
+html.v2[data-theme] #postPanel .cm-confirm-ok:hover{ background: rgba(255,69,58,.08) !important; color: #ff453a !important; }
+/* 浅色主题：iOS 浅色 Alert —— 半透明系统灰白 + 蓝/红 */
+html.v2[data-theme="light"] #postPanel .cm-confirm{
+  background: rgba(249,249,249,.86) !important;
+  border: .5px solid rgba(255,255,255,.6) !important;
+  box-shadow: 0 24px 70px rgba(0,0,0,.22), 0 1px 0 rgba(255,255,255,.7) inset !important;
+}
+html.v2[data-theme="light"] #postPanel .cm-confirm-t{ color: rgba(0,0,0,.9) !important; }
+html.v2[data-theme="light"] #postPanel .cm-confirm-m{ color: rgba(60,60,67,.6) !important; }
+html.v2[data-theme="light"] #postPanel .cm-confirm-btns{ border-top-color: rgba(60,60,67,.18) !important; }
+html.v2[data-theme="light"] #postPanel .cm-confirm-cancel{
+  color: #007aff !important; border-right-color: rgba(60,60,67,.18) !important;
+}
+html.v2[data-theme="light"] #postPanel .cm-confirm-cancel:hover{ background: rgba(0,0,0,.04) !important; }
+html.v2[data-theme="light"] #postPanel .cm-confirm-ok{ color: #ff3b30 !important; }
+html.v2[data-theme="light"] #postPanel .cm-confirm-ok:hover{ background: rgba(255,59,48,.06) !important; }
+html.v2[data-theme="light"] #postPanel .cm-confirm-btns button:active{ background: rgba(0,0,0,.06) !important; }
