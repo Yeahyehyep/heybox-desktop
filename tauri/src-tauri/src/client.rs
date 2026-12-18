@@ -60,6 +60,27 @@ fn hmac_sha256_hex(key: &[u8], msg: &[u8]) -> String {
     mac.finalize().into_bytes().iter().map(|b| format!("{:02x}", b)).collect()
 }
 
+/* 2026 官网写接口签名：RND16 = AES-256-GCM(iv 12B, AAD "heybox-rnd:v16",
+   明文 JSON.stringify([time, nonce, pathname+"/"])) → 16:base64url(iv||ct+tag)
+   旧 v15 HMAC 已失效（评论返回「评论功能暂不可用」）。密钥取自官网 web bundle。 */
+fn rnd16_sign(path: &str, ts: i64, nonce: &str) -> String {
+    use aes_gcm::aead::{Aead, KeyInit, Payload};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    use base64::Engine;
+    let key_v = base64::engine::general_purpose::STANDARD
+        .decode("HFFSTsqmvG3uGxPNXDQW+1VARfqgG4nT6LS1PX7F8NQ=").expect("rnd16 key");
+    let cipher = Aes256Gcm::new_from_slice(&key_v).expect("aes key");
+    let mut iv = [0u8; 12];
+    rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut iv);
+    let pn = if path.ends_with('/') { path.to_string() } else { format!("{}/", path) };
+    let plain = serde_json::to_vec(&[ts.to_string(), nonce.to_string(), pn]).expect("json");
+    let ct = cipher.encrypt(Nonce::from_slice(&iv), Payload { msg: &plain, aad: b"heybox-rnd:v16" }).expect("aes encrypt");
+    let mut out = Vec::with_capacity(12 + ct.len());
+    out.extend_from_slice(&iv);
+    out.extend_from_slice(&ct);
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(out)
+}
+
 pub struct ApiClient {
     http: reqwest::Client,
     pub cookie: String,
@@ -97,8 +118,8 @@ impl ApiClient {
 
         let is_post = method.eq_ignore_ascii_case("POST");
         if is_post {
-            let msg = format!("{}{}{}:{}", POST_SALT, nonce, ts, nonce);
-            q.push(("_rnd".into(), format!("15:{}", hmac_sha256_hex(POST_SALT.as_bytes(), msg.as_bytes()))));
+            /* RND16（AES-256-GCM）——官网当前写接口签名，旧 v15 HMAC 会被拒 */
+            q.push(("_rnd".into(), format!("16:{}", rnd16_sign(path, ts, &nonce))));
         } else {
             let mut rnd = [0u8; 46];
             rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut rnd);
