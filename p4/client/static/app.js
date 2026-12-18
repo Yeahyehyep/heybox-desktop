@@ -383,13 +383,14 @@ async function refreshPostStats(lid, root, expect){
        刚才的乐观 ±1 又打回去 → 数字先减再增、收藏刚点亮又灭）。所以带 expect：
        期望的 awarded/faved 不对就隔 350ms 重试，最多 4 次，对上才回写。 */
     let d = null;
+    let matched = !expect;
     for (let i = 0; i < 4; i++){
       d = await get('/api/favcount?link_id=' + encodeURIComponent(String(lid)));
       if (!d || d.err) return d;
-      if (!expect) break;
+      if (!expect){ matched = true; break; }
       const okLike = expect.like == null || Number(d.awarded) === expect.like;
       const okFav  = expect.fav  == null || Number(d.faved)  === expect.fav;
-      if (okLike && okFav) break;
+      if (okLike && okFav){ matched = true; break; }
       await new Promise(r => setTimeout(r, 350));
     }
     if (expect){
@@ -411,18 +412,61 @@ async function refreshPostStats(lid, root, expect){
        此时保留本地乐观 ±1，不要把它打回去造成「减了又增」；状态位照样按服务端 awarded/faved 校准 */
     if (likeEl){
       const up = Number(d.up);
-      if (!(expect && expect.likeBase != null && up === Number(expect.likeBase))) setNum(likeEl, up);
-      if (d.awarded != null) likeEl.classList.toggle('on', Number(d.awarded) === 1);
+      if (matched && !(expect && expect.likeBase != null && up === Number(expect.likeBase))) setNum(likeEl, up);
+      /* 服务端状态位没跟上（一直没匹配上期望）就别动，保留刚点出来的 on —— 否则会“刚点亮又变灰” */
+      if (matched && d.awarded != null) likeEl.classList.toggle('on', Number(d.awarded) === 1);
     }
     if (favEl){
       const cnt = Number(d.count);
-      if (!(expect && expect.favBase != null && cnt === Number(expect.favBase))) setNum(favEl, cnt);
-      if (d.faved != null) favEl.classList.toggle('on', Number(d.faved) === 1);
+      if (matched && !(expect && expect.favBase != null && cnt === Number(expect.favBase))) setNum(favEl, cnt);
+      if (matched && d.faved != null) favEl.classList.toggle('on', Number(d.faved) === 1);
+    }
+    if (matched) {
+      /* 只把「变了」的数字写进覆盖态：服务端计数仍等于基数时说明还没刷新，别把乐观值改回去 */
+      try {
+        const patch = { like: Number(d.awarded) === 1 ? 1 : 0, fav: Number(d.faved) === 1 ? 1 : 0 };
+        if (!(expect && expect.likeBase != null && Number(d.up) === Number(expect.likeBase))) patch.likeCount = Number(d.up);
+        if (!(expect && expect.favBase != null && Number(d.count) === Number(expect.favBase))) patch.favCount = Number(d.count);
+        ovSet(lid, patch);
+      } catch(e){}
     }
     return d;
   }catch(e){ return null; }
 }
 window.refreshPostStats = refreshPostStats;
+
+/* 点赞/收藏的本地覆盖态：写接口成功后小黑盒的 link/tree 状态位可能延迟几秒才更新，
+   这期间如果再打开详情 / 关闭详情回列表，读到的还是旧值 → 按钮又变灰。
+   这里把「刚点过的状态 + 乐观数量」记下来，卡片与详情都按它渲染（内存内，刷新页面即清）。
+   服务端真值对上后 refreshPostStats 会回写 ov。 */
+function ovSet(lid, patch){
+  try{
+    if (!lid) return;
+    window.__statOv = window.__statOv || {};
+    window.__statOv[String(lid)] = Object.assign({}, window.__statOv[String(lid)] || {}, patch, { t: Date.now() });
+  }catch(e){}
+}
+function applyStatOverride(lid){
+  try{
+    const ov = (window.__statOv || {})[String(lid)];
+    if (!ov) return;
+    const setOn = (el, v, n) => {
+      if (!el) return;
+      if (v != null) el.classList.toggle('on', !!v);
+      if (n != null){ const sp = el.querySelector('span') || el.querySelector('b'); if (sp) sp.textContent = String(n); }
+    };
+    document.querySelectorAll('.post-card[data-id="' + String(lid) + '"]').forEach(card => {
+      setOn(card.querySelector('.pc-like'), ov.like, ov.likeCount);
+      setOn(card.querySelector('.pc-fav'), ov.fav, ov.favCount);
+    });
+    const pp = document.querySelector('#postPanel');
+    if (pp && String(window.__curPostId || '') === String(lid)){
+      setOn(pp.querySelector('.pf-like'), ov.like, ov.likeCount);
+      setOn(pp.querySelector('.pf-fav'), ov.fav, ov.favCount);
+    }
+  }catch(e){}
+}
+window.ovSet = ovSet; window.applyStatOverride = applyStatOverride;
 
 /* 图片加载失败兜底：缩略图 → 原图 → 标记失效（CSS 显示占位）
    有些老帖子的 thumbs 是不完整的 /web/bbs/... 地址，源站 404。 */
@@ -1092,7 +1136,7 @@ function bindFavClick(){
         if (typeof window.toast === 'function') toast(on ? '已收藏' : '已取消收藏');
         favTimeSet(id, on);
         if (favCache) favCache.delete(id);
-        try { refreshPostStats(id, el.closest('.post-card'), { fav: on ? 1 : 0, favBase: favBase }); } catch(e){}
+        try { ovSet(id, { fav: on ? 1 : 0, favCount: Math.max(0, favBase + (on ? 1 : -1)) }); applyStatOverride(id); refreshPostStats(id, el.closest('.post-card'), { fav: on ? 1 : 0, favBase: favBase }); } catch(e){}
       } else {
         el.classList.toggle('on', !on);   /* 回滚 */
         if (typeof window.toast === 'function') toast('收藏失败');
@@ -2522,6 +2566,8 @@ async function openPost(id, fromEl){
         else { toast(r.msg || '删除失败'); delBtn.disabled = false; delBtn.textContent = '删除'; }
       } catch (e) { toast('删除失败'); delBtn.disabled = false; delBtn.textContent = '删除'; }
     };
+    /* 列表里刚点过赞/收藏（服务端状态位可能还没刷新）：详情进来按本地覆盖态渲染，状态保持一致 */
+    try{ applyStatOverride(L.linkid || L.link_id || id); }catch(e){}
     try{ bindFloors(inner); }catch(e){ console.warn('bindFloors', e); }
     try{ bindViewer(inner); }catch(e){ console.warn('bindViewer', e); }
     /* 底部工具条：统一挂在 cm-box 上做委托，单个按钮出问题也不影响整体 */
@@ -2609,7 +2655,7 @@ async function openPost(id, fromEl){
           }
           favTimeSet(lid, on);
           toast(on ? '已收藏' : '已取消收藏');
-          try { refreshPostStats(lid, inner, { fav: on ? 1 : 0, favBase: favBase }); } catch(e){}
+          try { ovSet(lid, { fav: on ? 1 : 0, favCount: Math.max(0, favBase + (on ? 1 : -1)) }); applyStatOverride(lid); refreshPostStats(lid, inner, { fav: on ? 1 : 0, favBase: favBase }); } catch(e){}
         } else {
           favBtn.classList.toggle('on', !on);
           toast(r.msg || '操作失败');
@@ -2638,7 +2684,7 @@ async function openPost(id, fromEl){
           const oldL = Number((sp && sp.textContent) || 0);
           if (sp) sp.textContent = String(Math.max(0, oldL + (liked ? -1 : 1)));
           toast(liked ? '已取消点赞' : '已点赞');
-          try { refreshPostStats(lid, inner, { like: liked ? 0 : 1, likeBase: oldL }); } catch(e){}
+          try { ovSet(lid, { like: liked ? 0 : 1, likeCount: Math.max(0, oldL + (liked ? -1 : 1)) }); applyStatOverride(lid); refreshPostStats(lid, inner, { like: liked ? 0 : 1, likeBase: oldL }); } catch(e){}
         } else toast(r.msg || '操作失败');
       } catch (e) { toast('操作失败'); }
       delete likeBtn.dataset.busy;
@@ -6909,7 +6955,7 @@ document.addEventListener('click',e=>{
         const n = Number(d && (d.up || d.count));
         if (bEl && n > 0) bEl.textContent = String(n);
         /* 服务端只回 ok，真实数字再拉一次 favcount 覆盖掉本地乐观值 */
-        try { refreshPostStats(lid, likeEl.closest('.post-card'), { like: liked ? 0 : 1, likeBase: oldN }); } catch(e){}
+        try { ovSet(lid, { like: liked ? 0 : 1, likeCount: nextN }); applyStatOverride(lid); refreshPostStats(lid, likeEl.closest('.post-card'), { like: liked ? 0 : 1, likeBase: oldN }); } catch(e){}
         if (typeof toast === 'function') toast(liked ? '已取消点赞' : '已点赞');
       })
       .catch(err => {
