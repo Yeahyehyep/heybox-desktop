@@ -5818,8 +5818,9 @@ function uhRender(d, uid){
     '</div>' +
     (st ? '<div class="uh-steam"' +
         (st.profile.head_image ? ' style="background-image:url(' + imgU(st.profile.head_image) + ')"' : '') + '>' +
-        (d.bgVideo ? '<video class="uh-st-vid" src="' + esc(d.bgVideo) +
-          '" autoplay muted loop playsinline preload="auto" onerror="this.remove()"></video>' : '') +
+        /* 悬停用户卡不再自动播放 Steam 背景视频：鼠标移到作者名/评论用户名上就弹出卡片，
+           有动态背景的用户会像 B 站那样突然开始播（一打开帖子鼠标恰好停在作者行上就中招）。
+           卡片里只用 head_image 做背景，足够辨识。 */
         '<div class="uh-st-top">' +
           '<img class="uh-st-av" src="' + imgU(st.profile.steam_avatar || st.profile.avatar || '') + '" alt="" onerror="this.remove()">' +
           '<span class="uh-st-nm">' + esc(String(st.profile.name || '')) + '</span>' +
