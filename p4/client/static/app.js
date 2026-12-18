@@ -2191,7 +2191,7 @@ function bindPostVideoProgress(retry){
   v.addEventListener('ended', save);
 }
 
-async function openPost(id, fromEl){
+async function openPost(id, fromEl, opts){
   /* 未登录：强制扫码登录，不进入帖子详情，也不弹人机验证页 */
   if (!me.logged){
     window.__pendingPost = String(id);
@@ -2237,7 +2237,7 @@ async function openPost(id, fromEl){
     up.style.setProperty('z-index', '78', 'important');   /* 压到遮罩 89 之下 */
   }
   bd.classList.add('show'); panel.classList.add('show');
-  inner.innerHTML='<div class="post-shell"><div class="post-main"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div class="spinner"></div></div></div>';
+  if (!(opts && opts.quiet)) inner.innerHTML='<div class="post-shell"><div class="post-main"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div class="spinner"></div></div></div>';
   try{
     const d=await get(`/api/post?link_id=${id}&limit=20&pages=2`);
     if(d.need_login||d.status==='show_captcha'){
@@ -2404,34 +2404,61 @@ async function openPost(id, fromEl){
           </aside>
       </div>`;
 
-    /* 滚动加载更多评论：滚到接近底部自动翻页，去重后追加 */
+    /* 评论列表加载器
+       · 默认（首屏来自 /api/post 的 link/tree 分页）：滚动 → /api/post?page=N 追加
+       · 点了「正序/倒序/热门」后：排序 handler 把全部数据（已全局排序）交给 setLocal，
+         这里按 40 条一段做本地滚动加载（不再发网络请求） */
     (function(){
       const box = inner.querySelector('#floorList');
-      const tip = inner.querySelector('#floorMoreTip');
-      if (!box || !tip) return;
+      if (!box) return;
       const lid = String(L.linkid || L.link_id || '');
       let page = Number(d.pages_loaded || 1) + 1;
       const total = Number(d.total_page || 1);
-      const totalNum = Number(meta.total_floor_num || 0);
+      let totalNum = Number(meta.total_floor_num || 0);
       let busy = false, done = false;
+      let localAll = null;
+      const CHUNK = 40;
       const seen = new Set();
-      box.querySelectorAll('.floor').forEach(f => {
-        const cid = f.dataset.cid;
-        if (cid) seen.add(String(cid));
-      });
+      box.querySelectorAll('.floor').forEach(f => { const cid = f.dataset.cid; if (cid) seen.add(String(cid)); });
 
+      const tipEl = () => box.querySelector('#floorMoreTip');
+      const ensureTip = () => {
+        let t = tipEl();
+        if (!t){ t = document.createElement('div'); t.className = 'floor-more-tip'; t.id = 'floorMoreTip'; box.appendChild(t); }
+        return t;
+      };
       const finish = () => {
         done = true;
-        tip.textContent = totalNum ? '没有更多评论了（共 ' + totalNum + ' 层）' : '没有更多评论了';
-        tip.classList.add('end');
+        const t = ensureTip();
+        t.textContent = totalNum ? '没有更多评论了（共 ' + totalNum + ' 层）' : '没有更多评论了';
+        t.classList.add('end');
+        t.classList.remove('loading');
       };
-
+      const appendFloors = (floors) => {
+        const t = ensureTip();
+        const tmp = document.createElement('div');
+        tmp.innerHTML = floors.map((f, i) => floorHTML(f, i)).join('');
+        [...tmp.children].forEach(node => box.insertBefore(node, t));
+        bindFloors(box);
+        bindFloorLikes(box);
+      };
       const loadMore = async () => {
         if (busy || done) return;
         busy = true;
-        tip.textContent = '加载中…';
-        tip.classList.add('loading');
+        let t = ensureTip();
         try{
+          if (localAll){
+            const chunk = localAll.splice(0, CHUNK);
+            if (chunk.length) appendFloors(chunk);
+            busy = false;
+            if (!localAll.length){ finish(); return; }
+            t = ensureTip(); t.classList.remove('loading','end');
+            t.textContent = '上滑加载更多评论（已 ' + box.querySelectorAll('.floor').length + ' / ' + totalNum + '）';
+            if (box.scrollHeight <= box.clientHeight + 40) setTimeout(loadMore, 0);
+            return;
+          }
+          t.textContent = '加载中…';
+          t.classList.add('loading');
           const dd = await get('/api/post?link_id=' + encodeURIComponent(lid) +
                                '&limit=20&page=' + page + '&pages=2');
           const fresh = arr(dd.floors).filter(f => {
@@ -2440,32 +2467,40 @@ async function openPost(id, fromEl){
             seen.add(cid);
             return true;
           });
-          if (fresh.length){
-            const tmp = document.createElement('div');
-            tmp.innerHTML = fresh.map((f, i) => floorHTML(f, i)).join('');
-            [...tmp.children].forEach(node => box.insertBefore(node, tip));
-            bindFloors(box);
-            bindFloorLikes(box);
-          }
+          if (fresh.length) appendFloors(fresh);
           page += Number(dd.pages_loaded || 1);
           busy = false;
-          tip.classList.remove('loading');
+          t = ensureTip();
+          t.classList.remove('loading');
           if (!fresh.length && page > total){ finish(); return; }
-          const n = box.querySelectorAll('.floor').length;
-          tip.textContent = '上滑加载更多评论（已 ' + n + ' / ' + totalNum + '）';
-          /* 内容还没填满一屏时继续加载 */
+          t.textContent = '上滑加载更多评论（已 ' + box.querySelectorAll('.floor').length + ' / ' + totalNum + '）';
           if (box.scrollHeight <= box.clientHeight + 40) loadMore();
         } catch (e){
           busy = false;
-          tip.classList.remove('loading');
-          tip.textContent = '加载失败，上滑重试';
+          t = ensureTip(); t.classList.remove('loading');
+          t.textContent = '加载失败，上滑重试';
         }
       };
-
       box.addEventListener('scroll', () => {
         if (busy || done) return;
         if (box.scrollTop + box.clientHeight >= box.scrollHeight - 240) loadMore();
       }, { passive: true });
+
+      window.__cmLoader = {
+        /* 排序切换后：把剩余楼层交给本地分段渲染 */
+        setLocal(arr2, total2){
+          localAll = arr2 || [];
+          if (typeof total2 === 'number' && total2 > 0) totalNum = total2;
+          done = false; busy = false;
+          seen.clear();
+          box.querySelectorAll('.floor').forEach(f => { const cid = f.dataset.cid; if (cid) seen.add(String(cid)); });
+          const t = ensureTip();
+          t.classList.remove('end', 'loading');
+          if (!localAll.length){ finish(); return; }
+          t.textContent = '上滑加载更多评论（已 ' + box.querySelectorAll('.floor').length + ' / ' + totalNum + '）';
+          if (box.scrollHeight <= box.clientHeight + 40) setTimeout(loadMore, 0);
+        }
+      };
 
       /* 首屏内容不足一屏时自动补一页 */
       if (box.scrollHeight <= box.clientHeight + 40) loadMore();
@@ -2769,7 +2804,7 @@ async function openPost(id, fromEl){
           toast('已发送');
           cmInput.innerHTML = '';
           if (window.__cmPending) window.__cmPending().length = 0;
-          openPost(lid, fromEl);          /* 重新拉一遍，让新评论出现 */
+          openPost(lid, fromEl, { quiet: true });   /* 静默重载：不闪加载骨架/不再播面板动画 */
         } else toast(r.msg || '发送失败');
       } catch (e) { toast('发送失败'); }
       cmSend.disabled = false;
@@ -2852,22 +2887,45 @@ async function openPost(id, fromEl){
         const key = btn.dataset.sort || '';
         try {
           let fs = [];
+          let totalNum2 = Number(meta.total_floor_num || 0);
           if (key === 'hot') {
             const d = await get('/api/hotcmt?link_id=' + encodeURIComponent(lid));
             fs = arr(d.floors);
             const num = inner.querySelector('.cm-num');
             if (num && d.num) num.textContent = d.num;
+            if (d.num) totalNum2 = Number(d.num) || totalNum2;
           } else {
-            const d = await get('/api/floors?link_id=' + encodeURIComponent(lid) +
-                                '&limit=50&sort=' + encodeURIComponent(key));
-            fs = arr(d.floors);
+            /* 正序/倒序：link/tree 不认 sort 参数（实测四种取值一样），所以把全部页取回来本地全局排序 */
+            const all = [], ids = new Set();
+            let pg = 1, pages = 1;
+            do {
+              const dd = await get('/api/floors?link_id=' + encodeURIComponent(lid) +
+                                    '&limit=50&sort=' + encodeURIComponent(key) + '&page=' + pg);
+              const fs0 = arr(dd.floors);
+              const mm = dd.meta || {};
+              if (pg === 1 && mm.total_page) pages = Math.max(1, Number(mm.total_page) || 1);
+              if (!fs0.length) break;
+              fs0.forEach(ff => {
+                const id0 = String(ff.commentid || ff.floor_num || '');
+                if (id0 && !ids.has(id0)) { ids.add(id0); all.push(ff); }
+              });
+              pg++;
+            } while (pg <= Math.min(pages, 80));
+            all.sort((x, y) => (Number(x.create_at) || 0) - (Number(y.create_at) || 0));
+            if (key === 'time_desc') all.reverse();
+            fs = all;
+            if (!totalNum2) totalNum2 = fs.length;
           }
-          listEl.innerHTML = fs.length
-            ? fs.map((f, i) => floorHTML(f, i)).join('')
+          const CH = 40;
+          const first = fs.slice(0, CH);
+          listEl.innerHTML = first.length
+            ? first.map((f, i) => floorHTML(f, i)).join('')
             : '<div class="empty">还没有评论</div>';
           bindFloors(listEl);
           bindFloorLikes(listEl);
           listEl.scrollTop = 0;
+          /* 剩下的交给 loader：滚动到底按 40 条一段本地渲染（不再发请求） */
+          try { if (window.__cmLoader && window.__cmLoader.setLocal) window.__cmLoader.setLocal(fs.slice(CH), Math.max(totalNum2 || 0, fs.length)); } catch(_){}
           /* 切排序的进场动效：整列楼层自下而上淡入，逐条错开一点 */
           try{
             listEl.classList.remove('sortAnim'); void listEl.offsetWidth; listEl.classList.add('sortAnim');
