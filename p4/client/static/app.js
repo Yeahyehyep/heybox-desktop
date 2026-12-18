@@ -3121,7 +3121,6 @@ function floorHTML(f,i=0){
     <div class="floor-main">
       <div class="floor-top">
         <span class="name" data-user="${u.userid||''}">${esc(u.username||'')}</span>
-        ${Number(f.is_cy) === 1 ? '<img class="cy-badge" src="/static/icon/official_cy_badge.png" alt="Cy" title="插眼" loading="lazy">' : ''}
         ${f.is_link_owner?'<span class="me">楼主</span>':''}
         ${(()=>{/* 认证徽章：和卡片/详情页同一套判断，achieved=1 且优先 medal_id=31 */
           const got = arr(u.medals).filter(m => m && Number(m.achieved) === 1 && m.img_url);
@@ -3135,7 +3134,7 @@ function floorHTML(f,i=0){
         <span class="cm-reply-btn" data-cid="${esc(String(f.commentid || ''))}" data-name="${esc(u.username||'')}" title="回复">回复</span>
         ${(u && u.userid && me.uid && String(u.userid) === String(me.uid)) ? '<span class="cm-del" data-cid="' + esc(String(f.commentid || '')) + '" title="删除这条评论">删除</span>' : ''}
       </div>
-      <div class="floor-text">${richText(f.text)||esc(f.text||'')}</div>
+      <div class="floor-text">${Number(f.is_cy) === 1 ? '<img class="cy-badge" src="/static/icon/official_cy_badge.png" alt="Cy" title="插眼" loading="lazy">' : ''}${richText(f.text)||esc(f.text||'')}</div>
       ${cmImgs(f.imgs)}
       ${subs.length || total ? `<div class="sub-wrap">
         ${subs.map(subHTML).join('')}
@@ -3177,14 +3176,13 @@ function subHTML(s){
   return `<div class="sub-row" data-scid="${esc(String(s.commentid || ''))}">` +
     `<div class="sr-head">` +
       `<span class="who" data-user="${u.userid||''}">${esc(u.username||'')}</span>` +
-      (Number(s.is_cy) === 1 ? '<img class="cy-badge" src="/static/icon/official_cy_badge.png" alt="Cy" title="插眼" loading="lazy">' : '') +
       (s.is_link_owner ? '<span class="sub-me">楼主</span>' : '') +
       (ru.username ? `<span class="rt">回复 <b data-user="${ru.userid||''}">${esc(ru.username)}</b></span>` : '') +
       `<span class="stm">${ts(s.create_at)}${s.ip_location?' '+esc(s.ip_location):''}</span>` +
       `<span class="cm-reply-btn" data-cid="${esc(String(s.commentid||''))}" data-name="${esc(u.username||'')}" title="回复">回复</span>` +
       (String(u.userid||'') && me.uid && String(u.userid) === String(me.uid||'') ? `<span class="cm-del" data-cid="${esc(String(s.commentid||''))}" title="删除这条回复">删除</span>` : '') +
     `</div>` +
-    `<div class="st">${richText(s.text)||esc(s.text||'')}</div>` +
+    `<div class="st">${Number(s.is_cy) === 1 ? '<img class="cy-badge" src="/static/icon/official_cy_badge.png" alt="Cy" title="插眼" loading="lazy">' : ''}${richText(s.text)||esc(s.text||'')}</div>` +
     cmImgs(s.imgs) +
   `</div>`;
 }

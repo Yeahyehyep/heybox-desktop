@@ -20060,3 +20060,36 @@ html.v2[data-theme] #postPanel .cm-reply .cm-reply-x:hover{
   background: var(--surface-3) !important;
   border-color: var(--text-3) !important; color: var(--text) !important;
 }
+
+
+/* V106 · CY 徽标移到评论正文前面；回复提示条的 × 用 CSS 画叉（精确居中）+ 与文字垂直对齐 */
+html.v2[data-theme] .floor .floor-text .cy-badge,
+html.v2[data-theme] .floor .sub-row .st .cy-badge{
+  vertical-align: middle !important;
+  margin: 0 4px 0 0 !important;
+  position: relative; top: -1px;
+}
+html.v2[data-theme] #postPanel .cm-reply{
+  align-items: center !important;
+  line-height: 1.15 !important;
+}
+html.v2[data-theme] #postPanel .cm-reply b{
+  display: inline-flex; align-items: center; line-height: 1.15;
+}
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x{
+  position: relative;
+  font-size: 0 !important; line-height: 0 !important;
+  padding: 0 !important;
+  width: 18px !important; height: 18px !important; min-width: 18px !important;
+  transform: none !important;
+  flex: none !important; align-self: center !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+}
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x::before,
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x::after{
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 7px; height: 1.4px; border-radius: 1px;
+  background: currentColor; transform-origin: center;
+}
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x::before{ transform: translate(-50%,-50%) rotate(45deg); }
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x::after{ transform: translate(-50%,-50%) rotate(-45deg); }
