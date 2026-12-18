@@ -20023,3 +20023,40 @@ html.v2[data-theme] #postPanel .cm-reply .cm-reply-x{
   border-radius: 50% !important; flex: none !important;
 }
 html.v2[data-theme] #postPanel .cm-reply .cm-reply-x:hover{ background: var(--surface-3) !important; color: var(--text) !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V105 · 插眼(CY)评论的官方图标 + 回复提示条 × 对齐与描边
+     · 评论区里 is_cy=1 的评论/楼中楼：昵称旁显示官方 CY 徽标
+       深色主题用原图（深底白字），浅色主题反色（白底深字）以区分
+     · 「正在回复 @xx ×」：× 加 1px 描边圆框、与昵称同一水平中线
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] .cy-badge{
+  width: 18px !important; height: 18px !important;
+  display: inline-block !important; flex: none; vertical-align: middle;
+  border-radius: 5px; object-fit: contain; margin: 0 1px;
+  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text-3) 30%, transparent);
+}
+html[data-theme="light"] .cy-badge{ filter: invert(1) hue-rotate(180deg); }
+html.v2[data-theme] #postPanel .cm-reply{
+  display: flex !important; align-items: center !important;
+  line-height: 1.2 !important; gap: 4px;
+}
+html.v2[data-theme] #postPanel .cm-reply b{
+  display: inline-flex; align-items: center; line-height: 1.2;
+}
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x{
+  width: 18px !important; height: 18px !important; min-width: 18px !important;
+  border: 1px solid color-mix(in srgb, var(--text-3) 55%, transparent) !important;
+  border-radius: 50% !important;
+  background: color-mix(in srgb, var(--surface-3) 70%, transparent) !important;
+  color: var(--text-2) !important;
+  font-size: 12px !important; line-height: 1 !important; padding: 0 0 1px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  margin-left: 3px; flex: none !important;
+  transform: translateY(.5px);
+}
+html.v2[data-theme] #postPanel .cm-reply .cm-reply-x:hover{
+  background: var(--surface-3) !important;
+  border-color: var(--text-3) !important; color: var(--text) !important;
+}
