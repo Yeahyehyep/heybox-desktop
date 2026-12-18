@@ -2151,11 +2151,10 @@ async function openPost(id, fromEl){
        否则会渲染出一个「发布于 / 关注 / （无正文）」的空骨架 */
     if (!d || !d.link || (!d.link.linkid && !d.link.link_id)){
       /* 帖子被删/下架时小黑盒返回 status:failed + msg（如「抱歉，没有找到你要的帖子」）。
-         之前一律显示写死的「帖子不存在或已被删除。」，现在把服务端原话带出来并说明原因。 */
-      const why = (d && d.msg) ? String(d.msg) : '';
-      inner.innerHTML = '<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
-        '<div class="notice">' + esc(why || '帖子不存在或已被删除。') +
-        '<div style="font-size:11.5px;opacity:.65;margin-top:6px">帖子可能已被作者删除、或被投诉下架（以小黑盒服务器为准）</div></div></div>';
+         不占整个详情面板：直接关掉面板，弹一条小提示（toast）带出服务端原话。 */
+      const why = (d && d.msg) ? String(d.msg) : '帖子不存在或已被删除';
+      try { closePostPanel(); } catch(e){}
+      try { toast(why); } catch(e){}
       return;
     }
     const L=d.link||{}, floors=d.floors||[], meta=d.meta||{}, u=L.user||{}, games=arr(d.games);
@@ -2761,8 +2760,9 @@ async function openPost(id, fromEl){
       fb.disabled = false;
     };
   }catch(e){
-    inner.innerHTML=`<div class="post-main-full"><div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closePost()" title="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
-      <div class="notice">加载失败：${esc(e.message)}</div></div>`;
+    /* 加载失败也不再铺一整页空面板：关掉面板，弹小提示 */
+    try { closePostPanel(); } catch(_){}
+    try { toast('加载失败：' + ((e && e.message) || '请稍后重试')); } catch(_){}
   }
 }
 /* 小黑盒等级徽章：APK 里按等级区间分的金色渐变条，501x30 */
