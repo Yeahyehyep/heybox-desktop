@@ -2257,7 +2257,7 @@ async function openPost(id, fromEl, opts){
       try { toast(why); } catch(e){}
       return;
     }
-    const L=d.link||{}, floors=d.floors||[], meta=d.meta||{}, u=L.user||{}, games=arr(d.games);
+    const L=d.link||{}, floors=(d.floors||[]).filter(cmNotDeleted), meta=d.meta||{}, u=L.user||{}, games=arr(d.games);
   /* 打开帖子就记一次：上报云端（云端历史才有记录）+ 写本地兜底
      云端对浏览时长有阈值要求，先按 12 秒上报，离开时若停留更久再补一次 */
   try{
@@ -2464,6 +2464,7 @@ async function openPost(id, fromEl, opts){
           const dd = await get('/api/post?link_id=' + encodeURIComponent(lid) +
                                '&limit=20&page=' + page + '&pages=2');
           const fresh = arr(dd.floors).filter(f => {
+            if (!cmNotDeleted(f)) return false;
             const cid = String(f.commentid || f.floor_num || '');
             if (!cid || seen.has(cid)) return false;
             seen.add(cid);
@@ -2491,7 +2492,7 @@ async function openPost(id, fromEl, opts){
       window.__cmLoader = {
         /* 排序切换后：把剩余楼层交给本地分段渲染 */
         setLocal(arr2, total2){
-          localAll = arr2 || [];
+          localAll = (arr2 || []).filter(cmNotDeleted);
           if (typeof total2 === 'number' && total2 > 0) totalNum = total2;
           done = false; busy = false;
           seen.clear();
@@ -2907,6 +2908,7 @@ async function openPost(id, fromEl, opts){
             fs = await fetchAllFloors(lid, key, totalNum2 || Number(meta.total_floor_num || 0), Number(d.total_page || meta.total_page || 0));
             if (!totalNum2) totalNum2 = fs.length;
           }
+          fs = fs.filter(cmNotDeleted);
           const CH = 40;
           const first = fs.slice(0, CH);
           listEl.innerHTML = first.length
@@ -3110,8 +3112,15 @@ async function fetchAllFloors(lid, sort, totalNum, totalPages){
 }
 window.fetchAllFloors = fetchAllFloors;
 
+/* V108 · 本会话内已删除的评论 id：接口可能短暂仍返回它，重渲染时过滤掉 */
+function cmNotDeleted(f){
+  try { const id0 = String((f && (f.commentid || f.floor_num)) || ''); return !(window.__deletedCmts && window.__deletedCmts.has(id0)); }
+  catch(e){ return true; }
+}
+window.cmNotDeleted = cmNotDeleted;
+
 function floorHTML(f,i=0){
-  const u=f.user||{}, subs=arr(f.top_comment).slice(0,3);
+  const u=f.user||{}, subs=arr(f.top_comment).filter(cmNotDeleted).slice(0,3);
   const total = f.child_num || subs.length;
   /* 等级 ≥ 25 的头像加一圈官方成就环渐变（token: --paint-achievement-completion-ring） */
   const uLv = (u.level_info && u.level_info.level) || u.level || 0;
@@ -3215,7 +3224,7 @@ function bindFloors(root){
           if (id) shown.add(String(id));
         });
         const raw = arr(d.comments);
-        const rest = raw.filter(x => !shown.has(String(x.commentid || '')));
+        const rest = raw.filter(x => !shown.has(String(x.commentid || '')) && cmNotDeleted(x));
         /* child_num 说有回复、sub/comments 实际返回 0 条（那条回复已被删除/折叠/隐藏）：
            不再撑出「没有更多回复了」的空盒子，直接把按钮收掉并提示一下 */
         if (!rest.length){
@@ -3483,10 +3492,23 @@ function bindFloorDelete(root){
       try{
         const r = await get('/api/delcomment?commentid=' + encodeURIComponent(cid));
         if (r.ok){
+          /* 记下已删 id：接口可能短暂还返回它 / 本地排序缓存里也有 → 渲染时过滤掉 */
+          window.__deletedCmts = window.__deletedCmts || new Set();
+          window.__deletedCmts.add(String(cid));
+          try {
+            Object.keys(window.__cmSortCache || {}).forEach(k => {
+              const c = window.__cmSortCache[k];
+              if (c && c.floors) c.floors = c.floors.filter(x => String(x.commentid || '') !== String(cid));
+            });
+          } catch(e){}
           const host = el.closest('.sub-row') || el.closest('.floor');
           if (host) host.remove();
+          /* 评论数 -1（不再整页重开 → 排序不跳回热门、不闪） */
+          try {
+            const sp = document.querySelector('#postPanel .post-foot .pf-static span');
+            if (sp){ const n = Number(sp.textContent) || 0; if (n > 0) sp.textContent = String(n - 1); }
+          } catch(e){}
           toast('已删除');
-          try { if (window.__curPostId) openPost(window.__curPostId); } catch(e){}
         } else toast(r.msg || '删除失败');
       }catch(e){ toast('删除失败'); }
       delete el.dataset.busy;

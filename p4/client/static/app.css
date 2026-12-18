@@ -20103,3 +20103,38 @@ html[data-theme="light"] .cm-cy-tag img{
 html:not([data-theme="light"]) .cm-cy-tag img{
   filter: none !important;
 }
+
+
+/* V108 · 回复 / 删除 小按钮加边框；楼中楼回复按钮与用户名垂直居中 */
+html.v2[data-theme] .post-side-scroll > .floor .cm-reply-btn{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  height: 16px !important; padding: 0 6px !important; margin-left: 2px !important;
+  font-size: 10px !important; line-height: 1 !important;
+  border: 1px solid color-mix(in srgb, var(--text-3) 32%, transparent) !important;
+  border-radius: 6px !important;
+  color: var(--text-3) !important; opacity: .9;
+  background: transparent !important; cursor: pointer; flex: none !important;
+  vertical-align: middle !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .cm-reply-btn:hover{
+  color: var(--accent-2) !important; border-color: color-mix(in srgb, var(--accent-2) 55%, transparent) !important;
+  background: var(--accent-soft) !important; opacity: 1;
+}
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head{
+  align-items: center !important;
+}
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .cm-reply-btn{ height: 15px !important; padding: 0 5px !important; }
+html.v2[data-theme] #postPanel .cm-del{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  height: 16px !important; padding: 0 6px !important; line-height: 1 !important;
+  border: 1px solid color-mix(in srgb, var(--text-3) 32%, transparent) !important;
+  border-radius: 6px !important;
+  color: var(--text-3) !important; font-size: 10px !important;
+  background: transparent !important; cursor: pointer; flex: none !important;
+  margin-left: 2px !important;
+  transition: background .13s, color .13s, border-color .13s;
+}
+html.v2[data-theme] #postPanel .cm-del:hover{
+  color: #e0613a !important; border-color: color-mix(in srgb, #e0613a 55%, transparent) !important;
+  background: color-mix(in srgb, #e0613a 10%, transparent) !important;
+}
