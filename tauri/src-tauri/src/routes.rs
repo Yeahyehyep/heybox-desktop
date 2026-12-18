@@ -29,6 +29,17 @@ pub(crate) fn v_str(v: &Value, k: &str) -> String {
     }
 }
 
+/* 接口里的布尔位有时是 bool，有时是数字（1/0），as_bool() 对数字返回 None →
+   faved 永远算成 0，前端取消点赞时顺带把收藏也灭了。这里统一按真值解释。 */
+pub(crate) fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_i64().map(|x| x != 0).unwrap_or(false),
+        Some(Value::String(s)) => !s.is_empty() && s != "0" && s != "false",
+        _ => false,
+    }
+}
+
 pub(crate) fn v_arr(v: &Value) -> Vec<Value> {
     v.as_array().cloned().unwrap_or_default()
 }
@@ -628,9 +639,9 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             let t0 = topics.first().cloned().unwrap_or(json!({}));
             return json!({
                 "count": n,
-                "faved": if link.get("is_favour").and_then(|v| v.as_bool()).unwrap_or(false) { 1 } else { 0 },
+                "faved": if truthy(link.get("is_favour")) { 1 } else { 0 },
                 "awarded": if link.get("is_award_link").and_then(|v| v.as_i64()).unwrap_or(0) == 1 { 1 } else { 0 },
-                "article": if link.get("is_article").and_then(|v| v.as_bool()).unwrap_or(false) { 1 } else { 0 },
+                "article": if truthy(link.get("is_article")) { 1 } else { 0 },
                 "created": link.get("create_at").and_then(|v| v.as_i64()).unwrap_or(0),
                 "modified": link.get("modify_at").and_then(|v| v.as_i64()).unwrap_or(0),
                 "up": link.get("link_award_num").or_else(|| link.get("up")).and_then(|v| v.as_i64()).unwrap_or(0),

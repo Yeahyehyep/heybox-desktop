@@ -1160,7 +1160,7 @@ def handle_api(c, route, q):
             # 真正的发布时间只有详情里才有，顺手一起带出去让前端修正
             # 历史/收藏接口给的点赞评论常为 0，这里把详情里的真实值一并带回
             return {"count": int(n or 0),
-            "faved": 1 if link.get("is_favour") else 0,
+            "faved": 1 if int(link.get("is_favour") or 0) == 1 else 0,
                     "awarded": 1 if int(link.get("is_award_link") or 0) == 1 else 0,
                     "article": 1 if link.get("is_article") else 0,
                     "created": int(link.get("create_at") or 0),
