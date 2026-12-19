@@ -567,7 +567,12 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 "user": r.get("user").cloned().unwrap_or(json!({}))});
         }
         "/api/userfollow" => {
-            let p = vec![("userid".into(), g(q, "userid", ""))];
+            let mut p = vec![("userid".into(), g(q, "userid", ""))];
+            /* V158 · 可选分页：不传 offset/limit 时保持原样（loadFollowingSet 等整表调用不受影响） */
+            if !g(q, "offset", "").is_empty() || !g(q, "limit", "").is_empty() {
+                p.push(("offset".into(), g(q, "offset", "0")));
+                p.push(("limit".into(), g(q, "limit", "20")));
+            }
             let d = api(&c, "/bbs/app/profile/following/list", &p, 60, "GET").await;
             return json!({"status": d.get("status"), "users": d.get("follow_list").cloned().unwrap_or(json!([])), "cnt": d.get("follow_cnt").cloned().unwrap_or(json!({}))});
         }

@@ -4121,8 +4121,8 @@ async function openUser(uid){
               <div class="u-chips">
                 ${a.ip_location?`<span class="u-chip u-chip-ip"><span class="u-k">IP</span><b>${esc(String(a.ip_location).replace(/^IP[:：]\s*/,''))}</b></span>`:''}
                 <span class="u-chip u-chip-posts"><span class="u-k">帖子</span><b id="uPostCnt">--</b></span>
-                <span class="u-chip clk" data-ulist="follow" data-uid="${esc(String(a.userid||uid))}"><span class="u-k">关注</span><b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b></span>
-                <span class="u-chip clk" data-ulist="fans" data-uid="${esc(String(a.userid||uid))}"><span class="u-k">粉丝</span><b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b></span>
+                <span class="u-chip u-chip-follow"><span class="u-k">关注</span><b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b></span>
+                <span class="u-chip u-chip-fans"><span class="u-k">粉丝</span><b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b></span>
               </div>
             </div>
             ${me.uid && String(a.userid||uid) !== String(me.uid)
@@ -4360,53 +4360,87 @@ function uTabFx(hostEl, cntEl){
 
       const isFollow = kind === 'follow';
       const ck = kind + ':' + tid;
-      window.__ulistCache = window.__ulistCache || {};
-      /* 有缓存就直接铺，不闪加载态 */
-      if (!window.__ulistCache[ck]){
+      window.__ulistPaged = window.__ulistPaged || {};
+      const PAGE_N = 30;
+      let ps = window.__ulistPaged[ck];
+      const firstOpen = !ps;
+      if (!ps) ps = window.__ulistPaged[ck] = { users: [], offset: 0, total: null, done: false, busy: false };
+      hostEl.classList.remove('u-tab-out');
+      try { inner.onscroll = null; } catch(e){}
+
+      const uRowHtml = (u) => {
+        const uu = u.user || u;
+        const id = uu.userid || uu.user_id || '';
+        const lv = (uu.level_info && uu.level_info.level) || uu.level || 0;
+        return '<div class="u-row" data-uid="' + esc(String(id)) + '">' +
+          ((uu.avatar || uu.avartar) ? '<img class="av" src="' + imgU(uu.avatar || uu.avartar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="av"></span>') +
+          '<span class="meta"><span class="nm">' + esc(uu.username || '') + (lv ? (levelBadge(lv) || '') : '') + '</span>' +
+          '<span class="sub">' + esc(uu.signature || '') + '</span></span></div>';
+      };
+      const paintList = () => {
+        if (!ps.users.length){
+          hostEl.innerHTML = ps.done ? '<div class="empty" style="padding:30px 0">还没有' + (isFollow ? '关注' : '粉丝') + '</div>'
+            : '<div class="empty" style="padding:30px 0"><span class="spinner" style="display:inline-block"></span></div>';
+          return;
+        }
+        hostEl.innerHTML = '<div class="u-list">' + ps.users.map(uRowHtml).join('') + '</div>' +
+          (ps.done ? '<div class="u-list-end">— 已经到底了 —</div>' : '<div class="u-list-more">加载中…</div>');
+        hostEl.querySelectorAll('.u-row[data-uid]').forEach(x => x.onclick = () => openUser(x.dataset.uid));
+      };
+      const fetchULPage = async () => {
+        if (ps.busy || ps.done) return false;
+        ps.busy = true;
+        try {
+          const r = await get('/api/' + (isFollow ? 'userfollow' : 'userfans') + '?userid=' + encodeURIComponent(tid) + '&offset=' + ps.offset + '&limit=' + PAGE_N);
+          const got = arr(r.users);
+          const seen = new Set(ps.users.map(u => { const uu = u.user || u; return String(uu.userid || uu.user_id || ''); }));
+          got.forEach(x => {
+            const uu = x.user || x;
+            const id = String(uu.userid || uu.user_id || '');
+            if (!seen.has(id)){ seen.add(id); ps.users.push(x); }
+          });
+          ps.offset += got.length;
+          const cnt = r.cnt || {};
+          const tv = cnt.fan_num != null ? cnt.fan_num : cnt.follow_num;
+          if (tv != null && !isNaN(Number(tv))) ps.total = Number(tv);
+          if (!got.length || got.length < PAGE_N || (ps.total != null && ps.users.length >= ps.total)) ps.done = true;
+          ps.busy = false;
+          return true;
+        } catch(err){
+          ps.busy = false;
+          try { hostEl.insertAdjacentHTML('beforeend', '<div class="notice" style="text-align:center;padding:12px 0">加载失败，滑动重试</div>'); } catch(e){}
+          return false;
+        }
+      };
+
+      const c0 = $('#upCnt'); if (c0) c0.textContent = '';
+      if (firstOpen){
         hostEl.style.transition = 'opacity .12s';
         hostEl.style.opacity = '.45';
         hostEl.style.pointerEvents = 'none';
-      }
-      try{
-        let r = window.__ulistCache[ck];
-        if (!r){
-          r = await get('/api/' + (isFollow ? 'userfollow' : 'userfans') + '?userid=' + encodeURIComponent(tid));
-          window.__ulistCache[ck] = r;
-        }
-        const list = arr(r.users);
+        paintList();
+        await fetchULPage();
         hostEl.style.opacity = '';
         hostEl.style.pointerEvents = '';
-        hostEl.classList.remove('u-tab-out');
-        const c = $('#upCnt');
-        if (c) c.textContent = list.length ? list.length + ' 人' : '';
-        hostEl.innerHTML = list.length
-          ? '<div class="u-list">' + list.map(u => {
-              const uu = u.user || u;
-              const id = uu.userid || uu.user_id || '';
-              const lv = (uu.level_info && uu.level_info.level) || uu.level || 0;
-              return '<div class="u-row" data-uid="' + esc(String(id)) + '">' +
-                ((uu.avatar || uu.avartar) ? '<img class="av" src="' + imgU(uu.avatar || uu.avartar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="av"></span>') +
-                '<span class="meta"><span class="nm">' + esc(uu.username || '') + (lv ? (levelBadge(lv) || '') : '') + '</span>' +
-                '<span class="sub">' + esc(uu.signature || '') + '</span></span></div>';
-            }).join('') + '</div>'
-          : '<div class="empty" style="padding:30px 0">还没有' + (isFollow ? '关注' : '粉丝') + '</div>';
-        hostEl.querySelectorAll('.u-row[data-uid]').forEach(x => x.onclick = () => openUser(x.dataset.uid));
-        uTabFx(hostEl, c);
-      }catch(err){
-        hostEl.style.opacity = '';
-        hostEl.style.pointerEvents = '';
-        hostEl.innerHTML = '<div class="notice">加载失败：' + esc(String((err && err.message) || err)) + '</div>';
+        paintList();
+      } else {
+        paintList();
       }
+      try {
+        inner.onscroll = () => {
+          if (!hostEl.isConnected) return;
+          if (inner.scrollTop + inner.clientHeight < inner.scrollHeight - 260) return;
+          if (ps.busy || ps.done) return;
+          fetchULPage().then(ok => { if (ok && hostEl.isConnected) paintList(); });
+        };
+      } catch(e){}
+      uTabFx(hostEl, c0);
     };
 
     if (tabBar) tabBar.querySelectorAll('.u-tab').forEach(b => {
       b.onclick = (e) => { e.stopPropagation(); switchUserTab(b.dataset.utab); };
     });
-    /* 头像下面那两个数字也指向同样的页签，行为保持一致 */
-    inner.querySelectorAll('[data-ulist]').forEach(el => el.onclick = (e) => {
-      e.stopPropagation();
-      switchUserTab(el.dataset.ulist === 'follow' ? 'follow' : 'fans');
-    });
+    /* V158 · 关注/粉丝胶囊只展示，不再点击跳转页签 */
     window.__switchUserTab = switchUserTab;
 
     /* 资料页的关注按钮：初始状态按关注列表判断，点了可关注/取消关注 */
@@ -7039,6 +7073,7 @@ document.addEventListener('mouseover', (ev) => {
   if (!el) return;
   if (el.tagName === 'BUTTON' || el.classList.contains('btn-follow') || el.classList.contains('fr-follow')) return;
   if (el.closest('#acctMenu') || el.closest('#uhCard')) return;
+  if (el.closest('.u-chips') || el.closest('.u-acts') || el.closest('.u-chip')) return;  /* V158 · 资料页的关注/粉丝胶囊与按钮不弹悬停卡 */
   const uid = String(el.dataset.uid || el.dataset.user || '');
   if (!uid || (me && me.uid && String(me.uid) === uid)) return;
   if (uhHide){ clearTimeout(uhHide); uhHide = null; }

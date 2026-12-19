@@ -1284,7 +1284,11 @@ def handle_api(c, route, q):
 
     if route == "/api/userfollow":
         # 关注列表：响应顶层就是数据（follow_list + follow_cnt），不包 result
-        d = api(c, "/bbs/app/profile/following/list", {"userid": g("userid")}, 60)
+        _p = {"userid": g("userid")}
+        if g("offset") or g("limit"):
+            _p["offset"] = g("offset", "0")
+            _p["limit"] = g("limit", "20")
+        d = api(c, "/bbs/app/profile/following/list", _p, 60)
         lst = d.get("follow_list") or []
         return {"status": d.get("status"), "users": lst,
                 "cnt": d.get("follow_cnt") or {}}

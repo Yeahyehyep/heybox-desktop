@@ -21324,3 +21324,42 @@ html[data-theme="dark"] #userPanel .u-hero2 .u-cert{ color: #f0c060; }
 @media (max-width: 760px){
   #userPanel #userPosts .post-list{ column-count: 1; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V158 · 资料页细化
+     ①封面层叠：视频/背景不再盖住头像（hero-body 上浮 z-index）
+     ②信息胶囊等宽、统一高度、内容居中；操作按钮文字居中
+     ③帖子卡片间留出呼吸（列间距 16 / 行间距 16）
+     ④排序菜单宽度随内容（去掉右侧空白）
+     ⑤关注/粉丝列表到底/加载提示样式
+   ═══════════════════════════════════════════════════════════════ */
+#userPanel .u-hero2 .u-cover{ z-index: 0; }
+#userPanel .u-hero2 .u-hero-body{ position: relative; z-index: 2; }
+
+#userPanel .u-hero2 .u-chips{ align-items: stretch !important; }
+#userPanel .u-hero2 .u-chip{
+  min-width: 62px !important;
+  height: 46px !important;
+  padding: 5px 12px !important;
+  justify-content: center !important;
+  align-items: center !important;
+  text-align: center !important;
+}
+#userPanel .u-hero2 .u-chip .u-k,
+#userPanel .u-hero2 .u-chip b{ display: block; width: 100%; text-align: center; }
+#userPanel .u-hero2 .u-chip.clk{ cursor: default !important; }
+#userPanel .u-hero2 .u-acts .u-act-btn{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  line-height: 1 !important;
+}
+
+#userPanel #userPosts .post-list{ column-gap: 16px !important; }
+#userPanel #userPosts .post-list > .post-card{ margin: 0 0 16px !important; }
+
+#userPanel .u-sort-menu{ min-width: 0 !important; width: max-content !important; }
+#userPanel .u-sort-menu .u-sort-item{ padding: 0 14px !important; white-space: nowrap; }
+#userPanel .u-sort-menu .u-sort-item.on::after{ content: none !important; }
+
+#userPanel .u-list-end{ text-align: center; color: var(--text-3); font-size: 11px; padding: 14px 0 6px; }
+#userPanel .u-list-more{ text-align: center; color: var(--text-3); font-size: 11px; padding: 10px 0 4px; }
