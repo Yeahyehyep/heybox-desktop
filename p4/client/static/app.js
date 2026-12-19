@@ -4121,8 +4121,8 @@ async function openUser(uid){
               <div class="u-chips">
                 ${a.ip_location?`<span class="u-chip u-chip-ip">📍 ${esc(String(a.ip_location).replace(/^IP[:：]\s*/,''))}</span>`:''}
                 <span class="u-chip u-chip-posts">帖子 <b id="uPostCnt">--</b></span>
-                <span class="u-chip clk" data-ulist="follow" data-uid="${esc(String(a.userid||uid))}"><b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b> 关注</span>
-                <span class="u-chip clk" data-ulist="fans" data-uid="${esc(String(a.userid||uid))}"><b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b> 粉丝</span>
+                <span class="u-chip clk" data-ulist="follow" data-uid="${esc(String(a.userid||uid))}">关注 <b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b></span>
+                <span class="u-chip clk" data-ulist="fans" data-uid="${esc(String(a.userid||uid))}">粉丝 <b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b></span>
               </div>
             </div>
             ${me.uid && String(a.userid||uid) !== String(me.uid)
