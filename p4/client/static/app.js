@@ -4210,6 +4210,18 @@ function uTabFx(hostEl, cntEl){
     const switchUserTab = async (kind) => {
       if (tabBar) tabBar.querySelectorAll('.u-tab').forEach(b => b.classList.toggle('on', b.dataset.utab === kind));
       try { const _ss = inner.querySelector('#uSortWrap'); if (_ss) _ss.style.display = (kind === 'posts') ? '' : 'none'; } catch(e){}
+      /* V160 · 切页签前先摘掉「游戏」页残留的滚动监听：它以前只从 .scroller 摘、没从 panel-inner 摘，
+         而且闭包里 kind 永远是 'games'、hostEl 又是同一个 #userPosts → 在粉丝页滚到底会触发它 loadPage/paint 把粉丝列表换成游戏列表 */
+      try {
+        const _prevUg = window.__ugScroll;
+        if (_prevUg){
+          const _sc0 = document.querySelector('.scroller') || document.scrollingElement;
+          if (_sc0) _sc0.removeEventListener('scroll', _prevUg);
+          if (inner) inner.removeEventListener('scroll', _prevUg);
+          window.__ugScroll = null;
+        }
+        if (inner) inner.onscroll = null;
+      } catch(e){}
       const tid = String(a.userid || uid || '');
       if (!hostEl) return;
 
@@ -4342,8 +4354,13 @@ function uTabFx(hostEl, cntEl){
         /* 滚动到底部自动续拉（不用「加载更多」按钮） */
         const sc = document.querySelector('.scroller') || document.scrollingElement;
         const onScroll = () => {
-          if (!document.body.contains(hostEl) || kind !== 'games') {
+          const active = tabBar && tabBar.querySelector('.u-tab.on');
+          const onGames = !!(active && active.dataset.utab === 'games');
+          if (!document.body.contains(hostEl) || !onGames) {
             sc.removeEventListener('scroll', onScroll);
+            const _p0 = hostEl.closest('.panel-inner');
+            if (_p0) _p0.removeEventListener('scroll', onScroll);
+            if (window.__ugScroll === onScroll) window.__ugScroll = null;
             return;
           }
           const panel = hostEl.closest('.panel-inner');
@@ -4352,6 +4369,7 @@ function uTabFx(hostEl, cntEl){
           if (rest < 240) loadPage();
         };
         hostEl.__ugScroll = onScroll;
+        window.__ugScroll = onScroll;
         await loadPage();
         sc.addEventListener('scroll', onScroll, { passive: true });
         const pn = hostEl.closest('.panel-inner');
