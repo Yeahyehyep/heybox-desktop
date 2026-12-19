@@ -6762,7 +6762,7 @@ function uhInit(){
 }
 function uhScheduleHide(){
   if (uhHide) clearTimeout(uhHide);
-  uhHide = setTimeout(() => { if (uhEl) uhEl.hidden = true; uhUid = ''; }, 160);
+  uhHide = setTimeout(() => { if (uhEl) uhEl.hidden = true; uhUid = ''; }, 260);
 }
 function uhPlace(ev){
   const el = uhInit();
@@ -6799,8 +6799,13 @@ async function uhFetch(uid){
         }
       } catch (e){}
     }
+    /* V142 · 认证/勋章：medals 里 achieved=1 的取一个（优先个人认证 medal_id 31） */
+    const mlist = [].concat(arr(a.medal), arr(a.medals)).filter(m => m && Number(m.achieved) === 1 && (m.img_url || m.name));
+    const certObj = mlist.find(m => Number(m.medal_id) === 31) || mlist[0] || null;
     const out = {
       bgVideo: bgVideo,
+      cert: !!certObj,
+      certName: certObj ? (certObj.name || '已认证') : '',
       name: a.username || '',
       avatar: a.avatar || '',
       level: (a.level_info && a.level_info.level) || a.level || 0,
@@ -6826,24 +6831,71 @@ function uhRender(d, uid){
       (d.avatar ? '<img class="uh-av" src="' + imgU(d.avatar) + '" alt="" onerror="imgFallback(this)">' : '<span class="uh-av"></span>') +
       '<div class="uh-meta">' +
         '<div class="uh-line"><span class="uh-name">' + esc(d.name || uid) + '</span>' +
-          (d.level ? (levelBadge(d.level) || '<span class="uh-lv">Lv.' + esc(String(d.level)) + '</span>') : '') + '</div>' +
-        (d.sign ? '<div class="uh-sign">' + esc(String(d.sign).slice(0, 40)) + '</div>' : '') +
-        '<div class="uh-stats"><b>' + d.follow + '</b>关注<span class="dot">·</span><b>' + d.fans + '</b>粉丝</div>' +
+          (d.level ? '<span class="uh-lv">Lv.' + esc(String(d.level)) + '</span>' : '') +
+          (d.cert ? '<span class="uh-cert" title="' + esc(d.certName || '已认证') + '">✓</span>' : '') +
+        '</div>' +
+        (d.sign ? '<div class="uh-sign">' + esc(String(d.sign)) + '</div>' : '') +
+        '<div class="uh-stats">' +
+          '<button type="button" class="uh-chip" data-uh-tab="follow"><b>' + d.follow + '</b>关注</button>' +
+          '<button type="button" class="uh-chip" data-uh-tab="fans"><b>' + d.fans + '</b>粉丝</button>' +
+        '</div>' +
       '</div>' +
     '</div>' +
     (st ? '<div class="uh-steam"' +
         (st.profile.head_image ? ' style="background-image:url(' + imgU(st.profile.head_image) + ')"' : '') + '>' +
-        /* 悬停用户卡不再自动播放 Steam 背景视频：鼠标移到作者名/评论用户名上就弹出卡片，
-           有动态背景的用户会像 B 站那样突然开始播（一打开帖子鼠标恰好停在作者行上就中招）。
-           卡片里只用 head_image 做背景，足够辨识。 */
         '<div class="uh-st-top">' +
           '<img class="uh-st-av" src="' + imgU(st.profile.steam_avatar || st.profile.avatar || '') + '" alt="" onerror="this.remove()">' +
           '<span class="uh-st-nm">' + esc(String(st.profile.name || '')) + '</span>' +
           '<span class="uh-st-lv">' + esc(String(st.profile.level || 0)) + '</span>' +
+          '<span class="uh-st-tag">STEAM</span>' +
         '</div>' +
         '<div class="uh-st-ov">' + cell('worth') + cell('time') + cell('count') + '</div>' +
-      '</div>' : '');
+      '</div>' : '') +
+    '<div class="uh-btns">' +
+      '<button type="button" class="uh-btn uh-follow" data-uh-uid="' + esc(String(uid)) + '">+ 关注</button>' +
+      '<button type="button" class="uh-btn uh-more" data-uh-uid="' + esc(String(uid)) + '">查看资料 ›</button>' +
+    '</div>';
 }
+function uhBind(uid, box){
+  try {
+    const fbtn = box.querySelector('.uh-follow');
+    if (fbtn){
+      try { loadFollowingSet().then(set => { if (set && set.has(String(uid))){ fbtn.textContent = '已关注'; fbtn.classList.add('done'); } }).catch(()=>{}); } catch(e){}
+      fbtn.onclick = async (ev) => {
+        ev.stopPropagation(); ev.preventDefault();
+        if (fbtn.dataset.busy === '1') return;
+        fbtn.dataset.busy = '1';
+        const was = fbtn.classList.contains('done');
+        try {
+          const r = was ? await get('/api/unfollow?userid=' + encodeURIComponent(uid))
+                        : await get('/api/follow?userid=' + encodeURIComponent(uid));
+          if (r && r.ok){
+            fbtn.classList.toggle('done', !was);
+            fbtn.textContent = was ? '+ 关注' : '已关注';
+            try { if (__followingSet && __followingSet.has){ if (was) __followingSet.delete(String(uid)); else __followingSet.add(String(uid)); } } catch(e){}
+            toast(was ? '已取消关注' : '已关注');
+          } else { toast((r && r.msg) || '操作失败'); }
+        } catch(e){ toast('操作失败'); }
+        delete fbtn.dataset.busy;
+      };
+    }
+    box.querySelectorAll('.uh-chip').forEach(c => {
+      c.onclick = async (ev) => {
+        ev.stopPropagation(); ev.preventDefault();
+        const tb = c.dataset.uhTab || '';
+        box.hidden = true; uhUid = '';
+        try {
+          await openUser(uid);
+          if (tb) setTimeout(() => { try { const bt = document.querySelector('#userPanel .u-tab[data-utab="' + tb + '"]'); if (bt) bt.click(); } catch(e){} }, 150);
+        } catch(e){}
+      };
+    });
+    const mb = box.querySelector('.uh-more');
+    if (mb) mb.onclick = (ev) => { ev.stopPropagation(); ev.preventDefault(); box.hidden = true; uhUid = ''; try { openUser(uid); } catch(e){} };
+    box.onclick = () => { box.hidden = true; uhUid = ''; if (typeof openUser === 'function') openUser(uid); };
+  } catch(e){}
+}
+
 document.addEventListener('mouseover', (ev) => {
   const el = ev.target.closest('[data-uid],[data-user],.pa-name,.ac-name,.who');
   if (!el) return;
@@ -6858,12 +6910,13 @@ document.addEventListener('mouseover', (ev) => {
   uhTimer = setTimeout(async () => {
     uhUid = uid;
     const box = uhInit();
-    box.innerHTML = '<div class="uh-loading">加载中…</div>';
+    box.innerHTML = '<div class="uh-skel"><div class="sk-av"></div><div class="sk-lines"><i></i><i></i><i></i></div></div>';
     uhPlace({ clientX: cx, clientY: cy });
     const d = await uhFetch(uid);
     if (uhUid !== uid) return;
     box.innerHTML = uhRender(d, uid);
-    box.onclick = () => { box.hidden = true; uhUid = ''; if (typeof openUser === 'function') openUser(uid); };
+    uhPlace({ clientX: cx, clientY: cy });
+    uhBind(uid, box);
   }, 260);
 });
 document.addEventListener('mouseout', (ev) => {
