@@ -369,7 +369,9 @@ fn handle_video_conn(mut stream: std::net::TcpStream){
     let head = String::from_utf8_lossy(&buf[..n]).to_string();
     let first = head.lines().next().unwrap_or("");
     let path = first.split_whitespace().nth(1).unwrap_or("").to_string();
-    if !path.starts_with("/video"){
+    /* V147 · 同时支持 /media?url=（悬停卡 Steam 动态背景走同一个流式代理，Range 透传、边下边播） */
+    let is_media = path.starts_with("/media");
+    if !path.starts_with("/video") && !is_media{
         let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         return;
     }
@@ -389,9 +391,15 @@ fn handle_video_conn(mut stream: std::net::TcpStream){
         }
     }
     tauri::async_runtime::block_on(async move {
-        let mut vurl = match resolve_video_url(&link_id, &direct).await { Some(u) => u, None => return };
+        let mut vurl = if is_media {
+            if direct.is_empty() { return; }
+            direct.clone()
+        } else {
+            match resolve_video_url(&link_id, &direct).await { Some(u) => u, None => return }
+        };
+        let referer = if is_media { "https://steamcommunity.com/" } else { "https://www.xiaoheihe.cn/" };
         let do_get = |u: &str, rg: Option<&str>| {
-            let mut rq = video_http().get(u).header("Referer", "https://www.xiaoheihe.cn/");
+            let mut rq = video_http().get(u).header("Referer", referer);
             if let Some(r) = rg { rq = rq.header("Range", r); }
             rq
         };
@@ -406,9 +414,10 @@ fn handle_video_conn(mut stream: std::net::TcpStream){
         let status = resp.status().as_u16();
         let cl = resp.headers().get(reqwest::header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
         let cr = resp.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+        let ct = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(|s| s.to_string()).unwrap_or_else(|| "video/mp4".to_string());
         let mut h = String::new();
         h.push_str(&format!("HTTP/1.1 {} {}\r\n", status, if status == 206 { "Partial Content" } else { "OK" }));
-        h.push_str("Content-Type: video/mp4\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n");
+        h.push_str(&format!("Content-Type: {}\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\n", ct));
         if let Some(cl) = &cl { h.push_str(&format!("Content-Length: {}\r\n", cl)); }
         if let Some(cr) = &cr { h.push_str(&format!("Content-Range: {}\r\n", cr)); }
         h.push_str("\r\n");

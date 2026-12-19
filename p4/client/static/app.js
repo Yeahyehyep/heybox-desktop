@@ -6780,36 +6780,17 @@ function uhPlace(ev){
 async function uhFetch(uid){
   if (uhCache.has(uid)) return uhCache.get(uid);
   const task = (async () => {
-    const [u, sv] = await Promise.all([
-      get('/api/userfull?userid=' + encodeURIComponent(uid), 12000).catch(() => null),
-      get('/api/steamoverview?userid=' + encodeURIComponent(uid), 12000).catch(() => null)
-    ]);
+    /* V147 · 只等用户资料（快），Steam 概览(含动态背景)另行异步补，不再用 Promise.all 拖住整张卡片 */
+    const u = await get('/api/userfull?userid=' + encodeURIComponent(uid), 12000).catch(() => null);
     const R = (u && u.result) || {};
     const a = R.account_detail || {};
     const bi = a.bbs_info || {};
-    let bgVideo = '';
-    let bgImg = '';
-    const eq = (sv && sv.equipped) || {};
-    /* V144 · 没有动画背景时，Steam equipped 自带静态大图也能当背景 */
-    bgImg = eq.mini_img || eq.bg_img || '';
-    const rawEq = eq.mini_webm || eq.bg_webm || eq.mini_mp4 || eq.bg_mp4 || '';
-    if (rawEq) bgVideo = mediaU(rawEq);
-    if (!bgVideo && sv && sv.profile && sv.profile.steam_id){
-      /* 没有 equipped（比如没配动画背景）时才去抓主页 HTML 兜底 */
-      try{
-        const vb = await get('/api/steambg?steam_id=' + encodeURIComponent(sv.profile.steam_id), 10000);
-        if (vb && vb.status === 'ok'){
-          const raw = vb.webm || vb.mp4 || '';
-          if (raw) bgVideo = mediaU(raw);
-        }
-      } catch (e){}
-    }
     /* V142 · 认证/勋章：medals 里 achieved=1 的取一个（优先个人认证 medal_id 31） */
     const mlist = [].concat(arr(a.medal), arr(a.medals)).filter(m => m && Number(m.achieved) === 1 && (m.img_url || m.name));
     const certObj = mlist.find(m => Number(m.medal_id) === 31) || mlist[0] || null;
-    const out = {
-      bgVideo: bgVideo,
-      bgImg: bgImg,
+    return {
+      bgVideo: '',
+      bgImg: '',
       cert: !!certObj,
       certImg: certObj ? (certObj.img_url || '') : '',
       certName: certObj ? (certObj.name || '已认证') : '',
@@ -6819,11 +6800,38 @@ async function uhFetch(uid){
       sign: bi.signature || a.signature || '',
       follow: bi.follow_num != null ? bi.follow_num : (a.friends_count || 0),
       fans: bi.fan_num != null ? bi.fan_num : (bi.inter_follow_num || 0),
-      steam: (sv && sv.status === 'ok' && sv.profile) ? sv : null
+      steam: null
     };
-    return out;
   })();
   uhCache.set(uid, task);
+  return task;
+}
+const uhSteamCache = new Map();
+async function uhSteamFetch(uid){
+  if (uhSteamCache.has(uid)) return uhSteamCache.get(uid);
+  const task = (async () => {
+    const sv = await get('/api/steamoverview?userid=' + encodeURIComponent(uid), 12000).catch(() => null);
+    if (!(sv && sv.status === 'ok' && sv.profile)) return null;
+    let bgVideo = '';
+    let bgImg = '';
+    const eq = sv.equipped || {};
+    /* V144 · Steam equipped 自带静态大图也能当背景兜底 */
+    bgImg = eq.mini_img || eq.bg_img || '';
+    const rawEq = eq.mini_webm || eq.bg_webm || eq.mini_mp4 || eq.bg_mp4 || '';
+    if (rawEq) bgVideo = mediaU(rawEq);
+    if (!bgVideo && sv.profile.steam_id){
+      /* 没有 equipped（没配动画背景）时才去抓主页 HTML 兜底 */
+      try{
+        const vb = await get('/api/steambg?steam_id=' + encodeURIComponent(sv.profile.steam_id), 10000);
+        if (vb && vb.status === 'ok'){
+          const raw = vb.webm || vb.mp4 || '';
+          if (raw) bgVideo = mediaU(raw);
+        }
+      } catch (e){}
+    }
+    return { sv: sv, bgVideo: bgVideo, bgImg: bgImg };
+  })();
+  uhSteamCache.set(uid, task);
   return task;
 }
 function uhRender(d, uid){
@@ -6928,6 +6936,16 @@ document.addEventListener('mouseover', (ev) => {
     box.innerHTML = uhRender(d, uid);
     uhPlace({ clientX: cx, clientY: cy });
     uhBind(uid, box);
+    /* V147 · Steam 资料 + 动态背景异步补上（不阻塞卡片首屏） */
+    try{
+      uhSteamFetch(uid).then(st => {
+        if (!st || uhUid !== uid) return;
+        const d2 = Object.assign({}, d, { steam: st.sv, bgVideo: st.bgVideo, bgImg: st.bgImg });
+        box.innerHTML = uhRender(d2, uid);
+        uhPlace({ clientX: cx, clientY: cy });
+        uhBind(uid, box);
+      }).catch(() => {});
+    } catch(e){}
   }, 260);
 });
 document.addEventListener('mouseout', (ev) => {
