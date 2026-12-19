@@ -21021,3 +21021,31 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
 .uh-steam-ph .ph-ov{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .uh-steam-ph .ph-ov i{ display: block; height: 48px; border-radius: 10px; background: rgba(255,255,255,.10); }
 .uh-steam-ph .ph-top i, .uh-steam-ph .ph-ov i{ animation: uhShimmer 1.2s infinite ease-in-out; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V152 · ①Steam 占位骨架改成与正式内容同结构的 DOM/字号/padding（高度完全一致，加载完不再变高）；
+          ②Steam 卡底色统一深色（#1b2233），视频/图片未出帧前不再闪白（浅色主题下 var(--surface-3) 是浅色）
+   ═══════════════════════════════════════════════════════════════ */
+.uh-card .uh-steam{ background-color: #1b2233 !important; }
+.uh-steam-ph{
+  height: auto !important; display: block !important; min-height: 0 !important;
+}
+.uh-steam-ph .uh-st-av{ display: block; width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,.14); }
+.uh-steam-ph .uh-st-nm,
+.uh-steam-ph .uh-st-lv,
+.uh-steam-ph .uh-st-tag,
+.uh-steam-ph .uh-st-ov b,
+.uh-steam-ph .uh-st-ov span{
+  color: transparent !important;
+  text-shadow: none !important;
+}
+.uh-steam-ph .uh-st-lv{ background: rgba(255,255,255,.10) !important; }
+.uh-steam-ph .uh-st-tag{ background: rgba(255,255,255,.10) !important; }
+.uh-steam-ph .uh-st-ov .c{ background: rgba(255,255,255,.07) !important; }
+.uh-steam-ph .uh-st-av,
+.uh-steam-ph .uh-st-lv,
+.uh-steam-ph .uh-st-tag,
+.uh-steam-ph .uh-st-ov .c{
+  animation: uhShimmer 1.2s infinite ease-in-out;
+}

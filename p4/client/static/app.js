@@ -6872,7 +6872,10 @@ function uhRender(d, uid){
           '<span class="uh-st-tag">STEAM</span>' +
         '</div>' +
         '<div class="uh-st-ov">' + cell('worth') + cell('time') + cell('count') + '</div>' +
-      '</div>' : (d.steamWait ? '<div class="uh-steam uh-steam-ph" aria-hidden="true"><div class="ph-top"><i class="ph-av"></i><i class="ph-nm"></i></div><div class="ph-ov"><i></i><i></i><i></i></div></div>' : '')) +
+      '</div>' : (d.steamWait ? '<div class="uh-steam uh-steam-ph" aria-hidden="true">' +
+            '<div class="uh-st-top"><span class="uh-st-av"></span><span class="uh-st-nm">占位占位</span><span class="uh-st-lv">00</span><span class="uh-st-tag">STEAM</span></div>' +
+            '<div class="uh-st-ov"><div class="c"><b>0000</b><span>账号价值 ¥</span></div><div class="c"><b>0000</b><span>游戏时长 h</span></div><div class="c"><b>0000</b><span>游戏数量</span></div></div>' +
+          '</div>' : '')) +
     '<div class="uh-btns">' +
       '<button type="button" class="uh-btn uh-follow" data-uh-uid="' + esc(String(uid)) + '">关注</button>' +
       '<button type="button" class="uh-btn uh-more" data-uh-uid="' + esc(String(uid)) + '">查看资料</button>' +
