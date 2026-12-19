@@ -20998,3 +20998,16 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
 .uh-steam::before,
 .uh-steam:not([style*="background-image"]):not(:has(.uh-st-vid))::before,
 .uh-steam:has(.uh-st-vid)::before{ background: none !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V150 · 没有 Steam 背景图/动画的用户：给默认背景（深色渐变 + 柔光），
+          否则浅色主题下 var(--surface-3) 底色配白字看不清
+   ═══════════════════════════════════════════════════════════════ */
+.uh-steam:not([style*="background-image"]):not(:has(.uh-st-vid)){
+  background-color: #1b2233 !important;
+  background-image:
+    radial-gradient(120% 90% at 12% 0%, rgba(84, 132, 255, .38) 0%, rgba(84, 132, 255, 0) 55%),
+    radial-gradient(110% 100% at 100% 100%, rgba(190, 96, 255, .30) 0%, rgba(190, 96, 255, 0) 60%),
+    linear-gradient(135deg, #232c44 0%, #171c2b 55%, #241c33 100%) !important;
+}

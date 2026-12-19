@@ -414,7 +414,13 @@ fn handle_video_conn(mut stream: std::net::TcpStream){
         let status = resp.status().as_u16();
         let cl = resp.headers().get(reqwest::header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
         let cr = resp.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
-        let ct = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(|s| s.to_string()).unwrap_or_else(|| "video/mp4".to_string());
+        /* V150 · /video 必须强制 video/mp4（源站给 application/octet-stream，WebView2 不认就卡住不播）；
+           /media（Steam 背景）才透传上游 Content-Type（video/webm 等） */
+        let ct = if is_media {
+            resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(|s| s.to_string()).unwrap_or_else(|| "video/webm".to_string())
+        } else {
+            "video/mp4".to_string()
+        };
         let mut h = String::new();
         h.push_str(&format!("HTTP/1.1 {} {}\r\n", status, if status == 206 { "Partial Content" } else { "OK" }));
         h.push_str(&format!("Content-Type: {}\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\n", ct));

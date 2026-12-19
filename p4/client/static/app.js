@@ -363,8 +363,10 @@ function vApplyProgress(v, url){
   }catch(e){}
 }
 
+/* V150 · 带 link_id 时也把列表里拿到的直链带过去：代理优先用直链（省一次 link/tree 解析）；
+   直链过期再回退到按 link_id 现取 */
 const vidU = (u, lid) => (window.__VID_BASE__ || '/video') + (lid
-  ? '?link_id=' + encodeURIComponent(String(lid))
+  ? '?link_id=' + encodeURIComponent(String(lid)) + (u ? '&url=' + encodeURIComponent(String(u)) : '')
   : '?url=' + encodeURIComponent(String(u || '')));
 
 /* 点击反馈动画：加个类，动画结束自动摘掉（下次点击才能重新触发） */
@@ -6925,21 +6927,29 @@ document.addEventListener('mouseover', (ev) => {
   if (!uid || (me && me.uid && String(me.uid) === uid)) return;
   if (uhHide){ clearTimeout(uhHide); uhHide = null; }
   if (uhUid === uid && uhEl && !uhEl.hidden) return;
+  const _hadPending = !!uhTimer;
   if (uhTimer) clearTimeout(uhTimer);
   const cx = ev.clientX, cy = ev.clientY;
+  /* V150 · 鼠标一移上去就开始请求（不等 hover 延时），延时不 260ms → 80ms：卡片几乎立刻出现。
+     指针在多个名字间快速划过时（已有 pending 计时器）先不预取，避免连发请求 */
+  let _pUser = null, _pSteam = null;
+  if (!_hadPending){
+    _pUser = uhFetch(uid);
+    _pSteam = uhSteamFetch(uid);
+  }
   uhTimer = setTimeout(async () => {
     uhUid = uid;
     const box = uhInit();
     box.innerHTML = '<div class="uh-skel"><div class="sk-av"></div><div class="sk-lines"><i></i><i></i><i></i></div></div>';
     uhPlace({ clientX: cx, clientY: cy });
-    const d = await uhFetch(uid);
+    const d = await (_pUser || uhFetch(uid));
     if (uhUid !== uid) return;
     box.innerHTML = uhRender(d, uid);
     uhPlace({ clientX: cx, clientY: cy });
     uhBind(uid, box);
     /* V147 · Steam 资料 + 动态背景异步补上（不阻塞卡片首屏） */
     try{
-      uhSteamFetch(uid).then(st => {
+      (_pSteam || uhSteamFetch(uid)).then(st => {
         if (!st || uhUid !== uid) return;
         const d2 = Object.assign({}, d, { steam: st.sv, bgVideo: st.bgVideo, bgImg: st.bgImg });
         box.innerHTML = uhRender(d2, uid);
@@ -6947,7 +6957,7 @@ document.addEventListener('mouseover', (ev) => {
         uhBind(uid, box);
       }).catch(() => {});
     } catch(e){}
-  }, 260);
+  }, 80);
 });
 document.addEventListener('mouseout', (ev) => {
   const el = ev.target.closest('[data-uid],[data-user],.pa-name,.ac-name,.who');
