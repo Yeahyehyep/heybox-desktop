@@ -7,21 +7,6 @@ use base64::Engine;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-/* V148 · 进程内缓存（Rust 版 Steam 卡片慢的根因：移动端 get_player_overview_v2 走的是
-   ApiClient::request，不经过 api() 的缓存，每次悬停都要重新拉一遍 → Python 版 api(...,300) 有缓存所以快） */
-static STEAM_OV_CACHE: std::sync::OnceLock<std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>>> = std::sync::OnceLock::new();
-fn steam_ov_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>> {
-    STEAM_OV_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
-}
-static STEAM_EQ_CACHE: std::sync::OnceLock<std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>>> = std::sync::OnceLock::new();
-fn steam_eq_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>> {
-    STEAM_EQ_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
-}
-static STEAM_BG_CACHE: std::sync::OnceLock<std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>>> = std::sync::OnceLock::new();
-fn steam_bg_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>> {
-    STEAM_BG_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
-}
-
 fn nn(v: &Value) -> i64 {
     match v {
         Value::Number(x) => x.as_i64().unwrap_or(0),
@@ -822,23 +807,7 @@ async fn steamoverview(st: &AppState, q: &HashMap<String, String>) -> Value {
         ("x_app".into(), "heybox".into()), ("x_os_type".into(), "iOS".into()),
         ("x_client_version".into(), "1.3.390".into()), ("x_client_type".into(), "mobile".into()),
     ];
-    let ov_key = format!("{}|{}", uid, sid);
-    let cached_ov = steam_ov_cache()
-        .lock()
-        .ok()
-        .and_then(|m| m.get(&ov_key).filter(|(t, _)| t.elapsed().as_secs() < 300).map(|(_, v)| v.clone()));
-    let d = match cached_ov {
-        Some(v) => v,
-        None => {
-            let d = cli.request("/game/steam/get_player_overview_v2", &p, "GET").await;
-            if d.get("status").and_then(|v| v.as_str()) == Some("ok") {
-                if let Ok(mut m) = steam_ov_cache().lock() {
-                    m.insert(ov_key.clone(), (std::time::Instant::now(), d.clone()));
-                }
-            }
-            d
-        }
-    };
+    let d = cli.request("/game/steam/get_player_overview_v2", &p, "GET").await;
     if d.get("status").and_then(|v| v.as_str()) != Some("ok") {
         p = vec![("heybox_id".into(), uid.clone()), ("steam_id".into(), sid.clone())];
         // 回退：网页 cookie
@@ -897,24 +866,7 @@ async fn steamoverview(st: &AppState, q: &HashMap<String, String>) -> Value {
             })).collect::<Vec<_>>(),
         },
         "friends": friends.unwrap_or_default(),
-        "equipped": ({
-            let hit = steam_eq_cache()
-                .lock()
-                .ok()
-                .and_then(|m| m.get(&sid).filter(|(t, _)| t.elapsed().as_secs() < 600).map(|(_, v)| v.clone()));
-            match hit {
-                Some(v) => v,
-                None => {
-                    let v = steam_equipped(&st.http, &sid).await;
-                    if v.as_object().map(|o| !o.is_empty()).unwrap_or(false) {
-                        if let Ok(mut m) = steam_eq_cache().lock() {
-                            m.insert(sid.clone(), (std::time::Instant::now(), v.clone()));
-                        }
-                    }
-                    v
-                }
-            }
-        }),
+        "equipped": steam_equipped(&st.http, &sid).await,
         "rare": {"stat": rare.get("rarest_achievement_stat").cloned().unwrap_or(json!([])),
                  "imgs": rare.get("RarestAchievementImages").cloned().unwrap_or(json!([]))},
     })
@@ -942,24 +894,13 @@ async fn steam_equipped(http: &reqwest::Client, sid: &str) -> Value {
 async fn steambg(st: &AppState, q: &HashMap<String, String>) -> Value {
     let sid = g(q, "steam_id", "");
     if sid.is_empty() { return json!({"status": "error", "msg": "缺少 steam_id"}); }
-    if let Some(v) = steam_bg_cache()
-        .lock()
-        .ok()
-        .and_then(|m| m.get(&sid).filter(|(t, _)| t.elapsed().as_secs() < 21600).map(|(_, v)| v.clone()))
-    {
-        if v.get("status").and_then(|x| x.as_str()) == Some("ok") { return v; }
-    }
     let url = format!("https://steamcommunity.com/profiles/{}/?l=schinese", sid);
     let mut last = String::new();
     for _ in 0..2 {
         if let Some(html) = steam_text(&st.http, &url, true).await {
             let webm = find_media(&html, ".webm");
             let mp4 = find_media(&html, ".mp4");
-            let out = json!({"status": "ok", "webm": webm, "mp4": mp4});
-            if let Ok(mut m) = steam_bg_cache().lock() {
-                m.insert(sid.clone(), (std::time::Instant::now(), out.clone()));
-            }
-            return out;
+            return json!({"status": "ok", "webm": webm, "mp4": mp4});
         }
         last = "fetch failed".into();
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
