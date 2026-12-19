@@ -20775,3 +20775,9 @@ html.v2[data-theme] .chorus-item.on .ring{
 }
 html.v2[data-theme] .chorus-item:hover .ring{ transform: scale(1.04); }
 html.v2[data-theme] .chorus-item:active .ring{ transform: scale(.95); }
+
+
+/* V139 · 楼中楼「楼主」标签与用户名视觉中心对齐（实测标签文字中心比用户名低 1.4px → 上移 0.9px） */
+html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
+  transform: translateY(-0.9px) !important;
+}
