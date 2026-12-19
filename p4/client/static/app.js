@@ -4019,9 +4019,12 @@ function navBackFrom(kind){
   return true;
 }
 
-/* 关闭帖子：栈里有上一页就退回去，栈空才真正关掉面板 */
+/* V138 · 点“关闭”就是关闭：不再走 navBackFrom（那会把上一个帖子/社区 id 当帖子重新 openPost → 关掉后反而显示别的帖子）。
+   清空导航栈，直接收起帖子面板。 */
 function closePost(){
-  if (navBackFrom('post')) return;
+  window.__navStack = [];
+  window.__restoring = false;
+  window.__curView = null;
   closePostPanel();
 }
 
