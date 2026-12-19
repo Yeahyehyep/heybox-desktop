@@ -1825,12 +1825,34 @@ async function enrichCreateTimes(ids){
    这样卡片是「滑」到新位置，而不是瞬间跳。
    用 Web Animations API：WebView2 下比 transition 稳，也不影响 style 里的过渡。 */
 function applyCardOrder(cards){
-  /* V124 · 两列瀑布流模式：把卡片按新顺序重新挂回 .post-list 再走增量布局 */
+  /* V124/V127 · 两列瀑布流模式：按新顺序重排两列
+     V127：原来直接 cards.forEach(appendChild) → 整张列表瞬间空掉 → 文档高度塌陷 → 浏览器把 scrollTop 夹回 0（滑着滑着回到顶部）。
+     现在：先记住 scrollTop 与每张卡旧位置（FLIP First）→ 重排 → 立刻恢复 scrollTop → 再播放位移过渡动画。 */
   try {
     const list0 = cards && cards[0] ? cards[0].closest('.post-list') : null;
     if (list0 && list0.querySelector(':scope > .m-col')){
+      const sc = document.querySelector('.scroller') || document.scrollingElement;
+      const keepTop = sc ? sc.scrollTop : 0;
+      const firstRect = new Map();
+      cards.forEach(el => firstRect.set(el, el.getBoundingClientRect()));
       cards.forEach(el => list0.appendChild(el));
       layoutMasonry(list0.closest('.stage-slot') || list0.parentElement || list0);
+      /* 容器高度已恢复，立刻把滚动位置放回去（同步完成，不会看到跳一下） */
+      if (sc) sc.scrollTop = keepTop;
+      /* FLIP：从旧位置滑到新位置 */
+      cards.forEach(el => {
+        const a = firstRect.get(el);
+        if (!a) return;
+        const b = el.getBoundingClientRect();
+        const dx = a.left - b.left, dy = a.top - b.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+        try {
+          el.animate(
+            [{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }],
+            { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }
+          );
+        } catch(e){}
+      });
       return;
     }
   } catch(e){}
