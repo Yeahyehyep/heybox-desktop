@@ -4204,6 +4204,7 @@ function uTabFx(hostEl, cntEl){
     /* 帖子 / 关注 / 粉丝 三个页签：同一块区域切换，不再用返回键 */
     const tabPostsHtml = { v: '' };   /* 帖子列表渲染后再填进来，切回来时还原 */
     const tabBar = inner.querySelector('#uTabbar');
+    try { if (typeof iosBind === 'function') iosBind(tabBar); } catch(e){}   /* V159 · 页签切换滑动动画 */
     const hostEl = inner.querySelector('#userPosts');
 
     const switchUserTab = async (kind) => {
@@ -4509,6 +4510,7 @@ function uTabFx(hostEl, cntEl){
     $('#userPosts').innerHTML = postsHtml;
     bindViewer(inner);
     bindVideos(inner);
+    try { watchFavour(); } catch(e){}   /* V159 · 帖子收藏数懒加载（之前没调用 → 收藏数一直 0） */
     /* V156 · iOS 风格排序菜单：最新/最早/最多点赞/最多评论/最多收藏（收藏数走 /api/linktime 批量补） */
     window.__userPostsList = list;
     const _sortBtn = inner.querySelector('#uSortBtn');
@@ -4521,10 +4523,28 @@ function uTabFx(hostEl, cntEl){
       const num = v => Number(v) || 0;
       const lid = x => String(x.linkid || x.link_id || '');
       const renderSorted = () => {
+        /* V159 · FLIP：排序后卡片从旧位置滑到新位置 */
+        const hp = $('#userPosts');
+        const oldR = new Map();
+        if (hp) hp.querySelectorAll('.post-card').forEach(el => { if (el.dataset.id) oldR.set(el.dataset.id, el.getBoundingClientRect()); });
         const html = '<div class="post-list">' + base.map((x,i)=>card(x,i)).join('') + '</div>';
         tabPostsHtml.v = html;
-        const hp = $('#userPosts'); if (hp) hp.innerHTML = html;
-        try { bindViewer(inner); bindVideos(inner); } catch(e){}
+        if (hp) hp.innerHTML = html;
+        try { bindViewer(inner); bindVideos(inner); watchFavour(); } catch(e){}
+        if (hp && oldR.size){
+          hp.querySelectorAll('.post-card').forEach(el => {
+            const a = oldR.get(el.dataset.id); if (!a) return;
+            const b = el.getBoundingClientRect();
+            const dx = a.left - b.left, dy = a.top - b.top;
+            if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+            try {
+              el.animate(
+                [{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }],
+                { duration: 360, easing: 'cubic-bezier(.22,1,.36,1)' }
+              );
+            } catch(e){}
+          });
+        }
       };
       if (mode === 'old'){ base.sort((x,y)=>num(x.create_at)-num(y.create_at)); renderSorted(); return; }
       if (mode === 'like'){ base.sort((x,y)=>num(y.link_award_num)-num(x.link_award_num)); renderSorted(); return; }
@@ -10619,7 +10639,7 @@ function iosBind(host, opts){
   const cur = () => document.documentElement.getAttribute('data-theme') || 'dark';
   const paint = () => {
     const m = cur();
-    icon.innerHTML = m === 'light' ? MOON : (m === 'glass' ? DROP : SUN);
+    icon.innerHTML = m === 'light' ? SUN : (m === 'glass' ? DROP : MOON);  /* V159 · 图标对应当前主题（深色=月亮，浅色=太阳） */
     btn.title = '当前：' + (NAME[m] || m) + ' — 点击切换到' + (NAME[NEXT[m]] || '');
     btn.dataset.mode = m;
   };

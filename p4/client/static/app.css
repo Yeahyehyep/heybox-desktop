@@ -21363,3 +21363,39 @@ html[data-theme="dark"] #userPanel .u-hero2 .u-cert{ color: #f0c060; }
 
 #userPanel .u-list-end{ text-align: center; color: var(--text-3); font-size: 11px; padding: 14px 0 6px; }
 #userPanel .u-list-more{ text-align: center; color: var(--text-3); font-size: 11px; padding: 10px 0 4px; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V159 · 资料页：①IP 胶囊数值与其它胶囊同字号同高（文字对齐）
+          ②关注/私信按钮统一等宽等高
+          ③页签切换滑动指示块（.ios-thumb）
+   ═══════════════════════════════════════════════════════════════ */
+#userPanel .u-hero2 .u-chip.u-chip-ip b{ font-size: 14px !important; font-weight: 700 !important; line-height: 1.15 !important; }
+
+#userPanel .u-hero2 .u-acts .u-follow,
+#userPanel .u-hero2 .u-acts .u-act-btn{
+  width: 78px !important; min-width: 78px !important;
+  height: 34px !important; padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+#userPanel .u-tabbar{ position: relative; isolation: isolate; }
+#userPanel .u-tabbar > .u-tab{ position: relative; z-index: 1; }
+#userPanel .u-tabbar > .u-tab.on{
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--accent-2) !important;
+}
+#userPanel .u-tabbar > .ios-thumb{
+  z-index: 0;
+  border-radius: 9px !important;
+  background: #fff !important;
+  box-shadow: 0 1px 3px rgba(20,30,44,.14) !important;
+}
+html[data-theme="dark"] #userPanel .u-tabbar > .ios-thumb{
+  background: var(--surface-3) !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.35) !important;
+}
+html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
+  background: linear-gradient(180deg, rgba(120,192,255,.32), rgba(120,192,255,.16)) !important;
+}
