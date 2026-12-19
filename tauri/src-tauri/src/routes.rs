@@ -396,7 +396,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 let v = g(q, k, "");
                 if !v.is_empty() { p.push((k.into(), v)); }
             }
-            let d = api(&c, "/bbs/app/topic/feeds", &p, 30, "GET").await;
+            let d = api(&c, "/bbs/app/topic/feeds", &p, 120, "GET").await;
             let r = d.get("result").cloned().unwrap_or(json!({}));
             return json!({
                 "status": d.get("status"),

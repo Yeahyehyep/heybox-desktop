@@ -2402,7 +2402,7 @@ def handle_api(c, route, q):
         for k in ("sort", "filter_id", "menu_id"):
             if g(k):
                 p[k] = g(k)
-        d = api(c, "/bbs/app/topic/feeds", p, 30)
+        d = api(c, "/bbs/app/topic/feeds", p, 120)
         r = d.get("result") or {}
         return {"status": d.get("status"), "links": _slim_links(r.get("links") or []),
                 "filters": r.get("filters") or [],

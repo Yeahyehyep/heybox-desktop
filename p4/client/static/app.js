@@ -2180,7 +2180,7 @@ async function loadMore(box){
               res();
             };
             pre.onload = fin; pre.onerror = fin;
-            setTimeout(fin, 2500);
+            setTimeout(fin, 500);
             pre.src = imgU(u);
           })));
         }
@@ -2206,8 +2206,8 @@ async function loadMore(box){
     if (state.tab === 'community'){
       const wideNow = !!(window.matchMedia && window.matchMedia('(min-width:1181px)').matches);
       const hasCols = wideNow && list.querySelector(':scope > .m-col[data-i="0"]') && list.querySelector(':scope > .m-col[data-i="1"]');
-      if (hasCols) await insertCardsIntoColsChunked(list, cardsHtml);
-      else await insertCardsChunked(list, cardsHtml);
+      if (hasCols) await insertCardsIntoColsChunked(list, cardsHtml, 4);
+      else await insertCardsChunked(list, cardsHtml, 4);
       layoutMasonry(stage);
       sortCommunityStage(stage);
     } else if (list.querySelector(':scope > .m-col')){
