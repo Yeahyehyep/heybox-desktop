@@ -6786,7 +6786,10 @@ async function uhFetch(uid){
     const a = R.account_detail || {};
     const bi = a.bbs_info || {};
     let bgVideo = '';
+    let bgImg = '';
     const eq = (sv && sv.equipped) || {};
+    /* V144 · 没有动画背景时，Steam equipped 自带静态大图也能当背景 */
+    bgImg = eq.mini_img || eq.bg_img || '';
     const rawEq = eq.mini_webm || eq.bg_webm || eq.mini_mp4 || eq.bg_mp4 || '';
     if (rawEq) bgVideo = '/media?url=' + encodeURIComponent(rawEq);
     if (!bgVideo && sv && sv.profile && sv.profile.steam_id){
@@ -6804,6 +6807,7 @@ async function uhFetch(uid){
     const certObj = mlist.find(m => Number(m.medal_id) === 31) || mlist[0] || null;
     const out = {
       bgVideo: bgVideo,
+      bgImg: bgImg,
       cert: !!certObj,
       certImg: certObj ? (certObj.img_url || '') : '',
       certName: certObj ? (certObj.name || '已认证') : '',
@@ -6836,7 +6840,7 @@ function uhRender(d, uid){
       (d.avatar ? '<img class="uh-av" src="' + imgU(d.avatar) + '" alt="" onerror="imgFallback(this)">' : '<span class="uh-av"></span>') +
       '<div class="uh-meta">' +
         '<div class="uh-line"><span class="uh-name">' + esc(d.name || uid) + '</span>' +
-          lvHtml + certHtml +
+          certHtml + lvHtml +
         '</div>' +
         (d.sign ? '<div class="uh-sign">' + esc(String(d.sign)) + '</div>' : '') +
         '<div class="uh-stats">' +
@@ -6846,8 +6850,8 @@ function uhRender(d, uid){
       '</div>' +
     '</div>' +
     (st ? '<div class="uh-steam"' +
-        (st.profile.head_image ? ' style="background-image:url(' + imgU(st.profile.head_image) + ')"' : '') + '>' +
-        (d.bgVideo ? '<video class="uh-st-vid" src="' + esc(d.bgVideo) + '" autoplay muted loop playsinline webkit-playsinline></video>' : '') +
+        ((st.profile.head_image || d.bgImg) ? ' style="background-image:url(' + imgU(st.profile.head_image || d.bgImg) + ')"' : '') + '>' +
+        (d.bgVideo ? '<video class="uh-st-vid" src="' + esc(d.bgVideo) + '" autoplay muted loop playsinline webkit-playsinline preload="auto" onerror="this.remove()"></video>' : '') +
         '<div class="uh-st-top">' +
           '<img class="uh-st-av" src="' + imgU(st.profile.steam_avatar || st.profile.avatar || '') + '" alt="" onerror="this.remove()">' +
           '<span class="uh-st-nm">' + esc(String(st.profile.name || '')) + '</span>' +

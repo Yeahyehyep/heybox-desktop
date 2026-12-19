@@ -20948,3 +20948,29 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
   background: linear-gradient(180deg, rgba(8,10,15,.35), rgba(8,10,15,.82)) !important;
 }
 .uh-steam:has(.uh-st-vid)::before{ background: none !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V144 · 悬停小卡片：①徽章/等级顺序与外面一致（名字→徽章→等级）；
+           ②Steam 卡顶行：等级胶囊与账户名垂直中线对齐；
+           ③关注/粉丝数字统一宽度列（1~5 位都右对齐，标签起点一致）；
+           ④Steam 背景兜底：equipped 静态图/head_image 垫底，视频失败自动回退显示图片
+   ═══════════════════════════════════════════════════════════════ */
+.uh-st-top{ align-items: center !important; }
+.uh-st-lv{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  height: 16px !important; line-height: 1 !important; padding: 0 6px !important;
+  box-sizing: border-box !important; transform: none !important; margin: 0 !important;
+  flex: none !important; vertical-align: middle !important;
+}
+.uh-chip b{
+  display: inline-block !important;
+  width: 3.4em !important; min-width: 0 !important;
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+
+/* V144b · Steam 卡等级胶囊与账户名中线对齐（实测胶囊中心比名字文字中心低 0.8px → 上移 0.8px） */
+.uh-st-lv{ transform: translateY(-0.8px) !important; }
