@@ -20781,3 +20781,26 @@ html.v2[data-theme] .chorus-item:active .ring{ transform: scale(.95); }
 html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
   transform: translateY(-0.9px) !important;
 }
+
+
+/* V140 · 图片查看器 上一张/下一张 按钮图标居中：原来是字体字符 ‹ ›（有基线偏移），
+   改成用 SVG 遮罩的箭头，viewBox 内几何对称，flex 居中后视觉中心就是圆的中心 */
+.viewer .viewer-nav{
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  padding: 0 !important; font-size: 0 !important; line-height: 0 !important;
+  text-indent: 0 !important;
+}
+.viewer .viewer-nav::before{
+  content: ''; display: block; width: 18px; height: 18px; flex: none;
+  background: currentColor;
+  -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; -webkit-mask-size: contain;
+  mask-position: center; mask-repeat: no-repeat; mask-size: contain;
+}
+.viewer .viewer-nav.prev::before{
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><polyline points='15.5 4.5 8 12 15.5 19.5'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><polyline points='15.5 4.5 8 12 15.5 19.5'/></svg>");
+}
+.viewer .viewer-nav.next::before{
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><polyline points='8.5 4.5 16 12 8.5 19.5'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><polyline points='8.5 4.5 16 12 8.5 19.5'/></svg>");
+}
