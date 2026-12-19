@@ -6872,7 +6872,7 @@ function uhRender(d, uid){
           '<span class="uh-st-tag">STEAM</span>' +
         '</div>' +
         '<div class="uh-st-ov">' + cell('worth') + cell('time') + cell('count') + '</div>' +
-      '</div>' : '') +
+      '</div>' : (d.steamWait ? '<div class="uh-steam uh-steam-ph" aria-hidden="true"><div class="ph-top"><i class="ph-av"></i><i class="ph-nm"></i></div><div class="ph-ov"><i></i><i></i><i></i></div></div>' : '')) +
     '<div class="uh-btns">' +
       '<button type="button" class="uh-btn uh-follow" data-uh-uid="' + esc(String(uid)) + '">关注</button>' +
       '<button type="button" class="uh-btn uh-more" data-uh-uid="' + esc(String(uid)) + '">查看资料</button>' +
@@ -6927,37 +6927,32 @@ document.addEventListener('mouseover', (ev) => {
   if (!uid || (me && me.uid && String(me.uid) === uid)) return;
   if (uhHide){ clearTimeout(uhHide); uhHide = null; }
   if (uhUid === uid && uhEl && !uhEl.hidden) return;
-  const _hadPending = !!uhTimer;
-  if (uhTimer) clearTimeout(uhTimer);
+  if (uhTimer){ clearTimeout(uhTimer); uhTimer = null; }
   const cx = ev.clientX, cy = ev.clientY;
-  /* V150 · 鼠标一移上去就开始请求（不等 hover 延时），延时不 260ms → 80ms：卡片几乎立刻出现。
-     指针在多个名字间快速划过时（已有 pending 计时器）先不预取，避免连发请求 */
-  let _pUser = null, _pSteam = null;
-  if (!_hadPending){
-    _pUser = uhFetch(uid);
-    _pSteam = uhSteamFetch(uid);
-  }
-  uhTimer = setTimeout(async () => {
-    uhUid = uid;
-    const box = uhInit();
-    box.innerHTML = '<div class="uh-skel"><div class="sk-av"></div><div class="sk-lines"><i></i><i></i><i></i></div></div>';
-    uhPlace({ clientX: cx, clientY: cy });
-    const d = await (_pUser || uhFetch(uid));
+  /* V151 · 鼠标一移上来就立刻显示卡片（不再等 80ms 延时）：本帧先贴出卡片骨架/占位，再逐层填内容 */
+  uhUid = uid;
+  const box = uhInit();
+  box.innerHTML = '<div class="uh-skel"><div class="sk-av"></div><div class="sk-lines"><i></i><i></i><i></i></div></div>';
+  uhPlace({ clientX: cx, clientY: cy });
+  const pUser = uhFetch(uid);
+  const pSteam = uhSteamFetch(uid);
+  (async () => {
+    const d = await pUser;
     if (uhUid !== uid) return;
-    box.innerHTML = uhRender(d, uid);
+    /* 用户资料到了：先画整张卡（Steam 段先给骨架占位），不等 Steam 接口 */
+    box.innerHTML = uhRender(Object.assign({}, d, { steamWait: true }), uid);
     uhPlace({ clientX: cx, clientY: cy });
     uhBind(uid, box);
-    /* V147 · Steam 资料 + 动态背景异步补上（不阻塞卡片首屏） */
-    try{
-      (_pSteam || uhSteamFetch(uid)).then(st => {
-        if (!st || uhUid !== uid) return;
-        const d2 = Object.assign({}, d, { steam: st.sv, bgVideo: st.bgVideo, bgImg: st.bgImg });
-        box.innerHTML = uhRender(d2, uid);
-        uhPlace({ clientX: cx, clientY: cy });
-        uhBind(uid, box);
-      }).catch(() => {});
-    } catch(e){}
-  }, 80);
+    let st = null;
+    try { st = await pSteam; } catch(e){}
+    if (uhUid !== uid) return;
+    const d2 = st
+      ? Object.assign({}, d, { steam: st.sv, bgVideo: st.bgVideo, bgImg: st.bgImg, steamWait: false })
+      : Object.assign({}, d, { steamWait: false });
+    box.innerHTML = uhRender(d2, uid);
+    uhPlace({ clientX: cx, clientY: cy });
+    uhBind(uid, box);
+  })().catch(() => {});
 });
 document.addEventListener('mouseout', (ev) => {
   const el = ev.target.closest('[data-uid],[data-user],.pa-name,.ac-name,.who');

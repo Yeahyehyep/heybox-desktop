@@ -21011,3 +21011,13 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
     radial-gradient(110% 100% at 100% 100%, rgba(190, 96, 255, .30) 0%, rgba(190, 96, 255, 0) 60%),
     linear-gradient(135deg, #232c44 0%, #171c2b 55%, #241c33 100%) !important;
 }
+
+
+/* V151 · 悬停卡：Steam 段在等接口时先给骨架占位（卡片整体立刻出现，不留空档） */
+.uh-steam-ph{ height: 108px; display: flex !important; flex-direction: column; justify-content: space-between; }
+.uh-steam-ph .ph-top{ display: flex; align-items: center; gap: 8px; }
+.uh-steam-ph .ph-av{ width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,.16); }
+.uh-steam-ph .ph-nm{ width: 96px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.16); }
+.uh-steam-ph .ph-ov{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.uh-steam-ph .ph-ov i{ display: block; height: 48px; border-radius: 10px; background: rgba(255,255,255,.10); }
+.uh-steam-ph .ph-top i, .uh-steam-ph .ph-ov i{ animation: uhShimmer 1.2s infinite ease-in-out; }
