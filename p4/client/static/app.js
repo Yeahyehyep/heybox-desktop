@@ -4127,8 +4127,7 @@ async function openUser(uid){
             </div>
             ${me.uid && String(a.userid||uid) !== String(me.uid)
               ? '<div class="u-acts"><button class="btn-follow u-follow" id="userFollowBtn" data-uid="' + esc(String(a.userid||uid)) + '">关注</button>' +
-                '<button class="u-act-btn" id="userMsgBtn">私信</button>' +
-                '<button class="u-act-btn u-act-more" id="userMoreBtn" title="分享主页"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="8 7 12 3 16 7"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button></div>'
+                '<button class="u-act-btn" id="userMsgBtn">私信</button></div>'
               : ''}
           </div>
         </div>
@@ -4153,6 +4152,32 @@ async function openUser(uid){
         <span id="upCnt"></span>
       </div>
       <div id="userPosts"><div class="spinner"></div></div>`;
+
+    /* V157 · 资料页封面 = 该用户 Steam 背景（有动态用动态，没有用静态图，都没有就保留默认渐变） */
+    try{
+      uhSteamFetch(String(a.userid || uid)).then(st => {
+        if (!st) return;
+        const cover = inner.querySelector('.u-hero2 .u-cover');
+        if (!cover) return;
+        const sv = st.sv || {};
+        const head = (sv.profile && sv.profile.head_image) || '';
+        const img = st.bgImg || head;
+        if (st.bgVideo){
+          const v = document.createElement('video');
+          v.className = 'u-cover-vid';
+          v.src = st.bgVideo;
+          v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
+          v.setAttribute('webkit-playsinline', '');
+          v.addEventListener('error', () => {
+            try { v.remove(); } catch(e){}
+            if (img) cover.style.backgroundImage = 'url(' + imgU(img) + ')';
+          });
+          cover.appendChild(v);
+        } else if (img){
+          cover.style.backgroundImage = 'url(' + imgU(img) + ')';
+        }
+      }).catch(()=>{});
+    } catch(e){}
 
     /* V154 · 资料页新头部按钮：私信（接口未开放，toast 说明）、更多（复制主页链接） */
     try{
