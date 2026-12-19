@@ -2249,6 +2249,10 @@ async function loadMore(box){
           (state.menuId ? `&menu_id=${encodeURIComponent(state.menuId)}` : '') +
           (state.sortKey ? `&sort=${encodeURIComponent(state.sortKey)}` : '');
         setTimeout(() => { try { get(pu).catch(() => {}); } catch(e){} }, 250);
+      } else if (state.tab === 'feeds'){
+        /* V132 · 主页推荐流也预取下一页（暖服务端 20s 缓存），滑到底秒开，与分区页一致 */
+        const pu2 = `/api/feeds?offset=${state.offset}`;
+        setTimeout(() => { try { get(pu2).catch(() => {}); } catch(e){} }, 250);
       }
     } catch(e){}
     /* 一页不足 10 条 ≠ 到底：接口偶尔只吐 8~9 条（13:10 实测推荐流首屏只回 8 条），
@@ -2261,7 +2265,7 @@ async function loadMore(box){
       state.done=true;
       stage.insertAdjacentHTML('beforeend',
         '<div class="end-tip" id="endTip">已加载 ' + state.offset +
-        ' 条 · 已达本次浏览上限，点右下角的刷新按钮可重新加载</div>');
+        ' 条 · 已达本次浏览上限，点右上角的刷新按钮可重新加载</div>');
       const rb = document.getElementById('feedRefresh');
       if (rb) rb.classList.add('show', 'hint');
     }
