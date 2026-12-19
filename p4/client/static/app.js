@@ -4106,33 +4106,61 @@ async function openUser(uid){
     const lv = (a.level_info && a.level_info.level) || a.level || 0;
     const medal = (arr(a.medal)[0]) || (arr(a.medals)[0]) || null;
     inner.innerHTML=`<div class="panel-bar"><button class="btn-back icon-only" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
-      <div class="user-hero">
-        ${a.avatar?`<img class="avatar" src="${imgU(a.avatar)}">`:'<img class="avatar">'}
-        <div class="uh-main">
-          <div class="uh-info">
-            <h2>${esc(a.username||'未知用户')}${lv?(levelBadge(lv)||''):''}</h2>
-            <p>${a.signature?esc(a.signature):'这个人很懒，什么都没写'}${a.ip_location?' · '+esc(String(a.ip_location).replace(/^IP[:：]\s*/,'')):''}</p>
-            ${medal?`<p class="umd">${medal.img_url?`<img src="${imgU(medal.img_url)}" alt="">`:''}${esc(medal.name||'')}${medal.description?' · '+esc(medal.description):''}</p>`:''}
-            <div class="user-stats">
-              <div data-ulist="follow" data-uid="${esc(String(a.userid||uid))}" class="clk"><b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b>关注</div>
-              <div data-ulist="fans" data-uid="${esc(String(a.userid||uid))}" class="clk"><b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b>粉丝</div>
+      <div class="user-hero u-hero2">
+        <div class="u-cover"></div>
+        <div class="u-hero-body">
+          ${a.avatar?`<img class="avatar" src="${imgU(a.avatar)}" onerror="imgFallback(this)">`:'<img class="avatar">'}
+          <div class="uh-main">
+            <div class="uh-info">
+              <h2>
+                <span class="u-name">${esc(a.username||'未知用户')}</span>
+                ${lv?(levelBadge(lv)||''):''}
+                ${medal?`<span class="u-cert">${medal.img_url?`<img src="${imgU(medal.img_url)}" alt="">`:''}${esc(medal.name||'')}</span>`:''}
+              </h2>
+              <p class="u-sign">${a.signature?esc(a.signature):'这个人很懒，什么都没写'}</p>
+              <div class="u-chips">
+                ${a.ip_location?`<span class="u-chip u-chip-ip">📍 ${esc(String(a.ip_location).replace(/^IP[:：]\s*/,''))}</span>`:''}
+                <span class="u-chip u-chip-posts">帖子 <b id="uPostCnt">--</b></span>
+                <span class="u-chip clk" data-ulist="follow" data-uid="${esc(String(a.userid||uid))}"><b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b> 关注</span>
+                <span class="u-chip clk" data-ulist="fans" data-uid="${esc(String(a.userid||uid))}"><b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b> 粉丝</span>
+              </div>
             </div>
+            ${me.uid && String(a.userid||uid) !== String(me.uid)
+              ? '<div class="u-acts"><button class="btn-follow u-follow" id="userFollowBtn" data-uid="' + esc(String(a.userid||uid)) + '">关注</button>' +
+                '<button class="u-act-btn" id="userMsgBtn">私信</button>' +
+                '<button class="u-act-btn u-act-more" id="userMoreBtn" title="更多">···</button></div>'
+              : ''}
           </div>
-          ${me.uid && String(a.userid||uid) !== String(me.uid)
-            ? '<button class="btn-follow u-follow" id="userFollowBtn" data-uid="' + esc(String(a.userid||uid)) + '">关注</button>'
-            : ''}
         </div>
       </div>
       <div class="sec-head u-tabs" id="userPostsHead">
         <div class="u-tabbar" id="uTabbar">
-          <button class="u-tab on" data-utab="posts">帖子</button>
-          <button class="u-tab" data-utab="follow">关注</button>
-          <button class="u-tab" data-utab="fans">粉丝</button>
+          <button class="u-tab on" data-utab="posts">帖子<small id="uTabN-posts"></small></button>
+          <button class="u-tab" data-utab="follow">关注<small>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</small></button>
+          <button class="u-tab" data-utab="fans">粉丝<small>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</small></button>
           <button class="u-tab" data-utab="games">游戏</button>
         </div>
+        <select id="uSort" class="u-sort" title="排序">
+          <option value="new">最新发布</option>
+          <option value="old">最早发布</option>
+          <option value="like">最多点赞</option>
+          <option value="cmt">最多评论</option>
+        </select>
         <span id="upCnt"></span>
       </div>
       <div id="userPosts"><div class="spinner"></div></div>`;
+
+    /* V154 · 资料页新头部按钮：私信（接口未开放，toast 说明）、更多（复制主页链接） */
+    try{
+      const _msgB = inner.querySelector('#userMsgBtn');
+      if (_msgB) _msgB.onclick = (e) => { e.stopPropagation(); toast('私信需要 PC 端授权，网页接口没有开放发送消息的能力'); };
+      const _moreB = inner.querySelector('#userMoreBtn');
+      if (_moreB) _moreB.onclick = (e) => {
+        e.stopPropagation();
+        const link = 'https://www.xiaoheihe.cn/app/user/profile/' + encodeURIComponent(String(a.userid || uid));
+        try { navigator.clipboard.writeText(link).then(()=>toast('主页链接已复制')).catch(()=>toast(link)); } catch(err){ toast(link); }
+      };
+    } catch(e){}
 
 /* 资料页页签切换的动效：内容进场 + 计数弹一下 */
 function uTabFx(hostEl, cntEl){
@@ -4151,6 +4179,7 @@ function uTabFx(hostEl, cntEl){
 
     const switchUserTab = async (kind) => {
       if (tabBar) tabBar.querySelectorAll('.u-tab').forEach(b => b.classList.toggle('on', b.dataset.utab === kind));
+      try { const _ss = inner.querySelector('#uSort'); if (_ss) _ss.style.display = (kind === 'posts') ? '' : 'none'; } catch(e){}
       const tid = String(a.userid || uid || '');
       if (!hostEl) return;
 
@@ -4398,7 +4427,11 @@ function uTabFx(hostEl, cntEl){
 
     const d=await get(`/api/userposts_v2?userid=${uid}&limit=30`);
     const list=arr(d.links).filter(x=>!blocked(x));
+    /* V154 · 默认按最新发布排序（下拉排序匹配） */
+    list.sort((x,y)=>(Number(y.create_at)||0)-(Number(x.create_at)||0));
     $('#upCnt').textContent=list.length?`${list.length} 条`:'';
+    try { const _upc = inner.querySelector('#uPostCnt'); if (_upc) _upc.textContent = list.length ? String(list.length) : '0'; } catch(e){}
+    try { const _tp = inner.querySelector('#uTabN-posts'); if (_tp) _tp.textContent = list.length ? String(list.length) : ''; } catch(e){}
     /* 用户帖子列表不重复带作者信息，这里用当前资料补上，否则卡片头像是空的 */
     const meInfo = { userid: a.userid || uid, username: a.username || '', avatar: a.avatar || '' };
     list.forEach(x => { if (!x.user || !(x.user.userid || x.user.avatar)) x.user = meInfo; });
@@ -4413,6 +4446,24 @@ function uTabFx(hostEl, cntEl){
     $('#userPosts').innerHTML = postsHtml;
     bindViewer(inner);
     bindVideos(inner);
+    /* V154 · 排序下拉：对已加载的帖子本地重排（最新/最早/最多点赞/最多评论） */
+    window.__userPostsList = list;
+    const _sortSel = inner.querySelector('#uSort');
+    if (_sortSel){
+      _sortSel.onchange = () => {
+        const base = (window.__userPostsList || []).slice();
+        const mode = _sortSel.value;
+        const num = v => Number(v) || 0;
+        if (mode === 'old') base.sort((x,y)=>num(x.create_at)-num(y.create_at));
+        else if (mode === 'like') base.sort((x,y)=>num(y.link_award_num)-num(x.link_award_num));
+        else if (mode === 'cmt') base.sort((x,y)=>num(y.comment_num)-num(x.comment_num));
+        else base.sort((x,y)=>num(y.create_at)-num(x.create_at));
+        const html = '<div class="post-list">' + base.map((x,i)=>card(x,i)).join('') + '</div>';
+        tabPostsHtml.v = html;
+        const hp = $('#userPosts'); if (hp) hp.innerHTML = html;
+        try { bindViewer(inner); bindVideos(inner); } catch(e){}
+      };
+    }
   }catch(e){
     inner.innerHTML=`<div class="panel-bar"><button class="btn-back icon-only" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
       <div class="notice">加载失败：${esc(e.message)}</div>`;

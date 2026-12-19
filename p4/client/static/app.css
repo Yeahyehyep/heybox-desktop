@@ -21049,3 +21049,120 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
 .uh-steam-ph .uh-st-ov .c{
   animation: uhShimmer 1.2s infinite ease-in-out;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V154 · 用户资料页改版（对比图 docs/userpage-mockup.png）
+     封面渐变 + 头像 74 白描边 / 名字 20 + 等级条 + 荣誉胶囊 /
+     信息胶囊（IP / 帖子 / 关注 / 粉丝）/ 右侧 关注·私信·更多 /
+     分段标签带计数（帖子/关注/粉丝/游戏）+ 排序下拉
+   ═══════════════════════════════════════════════════════════════ */
+#userPanel .user-hero.u-hero2{
+  display: block !important;
+  padding: 0 !important;
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--line-soft) !important;
+  margin: 0 0 6px !important;
+  position: relative;
+}
+#userPanel .u-hero2 .u-cover{
+  height: 92px;
+  background:
+    radial-gradient(120% 140% at 85% 0%, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 55%),
+    linear-gradient(120deg, #202a4e 0%, #3c3f8a 45%, #7c4cae 100%);
+}
+#userPanel .u-hero2 .u-hero-body{
+  display: flex; align-items: flex-end; gap: 16px;
+  padding: 0 20px 16px; margin-top: -34px;
+}
+#userPanel .u-hero2 .avatar{
+  width: 74px !important; height: 74px !important; border-radius: 20px !important;
+  border: 3px solid var(--surface) !important;
+  box-shadow: 0 8px 20px rgba(20,30,60,.25);
+  background: var(--surface-3); object-fit: cover; flex: none;
+}
+#userPanel .u-hero2 .uh-main{
+  flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 12px; padding-top: 40px;
+}
+#userPanel .u-hero2 .uh-info{ flex: 1; min-width: 0; }
+#userPanel .u-hero2 h2{
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 4px !important; font-size: 20px !important; font-weight: 800; letter-spacing: .2px;
+}
+#userPanel .u-hero2 .u-name{ font-size: 20px; }
+#userPanel .u-hero2 .u-cert{
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px; padding: 1px 8px; border-radius: 999px;
+  background: color-mix(in srgb, #f0b429 16%, transparent); color: #a96a12; font-weight: 600;
+}
+html[data-theme="dark"] #userPanel .u-hero2 .u-cert{ color: #f0c060; }
+#userPanel .u-hero2 .u-cert img{ width: 13px; height: 13px; border-radius: 4px; object-fit: cover; }
+#userPanel .u-hero2 .u-sign{
+  margin: 4px 0 0 !important; font-size: 12.5px !important; line-height: 1.5 !important; color: var(--text-2) !important;
+}
+#userPanel .u-hero2 .u-chips{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#userPanel .u-hero2 .u-chip{
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px;
+  border-radius: 999px; background: var(--surface-2); color: var(--text-3);
+  font-size: 11px; white-space: nowrap;
+}
+#userPanel .u-hero2 .u-chip b{ color: var(--text); font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+#userPanel .u-hero2 .u-chip.clk{ cursor: pointer; transition: background .14s, color .14s; }
+#userPanel .u-hero2 .u-chip.clk:hover{ color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+#userPanel .u-hero2 .u-acts{ display: flex; align-items: center; gap: 8px; flex: none; }
+#userPanel .u-hero2 .u-acts .u-follow{ height: 34px; padding: 0 20px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+#userPanel .u-hero2 .u-act-btn{
+  height: 34px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--text-2);
+  font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+#userPanel .u-hero2 .u-act-btn:hover{ color: var(--text); border-color: var(--line); }
+#userPanel .u-hero2 .u-act-more{ width: 34px; padding: 0; }
+
+/* 标签栏 + 排序下拉 */
+#userPanel .sec-head.u-tabs{ display: flex !important; align-items: center; gap: 10px; margin: 12px 0 10px !important; }
+#userPanel .u-tabbar{
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px;
+  background: var(--surface-2) !important; border: 1px solid var(--line-soft) !important;
+}
+#userPanel .u-tabbar .u-tab{
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 14px !important; border-radius: 9px !important;
+  font-size: 12.5px; color: var(--text-3) !important; background: none !important; box-shadow: none !important;
+}
+#userPanel .u-tabbar .u-tab.on{
+  background: var(--surface) !important; color: var(--accent-2) !important;
+  font-weight: 700 !important; box-shadow: 0 1px 3px rgba(0,0,0,.10) !important;
+}
+#userPanel .u-tabbar .u-tab small{ font-size: 10px; opacity: .55; font-weight: 500; }
+#userPanel #upCnt{ display: none !important; }
+#userPanel .u-sort{
+  margin-left: auto; height: 28px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--text-2);
+  font-size: 11.5px; cursor: pointer;
+}
+
+
+/* V154b · 资料页头部窄宽度自适应：信息区给最小宽度，操作按钮放不下时换行；名字不逐字竖排 */
+#userPanel .u-hero2 .uh-main{ flex-wrap: wrap; row-gap: 10px; }
+#userPanel .u-hero2 .uh-info{ flex: 1 1 220px; }
+#userPanel .u-hero2 .u-name{
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+#userPanel .u-hero2 .u-acts{ margin-left: auto; }
+@media (max-width: 640px){
+  #userPanel .u-hero2 .u-hero-body{ padding: 0 14px 14px; gap: 12px; }
+  #userPanel .u-hero2 .avatar{ width: 62px !important; height: 62px !important; border-radius: 16px !important; }
+  #userPanel .u-hero2 .uh-main{ padding-top: 34px; }
+  #userPanel .u-hero2 h2{ font-size: 17px !important; }
+  #userPanel .u-hero2 .u-name{ font-size: 17px; }
+}
+
+
+/* V154c · 窄宽度：标签栏不挤成竖排（按钮文字不换行；放不下就整体换行） */
+#userPanel .sec-head.u-tabs{ flex-wrap: wrap; row-gap: 8px; }
+#userPanel .u-tabbar{ flex-wrap: wrap; max-width: 100%; }
+#userPanel .u-tabbar .u-tab{ white-space: nowrap; }
+#userPanel .u-tabbar .u-tab small{ white-space: nowrap; }
