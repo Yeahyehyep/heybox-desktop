@@ -1641,32 +1641,61 @@ async function openCommunity(cid,cname,node,fromTag){
      右边并排三个排序按钮：最新 / 最热 / 最多评论。
      上游 sort 参数实测无效（同参数两次内容完全不同，是随机推荐流），
      所以排序在客户端对已加载的帖子重排。 */
-  $('#headTabs').innerHTML =
-    '<button class="ht-tab on" data-sort="">综合</button>' +
-    '<button class="ht-tab" data-sort="news">热点</button>' +
-    '<span class="ht-sep"></span>' +
-    '<button class="ht-sort" data-order="time">最新发布</button>' +
-    '<button class="ht-sort" data-order="hot">最多点赞</button>' +
-    '<button class="ht-sort" data-order="cmt">最多评论</button>' +
-    '<button class="ht-sort" data-order="fav">最多收藏</button>';
-
-  $$('#headTabs .ht-tab').forEach(b=>b.onclick=()=>{
-    $$('#headTabs .ht-tab').forEach(x=>x.classList.remove('on'));
-    b.classList.add('on');
-    state.sort=b.dataset.sort; state.offset=0; state.done=false; state.lastval=null;
-    state.buf = []; state.meta = new Map();   /* 换数据源，清掉已加载缓存 */
-    switchStage((box)=>loadMore(box));
-  });
-
-  $$('#headTabs .ht-sort').forEach(b=>b.onclick=()=>{
-    const on = b.classList.contains('on');
-    /* 再点一次同一个 = 取消排序，回到上游原序 */
-    $$('#headTabs .ht-sort').forEach(x=>x.classList.remove('on'));
-    if (!on) b.classList.add('on');
-    state.order = on ? '' : b.dataset.order;
-    sortCommunityStage($('#stage'));
-  });
+  /* V122 · 分区页的筛选项不再写死：由官方 /bbs/app/topic/feeds 返回的
+     filters（顶部菜单，如 综合 / 热点）与 sort_filter（排序）渲染（在 loadMore 收到首个响应后调 renderCommunityHead） */
+  state.menuId = ''; state.menuType = ''; state.sortKey = '';
+  state.filters = []; state.sortFilter = []; state.filtersRendered = false;
+  try { $('#headTabs').innerHTML = ''; } catch(e){}
   switchStage((box)=>loadMore(box));
+}
+
+/* V122 · 分区页头部筛选（官方数据驱动）：state.filters / state.sortFilter 渲染 */
+function renderCommunityHead(){
+  const ht = $('#headTabs');
+  if (!ht) return;
+  const menus = arr(state.filters);
+  const sorts = arr(state.sortFilter);
+  let html = '';
+  if (menus.length){
+    html += menus.map((m, i) => {
+      const active = (String(state.menuId || '') === String(m.menu_id || '')) || (!state.menuId && i === 0);
+      return '<button class="ht-tab' + (active ? ' on' : '') + '" data-menu="' + esc(String(m.menu_id || '')) +
+        '" data-type="' + esc(String(m.type || '')) + '" data-title="' + esc(String(m.title || '')) + '">' +
+        esc(String(m.title || '')) + '</button>';
+    }).join('');
+  }
+  if (menus.length && sorts.length) html += '<span class="ht-sep"></span>';
+  if (sorts.length){
+    html += sorts.map((s, i) => {
+      const key = String(s.key || '');
+      const active = state.sortKey ? (state.sortKey === key) : i === 0;
+      return '<button class="ht-sort' + (active ? ' on' : '') + '" data-skey="' + esc(key) + '">' +
+        esc(String(s.text || key)) + '</button>';
+    }).join('');
+  }
+  ht.innerHTML = html;
+  ht.querySelectorAll('.ht-tab').forEach(btn => {
+    btn.onclick = () => {
+      if (btn.classList.contains('on')) return;
+      ht.querySelectorAll('.ht-tab').forEach(x => x.classList.toggle('on', x === btn));
+      state.menuId = btn.dataset.menu || '';
+      state.menuType = btn.dataset.type || '';
+      state.sort = (state.menuType === 'hot_point') ? 'news' : '';
+      state.offset = 0; state.done = false; state.lastval = null;
+      state.buf = []; state.meta = new Map(); state.seenIds = new Set();
+      switchStage((box) => loadMore(box));
+    };
+  });
+  ht.querySelectorAll('.ht-sort').forEach(btn => {
+    btn.onclick = () => {
+      if (btn.classList.contains('on')) return;
+      ht.querySelectorAll('.ht-sort').forEach(x => x.classList.toggle('on', x === btn));
+      state.sortKey = btn.dataset.skey || '';
+      state.offset = 0; state.done = false; state.lastval = null;
+      state.buf = []; state.meta = new Map(); state.seenIds = new Set();
+      switchStage((box) => loadMore(box));
+    };
+  });
 }
 
 /* 内容切换过渡 */
@@ -1939,7 +1968,14 @@ async function insertMasonryChunked(list, htmls, per){
 window.insertMasonryChunked = insertMasonryChunked;
 
 async function loadMore(box){
-  if(state.loading||state.done) return;
+  if(state.done) return;
+  /* 切 tab/筛选项时上一个请求可能还在飞：等它落地再发新请求（旧请求写的是已脱离文档的旧容器，不影响新页）。
+     之前这里直接 return → 新容器永远是空的（白屏） */
+  if(state.loading){
+    let guard = 0;
+    while(state.loading && guard++ < 300) await new Promise(r => setTimeout(r, 50));
+    if(state.done) return;
+  }
   /* 失败冷却 1.5s：滚动事件很密，避免一直狂重试；同时不把失败当成「到底了」 */
   if(state.failAt && Date.now() - state.failAt < 1500) return;
   state.loading=true;
@@ -1953,7 +1989,10 @@ async function loadMore(box){
     else if(state.tab==='community'){
       url = state.sort==='news'
         ? `/api/community_news?id=${state.communityId}&limit=10${state.lastval?`&lastval=${state.lastval}`:''}`
-        : `/api/community_feeds?id=${state.communityId}&offset=${state.offset}&limit=10${state.lastval?`&lastval=${state.lastval}`:''}`;
+        : `/api/community_feeds?id=${state.communityId}&offset=${state.offset}&limit=10` +
+          (state.menuId ? `&menu_id=${encodeURIComponent(state.menuId)}` : '') +
+          (state.sortKey ? `&sort=${encodeURIComponent(state.sortKey)}` : '') +
+          (state.lastval ? `&lastval=${state.lastval}` : '');
     }
     if(url){
       d=await get(url);
@@ -1972,6 +2011,18 @@ async function loadMore(box){
           stage.insertAdjacentHTML('beforeend','<div class="end-tip" id="loadFailTip">加载失败，继续下滑重试</div>');
         }
         return;
+      }
+      /* V122 · 分区页：官方 filters / sort_filter → 渲染顶部筛选（首次响应时） */
+      if (state.tab === 'community' && d && !state.filtersRendered && arr(d.filters).length){
+        state.filters = arr(d.filters);
+        if (arr(d.sort_filter).length) state.sortFilter = arr(d.sort_filter);
+        if (!state.menuId && state.filters[0]){
+          state.menuId = String(state.filters[0].menu_id || '');
+          state.menuType = String(state.filters[0].type || '');
+          state.sort = state.menuType === 'hot_point' ? 'news' : '';
+        }
+        state.filtersRendered = true;
+        try { renderCommunityHead(); } catch(e){}
       }
       rawN = arr(d.links).length;
       items=arr(d.links).filter(x=>!blocked(x));
