@@ -234,6 +234,60 @@ async fn resolve_video_url(link_id: &str, direct: &str) -> Option<String> {
     if u.is_empty() { None } else { vid_cache_put(link_id, u.as_str()); Some(u) }
 }
 
+/* V146 · /media 通用媒体代理（Tauri 自定义协议 xhhmedia）：
+   给悬停卡/账户菜单的 Steam 动画背景用，转发 Range 以便 WebView2 边下边播。 */
+async fn proxy_media(url: &str, range: Option<String>) -> tauri::http::Response<Vec<u8>> {
+    let http = video_http().clone();
+    let mut rb = http
+        .get(url)
+        .header("Referer", "https://steamcommunity.com/")
+        .header("Accept", "*/*");
+    if let Some(r) = &range {
+        rb = rb.header("Range", r);
+    }
+    let resp = match rb.send().await {
+        Ok(r) => r,
+        Err(_) => {
+            return tauri::http::Response::builder()
+                .status(502)
+                .body(Vec::new())
+                .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+        }
+    };
+    let status = resp.status().as_u16();
+    let ct = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream")
+        .to_string();
+    let cr = resp
+        .headers()
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.to_string());
+    let cl = resp
+        .headers()
+        .get(reqwest::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.to_string());
+    let bytes = resp.bytes().await.map(|b| b.to_vec()).unwrap_or_default();
+    let mut b = tauri::http::Response::builder()
+        .status(status)
+        .header("Content-Type", ct)
+        .header("Accept-Ranges", "bytes")
+        .header("Access-Control-Allow-Origin", "*")
+        .header("Cache-Control", "max-age=3600");
+    if let Some(v) = cr {
+        b = b.header("Content-Range", v);
+    }
+    if let Some(v) = cl {
+        b = b.header("Content-Length", v);
+    }
+    b.body(bytes)
+        .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
 async fn handle_video_request(uri: &str, range: Option<String>) -> tauri::http::Response<Vec<u8>> {
     let parsed = url::Url::parse(uri).ok();
     let mut link_id = String::new();

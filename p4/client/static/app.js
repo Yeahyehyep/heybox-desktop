@@ -90,6 +90,8 @@ const jsLog = m => { try { fetch('/api/jslog?msg=' + encodeURIComponent(String(m
 const arr = v => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const imgU = (u, w) => u ? `/img?url=${encodeURIComponent(u)}${w ? '&w=' + w : ''}` : '';
+/* V146 · 媒体代理地址：Tauri 下走 xhhmedia 自定义协议（Rust /media 代理，带 Range），预览/网页下走 /media */
+const mediaU = raw => raw ? ((window.__MEDIA_ORIGIN__ || '') + '/media?url=' + encodeURIComponent(raw)) : '';
 function ts(t){
   if(!t) return '';
   const n=Number(t), d=Date.now()/1000-n;
@@ -5989,14 +5991,14 @@ async function refreshMe(){
             let video = '';
             const eq = (d2 && d2.equipped) || {};
             const rawEq = eq.mini_webm || eq.bg_webm || eq.mini_mp4 || eq.bg_mp4 || '';
-            if (rawEq) video = '/media?url=' + encodeURIComponent(rawEq);
+            if (rawEq) video = mediaU(rawEq);
             const sid = (d2 && d2.profile && d2.profile.steam_id) || '';
             if (!video && sid){
               try{
                 const vb = await get('/api/steambg?steam_id=' + encodeURIComponent(sid), 10000);
                 if (vb && vb.status === 'ok'){
                   const raw = vb.webm || vb.mp4 || '';
-                  if (raw) video = '/media?url=' + encodeURIComponent(raw);
+                  if (raw) video = mediaU(raw);
                 }
               } catch (e){}
             }
@@ -6791,14 +6793,14 @@ async function uhFetch(uid){
     /* V144 · 没有动画背景时，Steam equipped 自带静态大图也能当背景 */
     bgImg = eq.mini_img || eq.bg_img || '';
     const rawEq = eq.mini_webm || eq.bg_webm || eq.mini_mp4 || eq.bg_mp4 || '';
-    if (rawEq) bgVideo = '/media?url=' + encodeURIComponent(rawEq);
+    if (rawEq) bgVideo = mediaU(rawEq);
     if (!bgVideo && sv && sv.profile && sv.profile.steam_id){
       /* 没有 equipped（比如没配动画背景）时才去抓主页 HTML 兜底 */
       try{
         const vb = await get('/api/steambg?steam_id=' + encodeURIComponent(sv.profile.steam_id), 10000);
         if (vb && vb.status === 'ok'){
           const raw = vb.webm || vb.mp4 || '';
-          if (raw) bgVideo = '/media?url=' + encodeURIComponent(raw);
+          if (raw) bgVideo = mediaU(raw);
         }
       } catch (e){}
     }
