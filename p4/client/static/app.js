@@ -6860,8 +6860,9 @@ function uhRender(d, uid){
       '</div>' +
     '</div>' +
     (st ? '<div class="uh-steam"' +
-        ((st.profile.head_image || d.bgImg) ? ' style="background-image:url(' + imgU(st.profile.head_image || d.bgImg) + ')"' : '') + '>' +
-        (d.bgVideo ? '<video class="uh-st-vid" src="' + esc(d.bgVideo) + '" autoplay muted loop playsinline webkit-playsinline preload="auto" onerror="this.remove()"></video>' : '') +
+        /* V149 · 有动态背景就只用视频（不再先铺静态图再被视频盖住）；没动态背景才用静态图 */
+        ((!d.bgVideo && (st.profile.head_image || d.bgImg)) ? ' style="background-image:url(' + imgU(st.profile.head_image || d.bgImg) + ')"' : '') + '>' +
+        (d.bgVideo ? '<video class="uh-st-vid" src="' + esc(d.bgVideo) + '" data-fbg="' + esc((st.profile.head_image || d.bgImg) ? imgU(st.profile.head_image || d.bgImg) : '') + '" autoplay muted loop playsinline webkit-playsinline preload="auto" onerror="if(this.dataset.fbg){this.parentNode.style.backgroundImage=\'url(\'+this.dataset.fbg+\')\'}this.remove()"></video>' : '') +
         '<div class="uh-st-top">' +
           '<img class="uh-st-av" src="' + imgU(st.profile.steam_avatar || st.profile.avatar || '') + '" alt="" onerror="this.remove()">' +
           '<span class="uh-st-nm">' + esc(String(st.profile.name || '')) + '</span>' +

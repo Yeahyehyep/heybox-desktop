@@ -807,7 +807,11 @@ async fn steamoverview(st: &AppState, q: &HashMap<String, String>) -> Value {
         ("x_app".into(), "heybox".into()), ("x_os_type".into(), "iOS".into()),
         ("x_client_version".into(), "1.3.390".into()), ("x_client_type".into(), "mobile".into()),
     ];
-    let d = cli.request("/game/steam/get_player_overview_v2", &p, "GET").await;
+    /* V149 · 概览（移动端 app 接口）与 equipped（Steam 官方接口）并行拉：原来是串行，多等一次网络往返 */
+    let (d, equipped) = tokio::join!(
+        cli.request("/game/steam/get_player_overview_v2", &p, "GET"),
+        steam_equipped(&st.http, &sid)
+    );
     if d.get("status").and_then(|v| v.as_str()) != Some("ok") {
         p = vec![("heybox_id".into(), uid.clone()), ("steam_id".into(), sid.clone())];
         // 回退：网页 cookie
@@ -866,7 +870,7 @@ async fn steamoverview(st: &AppState, q: &HashMap<String, String>) -> Value {
             })).collect::<Vec<_>>(),
         },
         "friends": friends.unwrap_or_default(),
-        "equipped": steam_equipped(&st.http, &sid).await,
+        "equipped": equipped,
         "rare": {"stat": rare.get("rarest_achievement_stat").cloned().unwrap_or(json!([])),
                  "imgs": rare.get("RarestAchievementImages").cloned().unwrap_or(json!([]))},
     })
