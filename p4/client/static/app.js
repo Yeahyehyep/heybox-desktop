@@ -2083,12 +2083,17 @@ window.insertMasonryChunked = insertMasonryChunked;
 
 async function loadMore(box){
   if(state.done) return;
-  /* 切 tab/筛选项时上一个请求可能还在飞：等它落地再发新请求（旧请求写的是已脱离文档的旧容器，不影响新页）。
-     之前这里直接 return → 新容器永远是空的（白屏） */
+  /* 切 tab/筛选项时（带 box）上一个请求可能还在飞：等它落地再发新请求，否则新容器会白屏。
+     滚动触发的（不带 box）正在加载就直接 return —— 不能排队：滚动事件每帧都来，
+     V122 改成「等着再发」后一次滑动会排几十个 loadMore 队列，每完成一页下一个立刻接着拉 → 一滑就把所有帖子全加载了。
+     另外等待者用序号去重，快速切换 tab 时只有最后一个接手。 */
   if(state.loading){
+    if(!box) return;
+    state.__waitSeq = (state.__waitSeq || 0) + 1;
+    const mySeq = state.__waitSeq;
     let guard = 0;
     while(state.loading && guard++ < 300) await new Promise(r => setTimeout(r, 50));
-    if(state.done) return;
+    if(state.done || mySeq !== state.__waitSeq) return;
   }
   /* 失败冷却 1.5s：滚动事件很密，避免一直狂重试；同时不把失败当成「到底了」 */
   if(state.failAt && Date.now() - state.failAt < 1500) return;
