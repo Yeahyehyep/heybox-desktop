@@ -4239,20 +4239,11 @@ function uTabFx(hostEl, cntEl){
 
       /* 游戏页签：竖排卡片，两周时长用进度条，滚动自动加载，点卡片看详情 */
       if (kind === 'games'){
+        /* ══ V164 · 方案二增强版：顶部统计 + 带计数筛选 + iOS 分组清单 + 环形成就进度 ══ */
         const c0 = $('#upCnt');
         hostEl.classList.remove('u-tab-out');
-        /* 在线人数可能是 "97万" 这类字符串 */
-        const cnNum = (v) => {
-          if (v == null) return 0;
-          if (typeof v === 'number') return Math.round(v);
-          const t = String(v).trim();
-          if (!t) return 0;
-          let mult = 1, body = t;
-          if (t.endsWith('万')) { mult = 10000; body = t.slice(0, -1); }
-          else if (t.endsWith('亿')) { mult = 100000000; body = t.slice(0, -1); }
-          const n = parseFloat(body);
-          return isFinite(n) ? Math.round(n * mult) : 0;
-        };
+        if (c0) c0.textContent = '';
+
         const fmtOnline = (v) => fmtPlayers(v);
         const fmtH = (sec) => {
           const h = Number(sec) || 0;
@@ -4260,8 +4251,6 @@ function uTabFx(hostEl, cntEl){
           if (h < 3600) return Math.round(h / 60) + ' 分钟';
           return (h / 3600).toFixed(h < 36000 ? 1 : 0) + ' 小时';
         };
-        /* 一张卡片 = 一行：左侧竖封面，右侧名称 / 总时长 / 两周进度条 */
-        /* 最后运行时间：今天 / 昨天 / 具体月日 */
         const lastRunTxt = (t) => {
           const n = Number(t) || 0;
           if (!n) return '';
@@ -4275,77 +4264,208 @@ function uTabFx(hostEl, cntEl){
           if (diff < 30) return '最后运行 ' + diff + ' 天前';
           return '最后运行 ' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
         };
+        const fmtHrs = (sec) => {
+          const h = (Number(sec) || 0) / 3600;
+          if (!h) return '0 小时';
+          const t = h >= 100 ? Math.round(h) : Math.round(h * 10) / 10;
+          return t + ' 小时';
+        };
+        const ringColor = (pct) => pct == null || pct <= 0 ? '#c9d3e0' : (pct >= 66 ? '#e5a23c' : (pct >= 40 ? '#2f86ff' : '#39a56a'));
+
+        let offset = 0, total = 0, loading = false, done = false;
+        let ugFilter = 'all', ugSort = 'recent';
+        const gAll = [];
+        let ugAchBusy = false;
+        const achOf = (g) => __achCache.get(String(g.appid || '') + ':' + (tid || '')) || null;
+        const achPct = (g) => { const a = achOf(g); return (a && a.t) ? Math.round(a.a / a.t * 100) : null; };
+
+        hostEl.innerHTML =
+          '<div class="ug-head">' +
+            '<div class="ug-title-wrap"><span class="ug-htitle">游戏</span><span class="ug-count" id="ugCount"></span></div>' +
+            '<div class="u-sort-wrap ug-sortwrap">' +
+              '<button type="button" class="u-sort-btn" id="ugSortBtn"><span>最近游玩</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>' +
+              '<div class="u-sort-menu" id="ugSortMenu" hidden>' +
+                '<button type="button" class="u-sort-item on" data-ugsort="recent">最近游玩</button>' +
+                '<button type="button" class="u-sort-item" data-ugsort="time">游玩时长</button>' +
+                '<button type="button" class="u-sort-item" data-ugsort="ach">成就进度</button>' +
+                '<button type="button" class="u-sort-item" data-ugsort="name">名称</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ug-stats" id="ugStats"></div>' +
+          '<div class="ug-filters" id="ugFilters">' +
+            '<button type="button" class="ug-chip on" data-ugf="all">全部 <small data-cnt="all"></small></button>' +
+            '<button type="button" class="ug-chip" data-ugf="recent">最近玩过 <small data-cnt="recent"></small></button>' +
+            '<button type="button" class="ug-chip" data-ugf="ach">有成就 <small data-cnt="ach"></small></button>' +
+            '<button type="button" class="ug-chip" data-ugf="clear">已通关 <small data-cnt="clear"></small></button>' +
+          '</div>' +
+          '<div class="ug-group">' +
+            '<div class="ug-ghead" id="ugGhead"><b>全部游戏</b><span>按最近运行排序</span></div>' +
+            '<div class="ug-list" id="ugList"></div>' +
+          '</div>' +
+          '<div class="ug-end" id="ugEnd" hidden>— 已经到底了 —</div>';
+
+        const qs = (sel) => hostEl.querySelector(sel);
 
         const ugRow = (g) => {
           const cover = g.vertical_head_image || g.image || g.icon || '';
           const totalSec = Number(g.playtime_forever_seconds) || 0;
           const twoSec = Number(g.playtime_2weeks_seconds) || 0;
-          const total = fmtH(totalSec);
-          const two = fmtH(twoSec);
           const onTxt = fmtOnline(g.online_player);
           const lastTxt = lastRunTxt(g.last_playtime || g.last_play_time || g.own_time);
-          /* 进度条改成「成就进度」，宽度由 achPaint 拿到 achieved/total 后回填 */
-          const pct = 0;
-          return '<div class="ug-row" data-appid="' + esc(String(g.appid || '')) +
-            '" data-name="' + esc(String(g.name || '')) + '"' +
-            ' data-online="' + esc(String(g.online_player == null ? '' : g.online_player)) + '">' +
-            '<div class="ug-thumb">' +
-              (cover ? '<img src="' + imgU(cover) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
-            '</div>' +
-            '<div class="ug-info">' +
-              '<div class="ug-title"><span class="ug-name">' + esc(String(g.name || '')) + '</span></div>' +
-              '<div class="ug-line">' +
-                '<span class="ug-two">最近两周 ' + (two || '0 小时') + '</span>' +
-                (total ? '<span class="ug-total">累计 ' + total + '</span>'
-                       : '<span class="ug-total ug-zero">没有游玩记录</span>') +
+          const a = achOf(g);
+          const pct = (a && a.t) ? Math.round(a.a / a.t * 100) : null;
+          const appid = String(g.appid || '');
+          return '<div class="ug-row" data-appid="' + esc(appid) + '" data-name="' + esc(String(g.name || '')) + '" data-online="' + esc(String(g.online_player == null ? '' : g.online_player)) + '">' +
+            '<div class="ug-cover">' + (cover ? '<img src="' + imgU(cover) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') + '</div>' +
+            '<div class="ug-mid">' +
+              '<div class="ug-name">' + esc(String(g.name || '')) + (twoSec > 0 ? '<span class="ug-tag">最近玩过</span>' : '') + '</div>' +
+              '<div class="ug-sub">' +
+                (twoSec > 0 ? '<b>近两周 ' + esc(fmtHrs(twoSec)) + '</b>' : '<span class="ug-dim">近两周未玩</span>') +
+                '<span>总时 ' + esc(fmtHrs(totalSec)) + '</span>' +
                 (onTxt ? '<span class="ug-on">' + esc(onTxt) + ' 在线</span>' : '') +
-                (lastTxt ? '<span class="ug-last">' + esc(lastTxt) + '</span>' : '') +
-                '<span class="ug-ach" data-ach="' + esc(String(g.appid || '')) + '"></span>' +
               '</div>' +
-              '<div class="ug-bar-bg"><i class="ug-bar-fill" style="width:' + pct + '%"></i></div>' +
+              '<div class="ug-last">' + (lastTxt ? '<i></i>' + esc(lastTxt) : '') + '</div>' +
             '</div>' +
+            '<div class="ug-ring" data-ach="' + esc(appid) + '" style="--p:' + (pct || 0) + '%;--rc:' + ringColor(pct) + '"><span>' + (pct == null ? '—' : pct + '%') + '</span></div>' +
+            '<div class="ug-num"><b>' + ((a && a.t) ? (a.a + '/' + a.t) : '—') + '</b><span>成就</span></div>' +
           '</div>';
         };
 
-        let offset = 0, total = 0, loading = false, done = false;
-        const paint = (list) => {
-          const box = hostEl.querySelector('.ug-list') || (() => {
-            hostEl.innerHTML = '<div class="ug-bar"><span class="ug-tab on">全部</span></div>' +
-                               '<div class="ug-list"></div>';
-            return hostEl.querySelector('.ug-list');
-          })();
-          box.insertAdjacentHTML('beforeend', list.map(ugRow).join(''));
-          watchAchievements(box, tid);
-          box.querySelectorAll('.ug-row[data-appid]:not([data-bound])').forEach(el => {
+        const passesG = (g) => {
+          if (ugFilter === 'recent') return (Number(g.playtime_2weeks_seconds) || 0) > 0;
+          if (ugFilter === 'ach'){ const a = achOf(g); return !!(a && a.a > 0); }
+          if (ugFilter === 'clear'){ const a = achOf(g); return !!(a && a.t && a.a >= a.t); }
+          return true;
+        };
+        const sortedG = () => {
+          const arrG = gAll.filter(passesG).slice();
+          if (ugSort === 'time') arrG.sort((x, y) => (Number(y.playtime_forever_seconds) || 0) - (Number(x.playtime_forever_seconds) || 0));
+          else if (ugSort === 'ach') arrG.sort((x, y) => (achPct(y) == null ? -1 : achPct(y)) - (achPct(x) == null ? -1 : achPct(x)));
+          else if (ugSort === 'name') arrG.sort((x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'zh'));
+          else arrG.sort((x, y) => (Number(y.last_playtime || y.last_play_time || y.own_time || 0)) - (Number(x.last_playtime || x.last_play_time || x.own_time || 0)));
+          return arrG;
+        };
+
+        const paintRows = () => {
+          const list = qs('#ugList');
+          if (!list) return;
+          const arrG = sortedG();
+          list.innerHTML = arrG.length ? arrG.map(ugRow).join('') : '<div class="empty" style="padding:26px 0">没有符合条件的游戏</div>';
+          list.querySelectorAll('.ug-row').forEach(el => {
+            if (el.dataset.bound) return;
             el.dataset.bound = '1';
             el.onclick = () => openGame(el.dataset.appid, el.dataset.name, el.dataset.online, false, tid, 'stats');
           });
-          return box;
+          try { watchAchievements(list, tid); } catch(e){}
         };
+
+        const paintChrome = () => {
+          const sumSec = gAll.reduce((s, g) => s + (Number(g.playtime_forever_seconds) || 0), 0);
+          const twoSec = gAll.reduce((s, g) => s + (Number(g.playtime_2weeks_seconds) || 0), 0);
+          const playing = gAll.filter(g => (Number(g.playtime_2weeks_seconds) || 0) > 0).length;
+          let aA = 0, aT = 0, achCount = 0, clearCount = 0, recentCount = 0;
+          gAll.forEach(g => {
+            const a = achOf(g);
+            if (a && a.t){ aA += a.a; aT += a.t; if (a.a > 0) achCount++; if (a.a >= a.t) clearCount++; }
+            if ((Number(g.playtime_2weeks_seconds) || 0) > 0) recentCount++;
+          });
+          const cntEl = qs('#ugCount');
+          if (cntEl) cntEl.textContent = (total || gAll.length) + ' 款' + (gAll.length ? ' · 共 ' + fmtHrs(sumSec) : '');
+          const st = qs('#ugStats');
+          if (st) st.innerHTML =
+            '<div class="ug-st"><div class="k">最近两周</div><div class="v">' + esc(twoSec ? fmtHrs(twoSec) : '0 小时') + '</div><div class="s">' + playing + ' 款游戏在玩</div></div>' +
+            '<div class="ug-st"><div class="k">总游玩时长</div><div class="v">' + esc(fmtHrs(sumSec)) + '</div><div class="s">' + (gAll.length ? '平均每款 ' + esc(fmtHrs(sumSec / gAll.length)) : '—') + '</div></div>' +
+            '<div class="ug-st"><div class="k">成就进度</div><div class="v">' + aA + '<small>个已解锁</small></div><div class="s">平均完成度 ' + (aT ? Math.round(aA / aT * 100) : 0) + '%</div></div>';
+          const setCnt = (k, n) => { const el = qs('[data-cnt="' + k + '"]'); if (el) el.textContent = String(n); };
+          setCnt('all', gAll.length); setCnt('recent', recentCount); setCnt('ach', achCount); setCnt('clear', clearCount);
+          const gh = qs('#ugGhead');
+          if (gh){
+            const ftxt = ugFilter === 'recent' ? '最近玩过' : (ugFilter === 'ach' ? '有成就' : (ugFilter === 'clear' ? '已通关' : '全部游戏'));
+            const stxt = ugSort === 'time' ? '按游玩时长排序' : (ugSort === 'ach' ? '按成就进度排序' : (ugSort === 'name' ? '按名称排序' : '按最近运行排序'));
+            gh.innerHTML = '<b>' + esc(ftxt) + '</b><span>' + esc(stxt) + '</span>';
+          }
+          const end = qs('#ugEnd'); if (end) end.hidden = !(done && gAll.length);
+        };
+
+        const ugFetchAch = (g) => {
+          const key = String(g.appid || '') + ':' + (tid || '');
+          if (__achCache.has(key)) return Promise.resolve(__achCache.get(key));
+          return get('/api/gamestats?appid=' + encodeURIComponent(g.appid) + (tid ? '&userid=' + encodeURIComponent(tid) : ''), 12000)
+            .then(r => {
+              if (!(r && typeof r.achieved === 'number')) return null;
+              let lu = 0;
+              try { (r.ach_groups || []).forEach(gr => (gr.list || []).forEach(a => { const tt = Number(a.time) || 0; if (a.got && tt > lu) lu = tt; })); } catch(e){}
+              return { a: r.achieved, t: r.total, lu: lu };
+            })
+            .catch(() => null)
+            .then(res => { __achCache.set(key, res); return res; });
+        };
+        const ugLoadAllAch = async () => {
+          if (ugAchBusy) return;
+          ugAchBusy = true;
+          let idx = 0;
+          const worker = async () => {
+            while (idx < gAll.length){
+              const g = gAll[idx++];
+              try { await ugFetchAch(g); } catch(e){}
+            }
+          };
+          try { await Promise.all([worker(), worker(), worker()]); } catch(e){}
+          ugAchBusy = false;
+          if (hostEl.isConnected){ paintRows(); paintChrome(); }
+        };
+        window.__ugRefresh = () => { try { paintChrome(); } catch(e){} };
+
+        /* 排序菜单 */
+        const ugSortBtn = qs('#ugSortBtn'), ugSortMenu = qs('#ugSortMenu');
+        const ugSortLabels = { recent: '最近游玩', time: '游玩时长', ach: '成就进度', name: '名称' };
+        if (ugSortBtn && ugSortMenu){
+          ugSortBtn.onclick = (e) => { e.stopPropagation(); ugSortMenu.hidden = !ugSortMenu.hidden; };
+          ugSortMenu.querySelectorAll('[data-ugsort]').forEach(b => b.onclick = (e) => {
+            e.stopPropagation();
+            ugSort = b.dataset.ugsort || 'recent';
+            ugSortMenu.querySelectorAll('[data-ugsort]').forEach(x => x.classList.toggle('on', x === b));
+            const lb = ugSortBtn.querySelector('span'); if (lb) lb.textContent = ugSortLabels[ugSort] || '最近游玩';
+            ugSortMenu.hidden = true;
+            paintRows(); paintChrome();
+          });
+          try { inner.addEventListener('click', () => { ugSortMenu.hidden = true; }); } catch(e){}
+        }
+        /* 筛选胶囊 */
+        try {
+          hostEl.querySelectorAll('.ug-chip').forEach(b => b.onclick = (e) => {
+            e.stopPropagation();
+            ugFilter = b.dataset.ugf || 'all';
+            hostEl.querySelectorAll('.ug-chip').forEach(x => x.classList.toggle('on', x === b));
+            paintRows(); paintChrome();
+            if (ugFilter === 'ach' || ugFilter === 'clear') ugLoadAllAch();
+          });
+        } catch(e){}
+
         const loadPage = async () => {
           if (loading || done) return;
           loading = true;
           try{
-            const d = await get('/api/usergames?userid=' + encodeURIComponent(tid) +
-                                '&offset=' + offset + '&limit=24', 15000);
+            const d = await get('/api/usergames?userid=' + encodeURIComponent(tid) + '&offset=' + offset + '&limit=24', 15000);
             const gs = arr(d.games);
             total = Number(d.game_count) || total;
-            if (c0) c0.textContent = total ? total + ' 款' : '';
             if (!gs.length){
               done = true;
-              if (!offset){
-                hostEl.innerHTML = '<div class="empty" style="padding:30px 0">TA 还没有公开的游戏记录</div>';
-                if (c0) c0.textContent = '';
-              }
+              paintRows(); paintChrome();
               return;
             }
+            gs.forEach(g => gAll.push(g));
             offset += gs.length;
             if (offset >= total) done = true;
-            paint(gs);
-            uTabFx(hostEl, c0);
+            paintRows(); paintChrome();
+            ugLoadAllAch();   /* 后台补齐成就数据 → 统计卡/筛选计数/环形进度 */
+            if (done) paintChrome();
           }catch(err){
-            done = true;
-            if (!offset) hostEl.innerHTML = '<div class="notice">加载失败：' + esc(String((err && err.message) || err)) + '</div>';
+            if (!gAll.length){
+              const l = qs('#ugList');
+              if (l) l.innerHTML = '<div class="notice">加载失败：' + esc(String((err && err.message) || err)) + '</div>';
+            }
           }finally{
             loading = false;
           }
@@ -8349,7 +8469,12 @@ function achFlush(){
     __achRunning++;
     get('/api/gamestats?appid=' + encodeURIComponent(job.appid) +
         (job.uid ? '&userid=' + encodeURIComponent(job.uid) : ''), 12000)
-      .then(r => r && typeof r.achieved === 'number' ? { a: r.achieved, t: r.total } : null)
+      .then(r => {
+        if (!(r && typeof r.achieved === 'number')) return null;
+        let lu = 0;
+        try { (r.ach_groups || []).forEach(gr => (gr.list || []).forEach(a => { const tt = Number(a.time) || 0; if (a.got && tt > lu) lu = tt; })); } catch(e){}
+        return { a: r.achieved, t: r.total, lu: lu };
+      })
       .catch(() => null)
       .then(res => {
         __achCache.set(job.appid + ':' + (job.uid || ''), res);
@@ -8358,20 +8483,41 @@ function achFlush(){
       .finally(() => { __achRunning--; achFlush(); });
   }
 }
+/* V164 · 「最新解锁 · 2 天前」文案 */
+function ugAgoTxt(sec){
+  const t = Number(sec) || 0;
+  if (!t) return '';
+  const d = (Date.now() / 1000 - t) / 86400;
+  if (d < 1) return '最新解锁 · 今天';
+  if (d < 2) return '最新解锁 · 昨天';
+  if (d < 7) return '最新解锁 · ' + Math.floor(d) + ' 天前';
+  if (d < 30) return '最新解锁 · ' + Math.floor(d / 7) + ' 周前';
+  return '最新解锁 · ' + Math.floor(d / 30) + ' 个月前';
+}
 function achPaint(el, appid, uid, res){
   if (!el || !el.isConnected) return;
   const card = el.closest('.ug-row');
-  const bar = card ? card.querySelector('.ug-bar-fill') : null;
-  if (!res || !res.t){
-    el.textContent = '';
-    if (bar) bar.style.width = '0%';
+  if (!card) return;
+  /* V164 · 环形成就进度（.ug-ring） */
+  if (el.classList.contains('ug-ring')){
+    const pct = (res && res.t) ? Math.round(res.a / res.t * 100) : null;
+    el.style.setProperty('--p', (pct || 0) + '%');
+    el.style.setProperty('--rc', pct == null || pct <= 0 ? '#c9d3e0' : (pct >= 66 ? '#e5a23c' : (pct >= 40 ? '#2f86ff' : '#39a56a')));
+    const sp = el.querySelector('span'); if (sp) sp.textContent = pct == null ? '—' : pct + '%';
+    const nb = card.querySelector('.ug-num b'); if (nb) nb.textContent = (res && res.t) ? (res.a + '/' + res.t) : '—';
+    const lb = card.querySelector('.ug-last');
+    if (lb && res && res.lu){ try { lb.innerHTML = '<i></i>' + esc(ugAgoTxt(res.lu)); } catch(e){} }
+    el.title = (res && res.t) ? ('成就进度 ' + res.a + ' / ' + res.t + '（' + pct + '%）') : '';
+    try { if (window.__ugRefresh) window.__ugRefresh(); } catch(e){}
     return;
   }
-  const pct = Math.round(res.a / res.t * 100);
-  el.innerHTML = res.a + '/' + res.t;
-  el.title = '成就进度 ' + res.a + ' / ' + res.t + '（' + pct + '%）';
-  /* 卡片底部那条进度条 = 成就进度 */
-  if (bar) bar.style.width = Math.min(100, pct) + '%';
+  /* 旧式文字成就元素（若还有其他地方用） */
+  const bar = card.querySelector('.ug-bar-fill');
+  if (!res || !res.t){ el.textContent = ''; if (bar) bar.style.width = '0%'; return; }
+  const pct2 = Math.round(res.a / res.t * 100);
+  el.textContent = res.a + '/' + res.t;
+  el.title = '成就进度 ' + res.a + ' / ' + res.t + '（' + pct2 + '%）';
+  if (bar) bar.style.width = Math.min(100, pct2) + '%';
 }
 function watchAchievements(root, uid){
   if (!window.IntersectionObserver) return;
@@ -8390,7 +8536,7 @@ function watchAchievements(root, uid){
       });
     }, { root: null, rootMargin: '120px' });
   }
-  (root || document).querySelectorAll('.ug-ach[data-ach]').forEach(el => {
+  (root || document).querySelectorAll('.ug-ach[data-ach], .ug-ring[data-ach]').forEach(el => {
     el.dataset.uid = uid || '';
     __achObs.observe(el);
   });
