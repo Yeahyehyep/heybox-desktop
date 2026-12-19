@@ -1711,48 +1711,53 @@ function renderCommunityHead(){
   html += '<span class="ht-sep"></span>' + orders.map(o =>
     '<button class="ht-sort' + (state.order === o[0] ? ' on' : '') + '" data-order="' + o[0] + '">' + o[1] + '</button>').join('');
   ht.innerHTML = html;
-  ht.querySelectorAll('.ht-tab').forEach(btn => {
-    btn.onclick = () => {
-      if (btn.classList.contains('on')) return;
-      ht.querySelectorAll('.ht-tab').forEach(x => x.classList.toggle('on', x === btn));
-      state.menuId = btn.dataset.menu || '';
-      state.menuType = btn.dataset.type || '';
-      state.sort = (state.menuType === 'hot_point') ? 'news' : '';
-      state.order = '';
-      state.offset = 0; state.done = false; state.lastval = null;
-      state.buf = []; state.meta = new Map(); state.seenIds = new Set();
-      try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
-      switchStage((box) => loadMore(box));
-    };
-  });
-  ht.querySelectorAll('.ht-sort[data-skey]').forEach(btn => {
-    btn.onclick = () => {
-      if (btn.classList.contains('on')) return;
-      ht.querySelectorAll('.ht-sort').forEach(x => x.classList.toggle('on', x === btn));
-      state.sortKey = btn.dataset.skey || '';
-      state.order = '';
-      state.offset = 0; state.done = false; state.lastval = null;
-      state.buf = []; state.meta = new Map(); state.seenIds = new Set();
-      try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
-      switchStage((box) => loadMore(box));
-    };
-  });
-  ht.querySelectorAll('.ht-sort[data-order]').forEach(btn => {
-    btn.onclick = () => {
-      const on = btn.classList.contains('on');
-      ht.querySelectorAll('.ht-sort').forEach(x => x.classList.remove('on'));
-      if (!on){
-        btn.classList.add('on');
-        state.order = btn.dataset.order || '';
-      } else {
+  /* V133 · 事件委派（挂在 ht 上，只绑一次）：点击落在 ht 内任意 .ht-tab/.ht-sort 都能处理；
+     不再给每个按钮单独 onclick（重绘/遮挡时容易丢 click）。 */
+  if (!ht.__delegBound){
+    ht.__delegBound = true;
+    ht.addEventListener('click', (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('.ht-tab, .ht-sort') : null;
+      if (!btn || !ht.contains(btn)) return;
+      if (btn.classList.contains('ht-tab')){
+        if (btn.classList.contains('on')) return;
+        ht.querySelectorAll('.ht-tab').forEach(x => x.classList.toggle('on', x === btn));
+        state.menuId = btn.dataset.menu || '';
+        state.menuType = btn.dataset.type || '';
+        state.sort = (state.menuType === 'hot_point') ? 'news' : '';
         state.order = '';
-        const sk = ht.querySelector('.ht-sort[data-skey]');
-        if (sk) sk.classList.add('on');
+        state.offset = 0; state.done = false; state.lastval = null;
+        state.buf = []; state.meta = new Map(); state.seenIds = new Set();
+        try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
+        switchStage((box) => loadMore(box));
+        return;
       }
-      try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
-      try { sortCommunityStage($('#stage')); } catch(e){}
-    };
-  });
+      if (btn.hasAttribute('data-skey')){
+        if (btn.classList.contains('on')) return;
+        ht.querySelectorAll('.ht-sort').forEach(x => x.classList.toggle('on', x === btn));
+        state.sortKey = btn.dataset.skey || '';
+        state.order = '';
+        state.offset = 0; state.done = false; state.lastval = null;
+        state.buf = []; state.meta = new Map(); state.seenIds = new Set();
+        try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
+        switchStage((box) => loadMore(box));
+        return;
+      }
+      if (btn.hasAttribute('data-order')){
+        const on = btn.classList.contains('on');
+        ht.querySelectorAll('.ht-sort').forEach(x => x.classList.remove('on'));
+        if (!on){
+          btn.classList.add('on');
+          state.order = btn.dataset.order || '';
+        } else {
+          state.order = '';
+          const sk = ht.querySelector('.ht-sort[data-skey]');
+          if (sk) sk.classList.add('on');
+        }
+        try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
+        try { sortCommunityStage($('#stage')); } catch(e){}
+      }
+    });
+  }
   setupHeadTabsThumb(ht);
 }
 
@@ -1824,6 +1829,19 @@ async function enrichCreateTimes(ids){
    3. 用位差做反向位移，再动画归零（Invert / Play）
    这样卡片是「滑」到新位置，而不是瞬间跳。
    用 Web Animations API：WebView2 下比 transition 稳，也不影响 style 里的过渡。 */
+/* V133 · 瞬移滚动：.scroller 有 scroll-behavior:smooth，直接改 scrollTop 会变成「从当前位置滑过去」的动画。
+   重排后的定位恢复必须是瞬时的（用户不要那段从顶部滑下来的动画） */
+function setScrollInstant(sc, top){
+  if (!sc) return;
+  try {
+    const prev = sc.style.scrollBehavior;
+    sc.style.scrollBehavior = 'auto';
+    sc.scrollTop = top;
+    sc.style.scrollBehavior = prev;
+  } catch(e){ try { sc.scrollTop = top; } catch(_){} }
+}
+window.setScrollInstant = setScrollInstant;
+
 function applyCardOrder(cards){
   /* V124/V127 · 两列瀑布流模式：按新顺序重排两列
      V127：原来直接 cards.forEach(appendChild) → 整张列表瞬间空掉 → 文档高度塌陷 → 浏览器把 scrollTop 夹回 0（滑着滑着回到顶部）。
@@ -1838,7 +1856,7 @@ function applyCardOrder(cards){
       cards.forEach(el => list0.appendChild(el));
       layoutMasonry(list0.closest('.stage-slot') || list0.parentElement || list0);
       /* 容器高度已恢复，立刻把滚动位置放回去（同步完成，不会看到跳一下） */
-      if (sc) sc.scrollTop = keepTop;
+      if (sc) setScrollInstant(sc, keepTop);
       /* FLIP：从旧位置滑到新位置（滚动加载触发的重排：window.__sortAnimOff=true → 不播动画） */
       if (!window.__sortAnimOff){
         cards.forEach(el => {
@@ -2227,7 +2245,7 @@ async function loadMore(box){
           const el2 = stage.querySelector('.post-card[data-id="' + anchorId + '"]');
           if (el2){
             const d = el2.getBoundingClientRect().top - anchorTop;
-            if (Math.abs(d) > 1) sc2.scrollTop += d;
+            if (Math.abs(d) > 1) setScrollInstant(sc2, sc2.scrollTop + d);
           }
         }
       }
