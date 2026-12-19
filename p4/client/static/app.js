@@ -261,7 +261,7 @@ async function loadTopicIcons(){
 /* ── 状态 ─────────────────────────────────────────── */
 let state={tab:'feeds',offset:0,loading:false,done:false,order:'',buf:[],meta:null,communityId:null,communityName:'',lastval:null,sort:'',followUserId:null,followUserName:'',followUserAvatar:''};
 let topicCount=new Map();
-const MAX_ITEMS = 200;
+const MAX_ITEMS = 400;
 let me={logged:false,uid:'',name:''};
 
 /* ── 主题 / 设置 ──────────────────────────────────── */
@@ -1839,26 +1839,29 @@ function applyCardOrder(cards){
       layoutMasonry(list0.closest('.stage-slot') || list0.parentElement || list0);
       /* 容器高度已恢复，立刻把滚动位置放回去（同步完成，不会看到跳一下） */
       if (sc) sc.scrollTop = keepTop;
-      /* FLIP：从旧位置滑到新位置 */
-      cards.forEach(el => {
-        const a = firstRect.get(el);
-        if (!a) return;
-        const b = el.getBoundingClientRect();
-        const dx = a.left - b.left, dy = a.top - b.top;
-        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-        try {
-          el.animate(
-            [{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }],
-            { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }
-          );
-        } catch(e){}
-      });
+      /* FLIP：从旧位置滑到新位置（滚动加载触发的重排：window.__sortAnimOff=true → 不播动画） */
+      if (!window.__sortAnimOff){
+        cards.forEach(el => {
+          const a = firstRect.get(el);
+          if (!a) return;
+          const b = el.getBoundingClientRect();
+          const dx = a.left - b.left, dy = a.top - b.top;
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+          try {
+            el.animate(
+              [{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }],
+              { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }
+            );
+          } catch(e){}
+        });
+      }
       return;
     }
   } catch(e){}
   const first = new Map();
   cards.forEach(el => first.set(el, el.getBoundingClientRect().top));
   cards.forEach((el, i) => { el.style.order = String(i); });
+  if (window.__sortAnimOff) return;
   cards.forEach(el => {
     const before = first.get(el);
     if (before == null) return;
@@ -2210,7 +2213,24 @@ async function loadMore(box){
       if (hasCols) await insertCardsIntoColsChunked(list, cardsHtml, 4);
       else await insertCardsChunked(list, cardsHtml, 4);
       layoutMasonry(stage);
-      if (state.order) sortCommunityStage(stage);
+      if (state.order){
+        /* V131 · 滚动加载触发的重排：不播 FLIP 动画；并以当前视口最上方那张卡为锚点，
+           重排后把滚动位置调回去，保证你正在看的那张卡不会从顶部滑走 */
+        const sc2 = document.querySelector('.scroller') || document.scrollingElement;
+        const cardsAll = [...stage.querySelectorAll('.post-card')];
+        const anchorEl = cardsAll.find(el => el.getBoundingClientRect().bottom > 8);
+        const anchorId = anchorEl ? anchorEl.dataset.id : '';
+        const anchorTop = anchorEl ? anchorEl.getBoundingClientRect().top : 0;
+        window.__sortAnimOff = true;
+        try { sortCommunityStage(stage); } finally { window.__sortAnimOff = false; }
+        if (anchorId && sc2){
+          const el2 = stage.querySelector('.post-card[data-id="' + anchorId + '"]');
+          if (el2){
+            const d = el2.getBoundingClientRect().top - anchorTop;
+            if (Math.abs(d) > 1) sc2.scrollTop += d;
+          }
+        }
+      }
     } else if (list.querySelector(':scope > .m-col')){
       await insertMasonryChunked(list, cardsHtml);
     } else {
@@ -2241,7 +2261,7 @@ async function loadMore(box){
       state.done=true;
       stage.insertAdjacentHTML('beforeend',
         '<div class="end-tip" id="endTip">已加载 ' + state.offset +
-        ' 条，已达上限 —— 点右下角的刷新按钮重新加载</div>');
+        ' 条 · 已达本次浏览上限，点右下角的刷新按钮可重新加载</div>');
       const rb = document.getElementById('feedRefresh');
       if (rb) rb.classList.add('show', 'hint');
     }
