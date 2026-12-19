@@ -1673,6 +1673,10 @@ function renderCommunityHead(){
         esc(String(s.text || key)) + '</button>';
     }).join('');
   }
+  /* 前端排序（官方 feeds 接口只给了 智能排序；按回复时间/按发布时间 用已加载帖子的真实字段本地排） */
+  html += '<span class="ht-sep"></span>' +
+    '<button class="ht-sort' + (state.order === 'reply' ? ' on' : '') + '" data-order="reply">按回复时间</button>' +
+    '<button class="ht-sort' + (state.order === 'time' ? ' on' : '') + '" data-order="time">按发布时间</button>';
   ht.innerHTML = html;
   ht.querySelectorAll('.ht-tab').forEach(btn => {
     btn.onclick = () => {
@@ -1681,19 +1685,36 @@ function renderCommunityHead(){
       state.menuId = btn.dataset.menu || '';
       state.menuType = btn.dataset.type || '';
       state.sort = (state.menuType === 'hot_point') ? 'news' : '';
+      state.order = '';
       state.offset = 0; state.done = false; state.lastval = null;
       state.buf = []; state.meta = new Map(); state.seenIds = new Set();
       switchStage((box) => loadMore(box));
     };
   });
-  ht.querySelectorAll('.ht-sort').forEach(btn => {
+  ht.querySelectorAll('.ht-sort[data-skey]').forEach(btn => {
     btn.onclick = () => {
       if (btn.classList.contains('on')) return;
       ht.querySelectorAll('.ht-sort').forEach(x => x.classList.toggle('on', x === btn));
       state.sortKey = btn.dataset.skey || '';
+      state.order = '';
       state.offset = 0; state.done = false; state.lastval = null;
       state.buf = []; state.meta = new Map(); state.seenIds = new Set();
       switchStage((box) => loadMore(box));
+    };
+  });
+  ht.querySelectorAll('.ht-sort[data-order]').forEach(btn => {
+    btn.onclick = () => {
+      const on = btn.classList.contains('on');
+      ht.querySelectorAll('.ht-sort').forEach(x => x.classList.remove('on'));
+      if (!on){
+        btn.classList.add('on');
+        state.order = btn.dataset.order || '';
+      } else {
+        state.order = '';
+        const sk = ht.querySelector('.ht-sort[data-skey]');
+        if (sk) sk.classList.add('on');
+      }
+      try { sortCommunityStage($('#stage')); } catch(e){}
     };
   });
 }
@@ -1767,6 +1788,15 @@ async function enrichCreateTimes(ids){
    这样卡片是「滑」到新位置，而不是瞬间跳。
    用 Web Animations API：WebView2 下比 transition 稳，也不影响 style 里的过渡。 */
 function applyCardOrder(cards){
+  /* V124 · 两列瀑布流模式：把卡片按新顺序重新挂回 .post-list 再走增量布局 */
+  try {
+    const list0 = cards && cards[0] ? cards[0].closest('.post-list') : null;
+    if (list0 && list0.querySelector(':scope > .m-col')){
+      cards.forEach(el => list0.appendChild(el));
+      layoutMasonry(list0.closest('.stage-slot') || list0.parentElement || list0);
+      return;
+    }
+  } catch(e){}
   const first = new Map();
   cards.forEach(el => first.set(el, el.getBoundingClientRect().top));
   cards.forEach((el, i) => { el.style.order = String(i); });
@@ -1790,7 +1820,7 @@ function sortCommunityStage(stage){
   const list = stage.querySelector('.post-list');
   if (!list) return;
   const order = state.order || '';
-  const cards = [...list.querySelectorAll(':scope > .post-card')];
+  const cards = [...list.querySelectorAll('.post-card')];
   if (!order || !cards.length){
     /* 取消排序也要平滑归位 */
     const first = new Map();
@@ -1802,6 +1832,12 @@ function sortCommunityStage(stage){
       try{ el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }],
                      { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' }); }catch(e){}
     });
+    return;
+  }
+  /* V124 · 按回复时间：用卡片 data-m（列表接口的 modify_at / 最后活跃时间）降序 */
+  if (order === 'reply'){
+    cards.sort((a, b) => Number(b.dataset.m || 0) - Number(a.dataset.m || 0));
+    applyCardOrder(cards);
     return;
   }
   /* 排序字段直接读 card() 渲进元素的那份（data-t / data-like / data-cmt），
