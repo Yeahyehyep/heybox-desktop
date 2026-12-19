@@ -1643,7 +1643,7 @@ async function openCommunity(cid,cname,node,fromTag){
      所以排序在客户端对已加载的帖子重排。 */
   /* V122 · 分区页的筛选项不再写死：由官方 /bbs/app/topic/feeds 返回的
      filters（顶部菜单，如 综合 / 热点）与 sort_filter（排序）渲染（在 loadMore 收到首个响应后调 renderCommunityHead） */
-  state.menuId = ''; state.menuType = ''; state.sortKey = '';
+  state.menuId = ''; state.menuType = ''; state.sortKey = ''; state.menuIdx = null;
   state.filters = []; state.sortFilter = []; state.filtersRendered = false;
   try { $('#headTabs').innerHTML = ''; } catch(e){}
   switchStage((box)=>loadMore(box));
@@ -1690,9 +1690,11 @@ function renderCommunityHead(){
   const sorts = arr(state.sortFilter);
   let html = '';
   if (menus.length){
+    /* V134 · 有些分区的「综合」和「热点」menu_id 都是 0（如 topic 550000）→ 不能按 menu_id 判断选中（两个都 .on 时点击被拦截）。
+       改用数组下标 menuIdx 标识当前菜单 */
     html += menus.map((m, i) => {
-      const active = (String(state.menuId || '') === String(m.menu_id || '')) || (!state.menuId && i === 0);
-      return '<button class="ht-tab' + (active ? ' on' : '') + '" data-menu="' + esc(String(m.menu_id || '')) +
+      const active = Number(state.menuIdx == null ? 0 : state.menuIdx) === i;
+      return '<button class="ht-tab' + (active ? ' on' : '') + '" data-mi="' + i + '" data-menu="' + esc(String(m.menu_id || '')) +
         '" data-type="' + esc(String(m.type || '')) + '" data-title="' + esc(String(m.title || '')) + '">' +
         esc(String(m.title || '')) + '</button>';
     }).join('');
@@ -1721,7 +1723,8 @@ function renderCommunityHead(){
       if (btn.classList.contains('ht-tab')){
         if (btn.classList.contains('on')) return;
         ht.querySelectorAll('.ht-tab').forEach(x => x.classList.toggle('on', x === btn));
-        state.menuId = btn.dataset.menu || '';
+        state.menuIdx = Number(btn.dataset.mi || 0);
+        state.menuId = (btn.dataset.menu && btn.dataset.menu !== '0') ? btn.dataset.menu : '';
         state.menuType = btn.dataset.type || '';
         state.sort = (state.menuType === 'hot_point') ? 'news' : '';
         state.order = '';
@@ -1857,7 +1860,17 @@ function applyCardOrder(cards){
       layoutMasonry(list0.closest('.stage-slot') || list0.parentElement || list0);
       /* 容器高度已恢复，立刻把滚动位置放回去（同步完成，不会看到跳一下） */
       if (sc) setScrollInstant(sc, keepTop);
-      /* FLIP：从旧位置滑到新位置（滚动加载触发的重排：window.__sortAnimOff=true → 不播动画） */
+      /* V134 · 先把锚点卡片的滚动位置校正（瞬时）再做 FLIP 量测 → 既能保持阅读位置，也有重排的滑行动画 */
+      try {
+        if (window.__sortAnchor && window.__sortAnchor.id){
+          const ae = list0.querySelector('.post-card[data-id="' + window.__sortAnchor.id + '"]');
+          if (ae && sc){
+            const ad = ae.getBoundingClientRect().top - window.__sortAnchor.top;
+            if (Math.abs(ad) > 1) setScrollInstant(sc, sc.scrollTop + ad);
+          }
+        }
+      } catch(e){}
+      /* FLIP：从旧位置滑到新位置 */
       if (!window.__sortAnimOff){
         cards.forEach(el => {
           const a = firstRect.get(el);
@@ -1879,6 +1892,16 @@ function applyCardOrder(cards){
   const first = new Map();
   cards.forEach(el => first.set(el, el.getBoundingClientRect().top));
   cards.forEach((el, i) => { el.style.order = String(i); });
+  try {
+    if (window.__sortAnchor && window.__sortAnchor.id){
+      const sc = document.querySelector('.scroller') || document.scrollingElement;
+      const ae = list.querySelector('.post-card[data-id="' + window.__sortAnchor.id + '"]');
+      if (sc && ae){
+        const ad = ae.getBoundingClientRect().top - window.__sortAnchor.top;
+        if (Math.abs(ad) > 1) setScrollInstant(sc, sc.scrollTop + ad);
+      }
+    }
+  } catch(e){}
   if (window.__sortAnimOff) return;
   cards.forEach(el => {
     const before = first.get(el);
@@ -2156,8 +2179,10 @@ async function loadMore(box){
       if (state.tab === 'community' && d && !state.filtersRendered && arr(d.filters).length){
         state.filters = arr(d.filters);
         if (arr(d.sort_filter).length) state.sortFilter = arr(d.sort_filter);
-        if (!state.menuId && state.filters[0]){
-          state.menuId = String(state.filters[0].menu_id || '');
+        if (!state.menuId && state.menuIdx == null && state.filters[0]){
+          state.menuIdx = 0;
+          const _m0 = String(state.filters[0].menu_id || '');
+          state.menuId = (_m0 && _m0 !== '0') ? _m0 : '';
           state.menuType = String(state.filters[0].type || '');
           state.sort = state.menuType === 'hot_point' ? 'news' : '';
         }
@@ -2239,15 +2264,8 @@ async function loadMore(box){
         const anchorEl = cardsAll.find(el => el.getBoundingClientRect().bottom > 8);
         const anchorId = anchorEl ? anchorEl.dataset.id : '';
         const anchorTop = anchorEl ? anchorEl.getBoundingClientRect().top : 0;
-        window.__sortAnimOff = true;
-        try { sortCommunityStage(stage); } finally { window.__sortAnimOff = false; }
-        if (anchorId && sc2){
-          const el2 = stage.querySelector('.post-card[data-id="' + anchorId + '"]');
-          if (el2){
-            const d = el2.getBoundingClientRect().top - anchorTop;
-            if (Math.abs(d) > 1) setScrollInstant(sc2, sc2.scrollTop + d);
-          }
-        }
+        window.__sortAnchor = anchorId ? { id: anchorId, top: anchorTop } : null;
+        try { sortCommunityStage(stage); } finally { window.__sortAnchor = null; }
       }
     } else if (list.querySelector(':scope > .m-col')){
       await insertMasonryChunked(list, cardsHtml);
