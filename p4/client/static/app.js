@@ -1649,6 +1649,39 @@ async function openCommunity(cid,cname,node,fromTag){
   switchStage((box)=>loadMore(box));
 }
 
+/* V125 · 分区页头部按钮的 iOS 风格滑块：两组滑块（菜单组 ht-tab / 排序组 ht-sort） */
+function setupHeadTabsThumb(ht){
+  try {
+    if (!ht) return;
+    let tabThumb = ht.querySelector(':scope > .ht-thumb-tab');
+    let sortThumb = ht.querySelector(':scope > .ht-thumb-sort');
+    if (!tabThumb){ tabThumb = el('span', 'ht-thumb ht-thumb-tab'); ht.appendChild(tabThumb); }
+    if (!sortThumb){ sortThumb = el('span', 'ht-thumb ht-thumb-sort'); ht.appendChild(sortThumb); }
+    const place = (thumb, btn) => {
+      if (!btn){ thumb.style.opacity = '0'; return; }
+      thumb.style.opacity = '1';
+      thumb.style.left = btn.offsetLeft + 'px';
+      thumb.style.top = btn.offsetTop + 'px';
+      thumb.style.width = btn.offsetWidth + 'px';
+      thumb.style.height = btn.offsetHeight + 'px';
+    };
+    const update = () => {
+      place(tabThumb, ht.querySelector('.ht-tab.on') || ht.querySelector('.ht-tab'));
+      const s = ht.querySelector('.ht-sort.on') || ht.querySelector('.ht-sort');
+      place(sortThumb, s);
+    };
+    ht.__thumbUpdate = update;
+    update();
+    try { requestAnimationFrame(() => { tabThumb.classList.add('go'); sortThumb.classList.add('go'); }); } catch(e){}
+    window.__headThumbResize = () => { try { update(); } catch(e){} };
+    if (!window.__headThumbBound){
+      window.__headThumbBound = true;
+      window.addEventListener('resize', () => { try { if (window.__headThumbResize) window.__headThumbResize(); } catch(e){} });
+    }
+  } catch(e){}
+}
+window.setupHeadTabsThumb = setupHeadTabsThumb;
+
 /* V122 · 分区页头部筛选（官方数据驱动）：state.filters / state.sortFilter 渲染 */
 function renderCommunityHead(){
   const ht = $('#headTabs');
@@ -1673,10 +1706,10 @@ function renderCommunityHead(){
         esc(String(s.text || key)) + '</button>';
     }).join('');
   }
-  /* 前端排序（官方 feeds 接口只给了 智能排序；按回复时间/按发布时间 用已加载帖子的真实字段本地排） */
-  html += '<span class="ht-sep"></span>' +
-    '<button class="ht-sort' + (state.order === 'reply' ? ' on' : '') + '" data-order="reply">按回复时间</button>' +
-    '<button class="ht-sort' + (state.order === 'time' ? ' on' : '') + '" data-order="time">按发布时间</button>';
+  /* 前端排序（官方 feeds 接口只给了 智能排序；这几个用已加载帖子的字段本地排） */
+  const orders = [['reply','按更新时间'],['time','按发布时间'],['hot','最多点赞'],['fav','最多收藏'],['cmt','最多评论']];
+  html += '<span class="ht-sep"></span>' + orders.map(o =>
+    '<button class="ht-sort' + (state.order === o[0] ? ' on' : '') + '" data-order="' + o[0] + '">' + o[1] + '</button>').join('');
   ht.innerHTML = html;
   ht.querySelectorAll('.ht-tab').forEach(btn => {
     btn.onclick = () => {
@@ -1688,6 +1721,7 @@ function renderCommunityHead(){
       state.order = '';
       state.offset = 0; state.done = false; state.lastval = null;
       state.buf = []; state.meta = new Map(); state.seenIds = new Set();
+      try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
       switchStage((box) => loadMore(box));
     };
   });
@@ -1699,6 +1733,7 @@ function renderCommunityHead(){
       state.order = '';
       state.offset = 0; state.done = false; state.lastval = null;
       state.buf = []; state.meta = new Map(); state.seenIds = new Set();
+      try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
       switchStage((box) => loadMore(box));
     };
   });
@@ -1714,9 +1749,11 @@ function renderCommunityHead(){
         const sk = ht.querySelector('.ht-sort[data-skey]');
         if (sk) sk.classList.add('on');
       }
+      try { if (ht.__thumbUpdate) ht.__thumbUpdate(); } catch(e){}
       try { sortCommunityStage($('#stage')); } catch(e){}
     };
   });
+  setupHeadTabsThumb(ht);
 }
 
 /* 内容切换过渡 */

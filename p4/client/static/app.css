@@ -20700,3 +20700,39 @@ html.v2[data-theme] .post-card .pc-topic:hover img,
 html.v2[data-theme] .post-card .pc-topic:hover .pc-topic-ph{
   transform: scale(1.12) rotate(-3deg);
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V125 · 分区页头部：iOS 风格滑块（两组：菜单 ht-tab / 排序 ht-sort）
+     · 选中态背景从按钮挪到 .ht-thumb 滑块上，切换时 left/top/width 过渡
+     · #headTabs 允许换行（现在排序按钮变多了）
+   ═══════════════════════════════════════════════════════════════ */
+html.v2[data-theme] #headTabs{
+  position: relative !important;
+  flex-wrap: wrap !important;
+  row-gap: 2px !important;
+  max-width: calc(100% - 10px) !important;
+}
+html.v2[data-theme] #headTabs > .ht-thumb{
+  position: absolute; z-index: 0; pointer-events: none;
+  border-radius: 7px;
+  background: var(--surface-4, rgba(255,255,255,.09));
+  box-shadow: 0 1px 3px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.06);
+  opacity: 0;
+  transition: left .30s cubic-bezier(.22,1,.36,1), top .26s cubic-bezier(.22,1,.36,1),
+              width .26s cubic-bezier(.22,1,.36,1), height .22s ease, opacity .18s ease;
+  will-change: left, top, width;
+}
+html.v2[data-theme] #headTabs button{
+  position: relative !important; z-index: 1 !important;
+  transition: color .18s ease !important;
+}
+html.v2[data-theme] #headTabs .ht-tab.on,
+html.v2[data-theme] #headTabs .ht-sort.on{
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"] #headTabs > .ht-thumb{
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.10), inset 0 0 0 1px rgba(0,0,0,.05);
+}
