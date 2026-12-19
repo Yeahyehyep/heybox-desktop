@@ -14165,7 +14165,7 @@ html:not([data-theme="light"]) #gamePanel .gplat{
   pointer-events:none
 }
 .uh-steam > *:not(.uh-st-vid){ position:relative; z-index:1 }
-.uh-steam:has(.uh-st-vid){ background-image:none!important; background-color:#12151c }
+.uh-steam:has(.uh-st-vid){ background-color:#12151c }
 
 /* 悬停卡里的官方等级条：限制高度，别把行撑开 */
 .uh-card .uh-line .lv-bar{
@@ -20936,7 +20936,7 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
 .uh-steam.has-vid{ background-color: #12151c !important; }
 .uh-steam .uh-st-vid{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; }
 .uh-steam > *:not(.uh-st-vid){ position: relative; z-index: 1; }
-.uh-steam:has(.uh-st-vid){ background-image: none !important; }
+.uh-steam:has(.uh-st-vid){ background-color:#12151c }
 
 .uh-btn{ text-align: center; justify-content: center; gap: 0; }
 
@@ -20974,3 +20974,27 @@ html.v2[data-theme] .post-side-scroll > .floor .sub-row .sr-head .sub-me{
 
 /* V144b · Steam 卡等级胶囊与账户名中线对齐（实测胶囊中心比名字文字中心低 0.8px → 上移 0.8px） */
 .uh-st-lv{ transform: translateY(-0.8px) !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V145 · 关注/粉丝胶囊改成「数字在上、文字在下、居中」（与 Steam 数据格一致）；
+          Steam 背景不再被任何规则压成 none / 蒙灰：彻底去掉 ::before 黑色渐变
+   ═══════════════════════════════════════════════════════════════ */
+.uh-chip{
+  flex-direction: column !important;
+  gap: 1px !important;
+  height: 42px !important;
+  line-height: 1.1 !important;
+}
+.uh-chip b{
+  width: auto !important; min-width: 0 !important;
+  text-align: center !important;
+  font-size: 14px !important; line-height: 1.15 !important;
+  font-variant-numeric: tabular-nums;
+}
+.uh-chip span{ font-size: 10px !important; color: var(--text-3) !important; line-height: 1.1 !important; }
+
+/* 彻底去掉 Steam 卡上的黑色渐变蒙层（任何情况下都不再压暗背景图） */
+.uh-steam::before,
+.uh-steam:not([style*="background-image"]):not(:has(.uh-st-vid))::before,
+.uh-steam:has(.uh-st-vid)::before{ background: none !important; }

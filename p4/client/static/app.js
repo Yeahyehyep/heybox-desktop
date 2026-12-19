@@ -6844,8 +6844,8 @@ function uhRender(d, uid){
         '</div>' +
         (d.sign ? '<div class="uh-sign">' + esc(String(d.sign)) + '</div>' : '') +
         '<div class="uh-stats">' +
-          '<button type="button" class="uh-chip" data-uh-tab="follow"><b>' + d.follow + '</b>关注</button>' +
-          '<button type="button" class="uh-chip" data-uh-tab="fans"><b>' + d.fans + '</b>粉丝</button>' +
+          '<button type="button" class="uh-chip" data-uh-tab="follow"><b>' + d.follow + '</b><span>关注</span></button>' +
+          '<button type="button" class="uh-chip" data-uh-tab="fans"><b>' + d.fans + '</b><span>粉丝</span></button>' +
         '</div>' +
       '</div>' +
     '</div>' +
