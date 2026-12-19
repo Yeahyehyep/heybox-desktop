@@ -2399,7 +2399,7 @@ def handle_api(c, route, q):
         #   sort_filter  → 排序切换
         # 这些字段之前被丢掉了，前端只能硬编码菜单，现在原样透传。
         p = {"topic_id": g("id"), "limit": g("limit", "10"), "offset": g("offset", "0")}
-        for k in ("sort", "filter_id", "menu_id"):
+        for k in ("sort", "filter_id", "menu_id", "cate_id"):
             if g(k):
                 p[k] = g(k)
         d = api(c, "/bbs/app/topic/feeds", p, 120)

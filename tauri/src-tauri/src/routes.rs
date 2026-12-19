@@ -392,7 +392,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 ("limit".into(), g(q, "limit", "10")),
                 ("offset".into(), g(q, "offset", "0")),
             ];
-            for k in ["sort", "filter_id", "menu_id"] {
+            for k in ["sort", "filter_id", "menu_id", "cate_id"] {
                 let v = g(q, k, "");
                 if !v.is_empty() { p.push((k.into(), v)); }
             }

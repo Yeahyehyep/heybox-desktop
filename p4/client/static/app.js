@@ -1643,7 +1643,7 @@ async function openCommunity(cid,cname,node,fromTag){
      所以排序在客户端对已加载的帖子重排。 */
   /* V122 · 分区页的筛选项不再写死：由官方 /bbs/app/topic/feeds 返回的
      filters（顶部菜单，如 综合 / 热点）与 sort_filter（排序）渲染（在 loadMore 收到首个响应后调 renderCommunityHead） */
-  state.menuId = ''; state.menuType = ''; state.sortKey = ''; state.menuIdx = null;
+  state.menuId = ''; state.menuType = ''; state.sortKey = ''; state.menuIdx = null; state.cateId = '';
   state.filters = []; state.sortFilter = []; state.filtersRendered = false;
   try { $('#headTabs').innerHTML = ''; } catch(e){}
   switchStage((box)=>loadMore(box));
@@ -1694,8 +1694,9 @@ function renderCommunityHead(){
        改用数组下标 menuIdx 标识当前菜单 */
     html += menus.map((m, i) => {
       const active = Number(state.menuIdx == null ? 0 : state.menuIdx) === i;
+      const _cate = (m.params && m.params.cate_id != null) ? String(m.params.cate_id) : '';
       return '<button class="ht-tab' + (active ? ' on' : '') + '" data-mi="' + i + '" data-menu="' + esc(String(m.menu_id || '')) +
-        '" data-type="' + esc(String(m.type || '')) + '" data-title="' + esc(String(m.title || '')) + '">' +
+        '" data-cate="' + esc(_cate) + '" data-type="' + esc(String(m.type || '')) + '" data-title="' + esc(String(m.title || '')) + '">' +
         esc(String(m.title || '')) + '</button>';
     }).join('');
   }
@@ -1725,6 +1726,7 @@ function renderCommunityHead(){
         ht.querySelectorAll('.ht-tab').forEach(x => x.classList.toggle('on', x === btn));
         state.menuIdx = Number(btn.dataset.mi || 0);
         state.menuId = (btn.dataset.menu && btn.dataset.menu !== '0') ? btn.dataset.menu : '';
+        state.cateId = btn.dataset.cate || '';
         state.menuType = btn.dataset.type || '';
         state.sort = (state.menuType === 'hot_point') ? 'news' : '';
         state.order = '';
@@ -2154,6 +2156,7 @@ async function loadMore(box){
         ? `/api/community_news?id=${state.communityId}&limit=10${state.lastval?`&lastval=${state.lastval}`:''}`
         : `/api/community_feeds?id=${state.communityId}&offset=${state.offset}&limit=10` +
           (state.menuId ? `&menu_id=${encodeURIComponent(state.menuId)}` : '') +
+          (state.cateId ? `&cate_id=${encodeURIComponent(state.cateId)}` : '') +
           (state.sortKey ? `&sort=${encodeURIComponent(state.sortKey)}` : '') +
           (state.lastval ? `&lastval=${state.lastval}` : '');
     }
@@ -2183,6 +2186,7 @@ async function loadMore(box){
           state.menuIdx = 0;
           const _m0 = String(state.filters[0].menu_id || '');
           state.menuId = (_m0 && _m0 !== '0') ? _m0 : '';
+          state.cateId = (state.filters[0].params && state.filters[0].params.cate_id != null) ? String(state.filters[0].params.cate_id) : '';
           state.menuType = String(state.filters[0].type || '');
           state.sort = state.menuType === 'hot_point' ? 'news' : '';
         }
@@ -2283,6 +2287,7 @@ async function loadMore(box){
         const nxt = state.offset;
         const pu = `/api/community_feeds?id=${state.communityId}&offset=${nxt}&limit=10` +
           (state.menuId ? `&menu_id=${encodeURIComponent(state.menuId)}` : '') +
+          (state.cateId ? `&cate_id=${encodeURIComponent(state.cateId)}` : '') +
           (state.sortKey ? `&sort=${encodeURIComponent(state.sortKey)}` : '');
         setTimeout(() => { try { get(pu).catch(() => {}); } catch(e){} }, 250);
       } else if (state.tab === 'feeds'){
