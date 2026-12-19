@@ -20736,3 +20736,26 @@ html[data-theme="light"] #headTabs > .ht-thumb{
   background: #ffffff !important;
   box-shadow: 0 1px 3px rgba(0,0,0,.10), inset 0 0 0 1px rgba(0,0,0,.05);
 }
+
+
+/* V126 · 修筛选栏没贴右：V125 把 #headTabs 设成 position:relative 破坏了它原本的绝对定位（right:0 贴 .content-head 右边）。
+   恢复绝对定位贴右（滑块子元素仍以它为包含块，不受影响） */
+html.v2[data-theme] #headTabs:not(:empty){
+  position: absolute !important;
+  right: 0 !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  margin: 0 !important;
+}
+
+
+/* V126b · 修浅色主题「综合」看不见：旧规则 [data-theme="light"] #headTabs .ht-tab.on 是白字（原本配深底），
+   V125 把 .on 背景移到滑块后只剩白字→白底滑块上不可见。统一让激活的菜单页签用正文色；
+   浅色主题的滑块改成浅灰蓝（容器是白底，白滑块看不出） */
+html.v2[data-theme] #headTabs .ht-tab.on{
+  color: var(--text) !important;
+}
+html.v2[data-theme="light"] #headTabs > .ht-thumb{
+  background: #e8eef6 !important;
+  box-shadow: inset 0 0 0 1px rgba(15,23,32,.06), 0 1px 2px rgba(15,23,32,.08) !important;
+}
