@@ -408,11 +408,14 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             });
         }
         "/api/community_news" => {
-            let p = vec![("topic_id".into(), g(q, "id", "")), ("limit".into(), g(q, "limit", "10"))];
+            let mut p = vec![("topic_id".into(), g(q, "id", "")), ("limit".into(), g(q, "limit", "10"))];
+            let lv = g(q, "lastval", "");
+            if !lv.is_empty() { p.push(("lastval".into(), lv)); }
             let d = api(&c, "/bbs/app/topic/feeds/news", &p, 60, "GET").await;
             let r = d.get("result").cloned().unwrap_or(json!({}));
             let links = if r.get("links").is_some() { r.get("links") } else { r.get("list") };
-            return json!({"status": d.get("status"), "links": slim_links(links.unwrap_or(&Value::Null))});
+            return json!({"status": d.get("status"), "links": slim_links(links.unwrap_or(&Value::Null)),
+                          "lastval": r.get("lastval").cloned().unwrap_or(json!(""))});
         }
         "/api/post" => {
             let lid = g(q, "link_id", "");

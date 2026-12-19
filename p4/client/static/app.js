@@ -1873,49 +1873,41 @@ let __mSeq = 0;
 /* 瀑布流：两列独立排布、卡片保持自然高度（不拉伸 → 卡片内不再有留白）；
    按原始顺序把每张卡放进当前较矮的那一列。 */
 function layoutMasonry(stage){
+  /* V123 · 增量瀑布流：不再每次 loadMore 都 innerHTML='' 清空两列再重建
+     （那样每加载一页整列先空一帧再重排 → 闪一下/卡一下）。
+     现在只把「直接挂在 .post-list 下的新卡片」按列高追加进较矮的那一列，老卡片一律不动。 */
   try{
     const root = stage || document;
     const lists = root.querySelectorAll ? root.querySelectorAll('.post-list') : [];
     if (!lists.length) return;
     const wide = !!(window.matchMedia && window.matchMedia('(min-width:1181px)').matches);
     lists.forEach(list => {
-      let all = [...list.querySelectorAll('.post-card')];
-      if (!all.length) return;
-      all.forEach(c => { if (!c.dataset.mi) c.dataset.mi = String(++__mSeq); });
-      all.sort((a, b) => Number(a.dataset.mi) - Number(b.dataset.mi));
+      const cards = [...list.querySelectorAll('.post-card')];
+      if (!cards.length) return;
+      cards.forEach(c => { if (!c.dataset.mi) c.dataset.mi = String(++__mSeq); });
 
       if (!wide){
-        // 窄屏：拆掉两列包装，回到单列（CSS 栅格）
-        [...list.querySelectorAll(':scope > .m-col')].forEach(c => {
-          [...c.children].forEach(ch => list.appendChild(ch));
-          c.remove();
-        });
-        list.dataset.masonry = '';
+        const cols = [...list.querySelectorAll(':scope > .m-col')];
+        if (cols.length){
+          cols.forEach(c => { [...c.children].forEach(ch => list.appendChild(ch)); c.remove(); });
+        }
+        delete list.dataset.masonry;
         return;
       }
-
-      // 测量自然高度（先取消拉伸）
-      list.classList.add('v2-measuring');
-      const hs = new Map();
-      all.forEach(c => hs.set(c, c.getBoundingClientRect().height));
-      list.classList.remove('v2-measuring');
 
       let colA = list.querySelector(':scope > .m-col[data-i="0"]');
       let colB = list.querySelector(':scope > .m-col[data-i="1"]');
       if (!colA || !colB){
-        list.innerHTML = '';
         colA = document.createElement('div'); colA.className = 'm-col'; colA.dataset.i = '0';
         colB = document.createElement('div'); colB.className = 'm-col'; colB.dataset.i = '1';
         list.appendChild(colA); list.appendChild(colB);
       }
-      colA.innerHTML = ''; colB.innerHTML = '';
-      let ha = 0, hb = 0;
-      all.forEach(c => {
-        const h = hs.get(c) || 320;
-        if (ha <= hb){ colA.appendChild(c); ha += h; }
-        else { colB.appendChild(c); hb += h; }
-      });
       list.dataset.masonry = '1';
+      /* 只处理直接挂在 list 下的（新追加的）卡片，逐个放进当前较矮的一列 */
+      const loose = [...list.querySelectorAll(':scope > .post-card')];
+      loose.forEach(c => {
+        if (colA.offsetHeight <= colB.offsetHeight) colA.appendChild(c); else colB.appendChild(c);
+      });
     });
   }catch(e){}
 }
@@ -1965,6 +1957,33 @@ async function insertMasonryChunked(list, htmls, per){
     await new Promise(r => (window.requestAnimationFrame ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
   }
 }
+
+/* V123 · 已有两列时，把新卡片直接分帧塞进较矮的那一列（不再先挂到 .post-list 再搬家 → 不闪） */
+function insertCardsIntoColsChunked(list, htmls, per){
+  per = per || 2;
+  return new Promise(function(resolve){
+    let i = 0;
+    const step = function(){
+      if (!list || !list.isConnected) return resolve();
+      const colA = list.querySelector(':scope > .m-col[data-i="0"]');
+      const colB = list.querySelector(':scope > .m-col[data-i="1"]');
+      if (!colA || !colB){ resolve(); return; }
+      const end = Math.min(i + per, htmls.length);
+      const tmp = document.createElement('div');
+      tmp.innerHTML = htmls.slice(i, end).join('');
+      [...tmp.children].forEach(card => {
+        if (colA.offsetHeight <= colB.offsetHeight) colA.appendChild(card); else colB.appendChild(card);
+      });
+      i = end;
+      if (i < htmls.length){
+        if (window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(step, 0); });
+        else setTimeout(step, 16);
+      } else resolve();
+    };
+    step();
+  });
+}
+window.insertCardsIntoColsChunked = insertCardsIntoColsChunked;
 window.insertMasonryChunked = insertMasonryChunked;
 
 async function loadMore(box){
@@ -2085,9 +2104,12 @@ async function loadMore(box){
     if(!list){ list=el('div','post-list'); stage.appendChild(list); }
     const cardsHtml = items.map((it,i)=>card(it, state.offset?0:i));
     if (state.tab === 'community'){
-      await insertCardsChunked(list, cardsHtml);
-      sortCommunityStage(stage);
+      const wideNow = !!(window.matchMedia && window.matchMedia('(min-width:1181px)').matches);
+      const hasCols = wideNow && list.querySelector(':scope > .m-col[data-i="0"]') && list.querySelector(':scope > .m-col[data-i="1"]');
+      if (hasCols) await insertCardsIntoColsChunked(list, cardsHtml);
+      else await insertCardsChunked(list, cardsHtml);
       layoutMasonry(stage);
+      sortCommunityStage(stage);
     } else if (list.querySelector(':scope > .m-col')){
       await insertMasonryChunked(list, cardsHtml);
     } else {

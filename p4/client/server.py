@@ -2441,9 +2441,12 @@ def handle_api(c, route, q):
 
     if route == "/api/community_news":
         p = {"topic_id": g("id"), "limit": g("limit", "10")}
+        if g("lastval"):
+            p["lastval"] = g("lastval")
         d = api(c, "/bbs/app/topic/feeds/news", p, 60)
         r = d.get("result") or {}
-        return {"status": d.get("status"), "links": _slim_links(r.get("links") or r.get("list") or [])}
+        return {"status": d.get("status"), "links": _slim_links(r.get("links") or r.get("list") or []),
+                "lastval": r.get("lastval") or ""}
 
     if route == "/api/userfull":
         d = api(c, "/bbs/app/profile/user/profile",
