@@ -6805,6 +6805,7 @@ async function uhFetch(uid){
     const out = {
       bgVideo: bgVideo,
       cert: !!certObj,
+      certImg: certObj ? (certObj.img_url || '') : '',
       certName: certObj ? (certObj.name || '已认证') : '',
       name: a.username || '',
       avatar: a.avatar || '',
@@ -6827,12 +6828,15 @@ function uhRender(d, uid){
     const o = ov.find(x => x.key === k) || {};
     return '<div class="c"><b>' + esc(String(o.value || 0)) + '</b><span>' + esc(String(o.desc || '')) + '</span></div>';
   };
+  const lvHtml = d.level ? (levelBadge(d.level) || '<span class="uh-lv">Lv.' + esc(String(d.level)) + '</span>') : '';
+  const certHtml = d.certImg
+    ? '<img class="uh-cert uh-cert-img" src="' + imgU(d.certImg) + '" alt="" title="' + esc(d.certName || '已认证') + '" onerror="this.remove()">'
+    : (d.cert ? '<span class="uh-cert" title="' + esc(d.certName || '已认证') + '">✓</span>' : '');
   return '<div class="uh-head">' +
       (d.avatar ? '<img class="uh-av" src="' + imgU(d.avatar) + '" alt="" onerror="imgFallback(this)">' : '<span class="uh-av"></span>') +
       '<div class="uh-meta">' +
         '<div class="uh-line"><span class="uh-name">' + esc(d.name || uid) + '</span>' +
-          (d.level ? '<span class="uh-lv">Lv.' + esc(String(d.level)) + '</span>' : '') +
-          (d.cert ? '<span class="uh-cert" title="' + esc(d.certName || '已认证') + '">✓</span>' : '') +
+          lvHtml + certHtml +
         '</div>' +
         (d.sign ? '<div class="uh-sign">' + esc(String(d.sign)) + '</div>' : '') +
         '<div class="uh-stats">' +
@@ -6843,6 +6847,7 @@ function uhRender(d, uid){
     '</div>' +
     (st ? '<div class="uh-steam"' +
         (st.profile.head_image ? ' style="background-image:url(' + imgU(st.profile.head_image) + ')"' : '') + '>' +
+        (d.bgVideo ? '<video class="uh-st-vid" src="' + esc(d.bgVideo) + '" autoplay muted loop playsinline webkit-playsinline></video>' : '') +
         '<div class="uh-st-top">' +
           '<img class="uh-st-av" src="' + imgU(st.profile.steam_avatar || st.profile.avatar || '') + '" alt="" onerror="this.remove()">' +
           '<span class="uh-st-nm">' + esc(String(st.profile.name || '')) + '</span>' +
@@ -6852,8 +6857,8 @@ function uhRender(d, uid){
         '<div class="uh-st-ov">' + cell('worth') + cell('time') + cell('count') + '</div>' +
       '</div>' : '') +
     '<div class="uh-btns">' +
-      '<button type="button" class="uh-btn uh-follow" data-uh-uid="' + esc(String(uid)) + '">+ 关注</button>' +
-      '<button type="button" class="uh-btn uh-more" data-uh-uid="' + esc(String(uid)) + '">查看资料 ›</button>' +
+      '<button type="button" class="uh-btn uh-follow" data-uh-uid="' + esc(String(uid)) + '">关注</button>' +
+      '<button type="button" class="uh-btn uh-more" data-uh-uid="' + esc(String(uid)) + '">查看资料</button>' +
     '</div>';
 }
 function uhBind(uid, box){
@@ -6871,7 +6876,7 @@ function uhBind(uid, box){
                         : await get('/api/follow?userid=' + encodeURIComponent(uid));
           if (r && r.ok){
             fbtn.classList.toggle('done', !was);
-            fbtn.textContent = was ? '+ 关注' : '已关注';
+            fbtn.textContent = was ? '关注' : '已关注';
             try { if (__followingSet && __followingSet.has){ if (was) __followingSet.delete(String(uid)); else __followingSet.add(String(uid)); } } catch(e){}
             toast(was ? '已取消关注' : '已关注');
           } else { toast((r && r.msg) || '操作失败'); }
