@@ -366,7 +366,7 @@ function vApplyProgress(v, url){
 /* V150 · 带 link_id 时也把列表里拿到的直链带过去：代理优先用直链（省一次 link/tree 解析）；
    直链过期再回退到按 link_id 现取 */
 const vidU = (u, lid) => (window.__VID_BASE__ || '/video') + (lid
-  ? '?link_id=' + encodeURIComponent(String(lid)) + (u ? '&url=' + encodeURIComponent(String(u)) : '')
+  ? '?link_id=' + encodeURIComponent(String(lid))
   : '?url=' + encodeURIComponent(String(u || '')));
 
 /* 点击反馈动画：加个类，动画结束自动摘掉（下次点击才能重新触发） */
@@ -4089,7 +4089,7 @@ async function openUser(uid){
     if (pbd) pbd.style.setProperty('z-index', '83', 'important');
   }
   bd.classList.add('show'); panel.classList.add('show');
-  inner.innerHTML='<div class="panel-bar"><button class="btn-back icon-only" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div class="spinner"></div>';
+  inner.innerHTML='<div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div class="spinner"></div>';
   try{
     /* follow_cnt 才是这个账号的真实关注/粉丝数；
        account_detail.bbs_info 里的 follow_num/inter_follow_num 是「我」跟他的关系，常为 0 */
@@ -4105,7 +4105,7 @@ async function openUser(uid){
     const bi = a.bbs_info || {};
     const lv = (a.level_info && a.level_info.level) || a.level || 0;
     const medal = (arr(a.medal)[0]) || (arr(a.medals)[0]) || null;
-    inner.innerHTML=`<div class="panel-bar"><button class="btn-back icon-only" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    inner.innerHTML=`<div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
       <div class="user-hero u-hero2">
         <div class="u-cover"></div>
         <div class="u-hero-body">
@@ -4119,33 +4119,37 @@ async function openUser(uid){
               </h2>
               <p class="u-sign">${a.signature?esc(a.signature):'这个人很懒，什么都没写'}</p>
               <div class="u-chips">
-                ${a.ip_location?`<span class="u-chip u-chip-ip">📍 ${esc(String(a.ip_location).replace(/^IP[:：]\s*/,''))}</span>`:''}
-                <span class="u-chip u-chip-posts">帖子 <b id="uPostCnt">--</b></span>
-                <span class="u-chip clk" data-ulist="follow" data-uid="${esc(String(a.userid||uid))}">关注 <b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b></span>
-                <span class="u-chip clk" data-ulist="fans" data-uid="${esc(String(a.userid||uid))}">粉丝 <b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b></span>
+                ${a.ip_location?`<span class="u-chip u-chip-ip"><span class="u-k">IP</span><b>${esc(String(a.ip_location).replace(/^IP[:：]\s*/,''))}</b></span>`:''}
+                <span class="u-chip u-chip-posts"><span class="u-k">帖子</span><b id="uPostCnt">--</b></span>
+                <span class="u-chip clk" data-ulist="follow" data-uid="${esc(String(a.userid||uid))}"><span class="u-k">关注</span><b>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</b></span>
+                <span class="u-chip clk" data-ulist="fans" data-uid="${esc(String(a.userid||uid))}"><span class="u-k">粉丝</span><b>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</b></span>
               </div>
             </div>
             ${me.uid && String(a.userid||uid) !== String(me.uid)
               ? '<div class="u-acts"><button class="btn-follow u-follow" id="userFollowBtn" data-uid="' + esc(String(a.userid||uid)) + '">关注</button>' +
                 '<button class="u-act-btn" id="userMsgBtn">私信</button>' +
-                '<button class="u-act-btn u-act-more" id="userMoreBtn" title="更多">···</button></div>'
+                '<button class="u-act-btn u-act-more" id="userMoreBtn" title="分享主页"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="8 7 12 3 16 7"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button></div>'
               : ''}
           </div>
         </div>
       </div>
       <div class="sec-head u-tabs" id="userPostsHead">
         <div class="u-tabbar" id="uTabbar">
-          <button class="u-tab on" data-utab="posts">帖子<small id="uTabN-posts"></small></button>
-          <button class="u-tab" data-utab="follow">关注<small>${fcnt.follow_num!=null?fcnt.follow_num:(bi.follow_num||a.friends_count||0)}</small></button>
-          <button class="u-tab" data-utab="fans">粉丝<small>${fcnt.fan_num!=null?fcnt.fan_num:(bi.inter_follow_num||bi.friend_num||0)}</small></button>
+          <button class="u-tab on" data-utab="posts">帖子</button>
+          <button class="u-tab" data-utab="follow">关注</button>
+          <button class="u-tab" data-utab="fans">粉丝</button>
           <button class="u-tab" data-utab="games">游戏</button>
         </div>
-        <select id="uSort" class="u-sort" title="排序">
-          <option value="new">最新发布</option>
-          <option value="old">最早发布</option>
-          <option value="like">最多点赞</option>
-          <option value="cmt">最多评论</option>
-        </select>
+        <div class="u-sort-wrap" id="uSortWrap">
+          <button type="button" class="u-sort-btn" id="uSortBtn" title="排序"><span>最新发布</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+          <div class="u-sort-menu" id="uSortMenu" hidden>
+            <button type="button" class="u-sort-item on" data-usort="new">最新发布</button>
+            <button type="button" class="u-sort-item" data-usort="old">最早发布</button>
+            <button type="button" class="u-sort-item" data-usort="like">最多点赞</button>
+            <button type="button" class="u-sort-item" data-usort="cmt">最多评论</button>
+            <button type="button" class="u-sort-item" data-usort="fav">最多收藏</button>
+          </div>
+        </div>
         <span id="upCnt"></span>
       </div>
       <div id="userPosts"><div class="spinner"></div></div>`;
@@ -4179,7 +4183,7 @@ function uTabFx(hostEl, cntEl){
 
     const switchUserTab = async (kind) => {
       if (tabBar) tabBar.querySelectorAll('.u-tab').forEach(b => b.classList.toggle('on', b.dataset.utab === kind));
-      try { const _ss = inner.querySelector('#uSort'); if (_ss) _ss.style.display = (kind === 'posts') ? '' : 'none'; } catch(e){}
+      try { const _ss = inner.querySelector('#uSortWrap'); if (_ss) _ss.style.display = (kind === 'posts') ? '' : 'none'; } catch(e){}
       const tid = String(a.userid || uid || '');
       if (!hostEl) return;
 
@@ -4446,26 +4450,59 @@ function uTabFx(hostEl, cntEl){
     $('#userPosts').innerHTML = postsHtml;
     bindViewer(inner);
     bindVideos(inner);
-    /* V154 · 排序下拉：对已加载的帖子本地重排（最新/最早/最多点赞/最多评论） */
+    /* V156 · iOS 风格排序菜单：最新/最早/最多点赞/最多评论/最多收藏（收藏数走 /api/linktime 批量补） */
     window.__userPostsList = list;
-    const _sortSel = inner.querySelector('#uSort');
-    if (_sortSel){
-      _sortSel.onchange = () => {
-        const base = (window.__userPostsList || []).slice();
-        const mode = _sortSel.value;
-        const num = v => Number(v) || 0;
-        if (mode === 'old') base.sort((x,y)=>num(x.create_at)-num(y.create_at));
-        else if (mode === 'like') base.sort((x,y)=>num(y.link_award_num)-num(x.link_award_num));
-        else if (mode === 'cmt') base.sort((x,y)=>num(y.comment_num)-num(x.comment_num));
-        else base.sort((x,y)=>num(y.create_at)-num(x.create_at));
+    const _sortBtn = inner.querySelector('#uSortBtn');
+    const _sortMenu = inner.querySelector('#uSortMenu');
+    const _uLabels = { new:'最新发布', old:'最早发布', like:'最多点赞', cmt:'最多评论', fav:'最多收藏' };
+    let _uSortMode = 'new';
+    const _uApplySort = (mode) => {
+      _uSortMode = mode;
+      const base = (window.__userPostsList || []).slice();
+      const num = v => Number(v) || 0;
+      const lid = x => String(x.linkid || x.link_id || '');
+      const renderSorted = () => {
         const html = '<div class="post-list">' + base.map((x,i)=>card(x,i)).join('') + '</div>';
         tabPostsHtml.v = html;
         const hp = $('#userPosts'); if (hp) hp.innerHTML = html;
         try { bindViewer(inner); bindVideos(inner); } catch(e){}
       };
+      if (mode === 'old'){ base.sort((x,y)=>num(x.create_at)-num(y.create_at)); renderSorted(); return; }
+      if (mode === 'like'){ base.sort((x,y)=>num(y.link_award_num)-num(x.link_award_num)); renderSorted(); return; }
+      if (mode === 'cmt'){ base.sort((x,y)=>num(y.comment_num)-num(x.comment_num)); renderSorted(); return; }
+      if (mode === 'fav'){
+        const favOf = x => num(__favCache.get(lid(x)));
+        base.sort((x,y)=>favOf(y)-favOf(x));
+        renderSorted();
+        const ids = base.map(lid).filter(Boolean);
+        if (ids.some(id => !__favCache.has(id))){
+          enrichCreateTimes(ids).then(() => {
+            if (_uSortMode !== 'fav') return;
+            base.sort((x,y)=>favOf(y)-favOf(x));
+            renderSorted();
+          }).catch(()=>{});
+        }
+        return;
+      }
+      base.sort((x,y)=>num(y.create_at)-num(x.create_at));
+      renderSorted();
+    };
+    if (_sortBtn && _sortMenu){
+      _sortBtn.onclick = (e) => { e.stopPropagation(); _sortMenu.hidden = !_sortMenu.hidden; };
+      _sortMenu.querySelectorAll('[data-usort]').forEach(b => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          const v = b.dataset.usort || 'new';
+          _sortMenu.querySelectorAll('[data-usort]').forEach(x => x.classList.toggle('on', x === b));
+          const lb = _sortBtn.querySelector('span'); if (lb) lb.textContent = _uLabels[v] || '最新发布';
+          _sortMenu.hidden = true;
+          _uApplySort(v);
+        };
+      });
+      try { inner.addEventListener('click', () => { if (_sortMenu) _sortMenu.hidden = true; }); } catch(e){}
     }
   }catch(e){
-    inner.innerHTML=`<div class="panel-bar"><button class="btn-back icon-only" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    inner.innerHTML=`<div class="panel-bar"><button class="btn-back icon-only btn-close" onclick="closeUser()" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
       <div class="notice">加载失败：${esc(e.message)}</div>`;
   }
 }

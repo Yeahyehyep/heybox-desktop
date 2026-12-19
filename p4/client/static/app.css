@@ -21205,3 +21205,84 @@ html[data-theme="dark"] #userPanel .u-hero2 .u-cert{ color: #f0c060; }
 
 /* V155b · 资料页头像按渲染图对齐：与内容区顶部对齐（头像压住封面下沿），不再底部对齐 */
 #userPanel .u-hero2 .u-hero-body{ align-items: flex-start !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V156 · 资料页二次打磨
+     ①信息胶囊竖排（标签在上 / 数值在下，IP 用文字无图标）
+     ②关注按钮去掉外发光
+     ③排序改成 iOS 风格胶囊按钮 + 毛玻璃 Popover 菜单（含最多收藏）
+     ④标签栏数字已去掉；卡片与标签栏之间空隙收紧
+   ═══════════════════════════════════════════════════════════════ */
+#userPanel .u-hero2 .u-chip{
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1px !important;
+  height: auto !important;
+  min-height: 42px;
+  padding: 5px 14px !important;
+  border-radius: 12px !important;
+  line-height: 1.1 !important;
+}
+#userPanel .u-hero2 .u-chip .u-k{
+  font-style: normal; font-size: 10px; line-height: 1.2; color: var(--text-3); white-space: nowrap;
+}
+#userPanel .u-hero2 .u-chip b{
+  font-size: 14px; line-height: 1.15; color: var(--text); font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+#userPanel .u-hero2 .u-chip.u-chip-ip b{ font-size: 12.5px; font-weight: 600; }
+
+/* 关注按钮去掉荧光/发光 */
+#userPanel .u-hero2 .u-acts .u-follow{
+  box-shadow: none !important;
+}
+#userPanel .u-hero2 .u-acts .u-follow:hover{ box-shadow: none !important; }
+
+/* iOS 风格排序：胶囊按钮 + 毛玻璃菜单 */
+#userPanel .u-sort-wrap{ position: relative; margin-left: auto; }
+#userPanel .u-sort-btn{
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 30px; padding: 0 10px 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text-3) 22%, transparent);
+  background: var(--surface-2);
+  color: var(--accent-2);
+  font-size: 12px; font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, transform .12s ease;
+}
+#userPanel .u-sort-btn:hover{ background: var(--surface-3); }
+#userPanel .u-sort-btn:active{ transform: scale(.96); }
+#userPanel .u-sort-btn svg{ opacity: .65; flex: none; }
+#userPanel .u-sort-menu{
+  position: absolute; right: 0; top: 36px; z-index: 30;
+  min-width: 136px;
+  padding: 5px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--line-soft);
+  box-shadow: 0 14px 36px rgba(0,0,0,.28), 0 2px 6px rgba(0,0,0,.12);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  transform-origin: top right;
+  animation: uSortIn .16s cubic-bezier(.22,1,.36,1);
+}
+#userPanel .u-sort-menu[hidden]{ display: none !important; }
+#userPanel .u-sort-menu .u-sort-item{
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; height: 34px; padding: 0 10px;
+  border: 0; border-radius: 9px; background: none;
+  color: var(--text); font-size: 12.5px; text-align: left; cursor: pointer;
+  transition: background .12s ease;
+}
+#userPanel .u-sort-menu .u-sort-item:hover{ background: color-mix(in srgb, var(--text-3) 12%, transparent); }
+#userPanel .u-sort-menu .u-sort-item.on{ color: var(--accent-2); font-weight: 700; }
+#userPanel .u-sort-menu .u-sort-item.on::after{ content: '✓'; font-size: 12px; }
+@keyframes uSortIn{ from{ opacity: 0; transform: scale(.92) translateY(-4px) } to{ opacity: 1; transform: none } }
+
+/* 标签栏与帖子列表贴合：去掉多余间距 */
+#userPanel .sec-head.u-tabs{ margin: 10px 0 6px !important; }
+#userPanel #userPosts{ margin-top: 0 !important; padding-top: 0 !important; }
+#userPanel #userPosts > .post-list:first-child{ margin-top: 0 !important; padding-top: 0 !important; }
