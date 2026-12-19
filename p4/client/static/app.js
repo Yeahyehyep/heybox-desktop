@@ -917,18 +917,13 @@ function backToFeeds(){
               communityId:null, communityName:'', lastval: snap.lastval || null, sort:'' };
     $('#feedTitle').textContent = '推荐';
     $('#feedSub').textContent = snap.sub || '';
-    stageEl.innerHTML = snap.html;
-    stageEl.style.opacity = '1';
-    stageEl.style.transform = 'none';
-    /* 回到离开时的滚动位置（滚动发生在 .scroller 上，不是 window）。
-       这里要瞬移，不能走 .scroller 的 scroll-behavior:smooth。 */
-    const sc = document.querySelector('.scroller') || document.scrollingElement;
-    if (sc){
-      const prev = sc.style.scrollBehavior;
-      sc.style.scrollBehavior = 'auto';
-      sc.scrollTop = snap.scrollTop || 0;
-      requestAnimationFrame(() => { sc.style.scrollBehavior = prev || ''; });
-    }
+    /* V137 · 回推荐也走 switchStage 的淡出+淡入过渡（之前直接 innerHTML 贴回快照 → 没有任何动画） */
+    switchStage((box) => {
+      box.innerHTML = snap.html;
+      /* 回到离开时的滚动位置（瞬移，不能走 .scroller 的 scroll-behavior:smooth） */
+      const sc = document.querySelector('.scroller') || document.scrollingElement;
+      if (sc) setScrollInstant(sc, snap.scrollTop || 0);
+    });
   } else {
     switchTab('feeds');
   }
