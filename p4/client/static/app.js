@@ -2170,7 +2170,8 @@ async function loadMore(box){
           return lst.length === 1 && !!lst[0];
         });
         if (needAr.length){
-          await Promise.all(needAr.map(it => new Promise(res => {
+          /* V130 · 不再 await 预载：卡片先渲染，比例拿到后也不影响已渲的卡（只是占位更精确的小优化） */
+          Promise.all(needAr.map(it => new Promise(res => {
             const th = arr1(it.thumbs), im = arr1(it.imgs);
             const u = (th.length ? th : im)[0];
             const pre = new Image();
@@ -2182,7 +2183,7 @@ async function loadMore(box){
             pre.onload = fin; pre.onerror = fin;
             setTimeout(fin, 500);
             pre.src = imgU(u);
-          })));
+          }))).catch(() => {});
         }
       }catch(e){}
       if(d.lastval) state.lastval=d.lastval;
@@ -2209,7 +2210,7 @@ async function loadMore(box){
       if (hasCols) await insertCardsIntoColsChunked(list, cardsHtml, 4);
       else await insertCardsChunked(list, cardsHtml, 4);
       layoutMasonry(stage);
-      sortCommunityStage(stage);
+      if (state.order) sortCommunityStage(stage);
     } else if (list.querySelector(':scope > .m-col')){
       await insertMasonryChunked(list, cardsHtml);
     } else {
@@ -2220,6 +2221,16 @@ async function loadMore(box){
     state.offset += (rawN || items.length);
     __diagLog('loadMore: inserted +' + items.length + ' offset=' + state.offset + ' cards=' + document.querySelectorAll('#stage .post-card').length);
     state.forceRefresh = false;   /* 只在刷新那一次生效 */
+    /* V130 · 分区页：加载完这一页就悄悄预取下一页（只是暖服务端缓存，不渲染）→ 滑到底时秒开 */
+    try {
+      if (state.tab === 'community' && state.sort !== 'news'){
+        const nxt = state.offset;
+        const pu = `/api/community_feeds?id=${state.communityId}&offset=${nxt}&limit=10` +
+          (state.menuId ? `&menu_id=${encodeURIComponent(state.menuId)}` : '') +
+          (state.sortKey ? `&sort=${encodeURIComponent(state.sortKey)}` : '');
+        setTimeout(() => { try { get(pu).catch(() => {}); } catch(e){} }, 250);
+      }
+    } catch(e){}
     /* 一页不足 10 条 ≠ 到底：接口偶尔只吐 8~9 条（13:10 实测推荐流首屏只回 8 条），
        旧逻辑 items.length<10 就 done=true → 之后下滑永远不再加载。
        只有空页才算到底（跨页重复由 seenIds 去重后变空 → 自然当到底） */
