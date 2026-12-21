@@ -2490,6 +2490,12 @@ async function openPost(id, fromEl, opts){
      露出边缘，看着像"帖子被压在资料页后面"。 */
   panel.style.setProperty('z-index', '90', 'important');
   if (bd) bd.style.setProperty('z-index', '89', 'important');
+  /* V189 · 若从游戏详情(96)里打开帖子 → 帖子页要盖在游戏面板上 */
+  const _gpP = $('#gamePanel');
+  if (_gpP && _gpP.classList.contains('show')){
+    panel.style.setProperty('z-index', '112', 'important');
+    if (bd) bd.style.setProperty('z-index', '111', 'important');
+  }
   /* 只保留「最新的帖子详情 + 个人资料」两层面板：
      消息/动态/收藏/历史这类列表面板打开帖子时直接关掉，不再叠在下面；
      个人资料页保留（用户可能要从帖子返回到它），但压到遮罩之下。 */
@@ -4098,6 +4104,12 @@ async function openUser(uid){
      否则帖子会从资料页边缘露出来。 */
   panel.style.setProperty('z-index', '86', 'important');
   if (bd) bd.style.setProperty('z-index', '85', 'important');
+  /* V189 · 从游戏详情里（悬停个人卡「查看资料」等）打开资料页 → 要盖在游戏面板(96)之上 */
+  const _gp0 = $('#gamePanel');
+  if (_gp0 && _gp0.classList.contains('show')){
+    panel.style.setProperty('z-index', '120', 'important');
+    if (bd) bd.style.setProperty('z-index', '119', 'important');
+  }
   if (pp && pp.classList.contains('show')){
     pauseVideosIn(pp);   /* 帖子被压到下面看不见了，声音别继续 */
     pp.dataset.prevZ = pp.style.getPropertyValue('z-index') || '';
@@ -8718,7 +8730,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
     if (!top || String(top.appid) !== String(appid)){
       window.__gameStack.push({ appid: String(appid), name: name || '',
                                 online: onlineRaw == null ? '' : onlineRaw,
-                                uid: uid == null ? '' : uid });
+                                uid: uid == null ? '' : uid,
+                                tab: startTab || 'game' });
     }
   }
   if (!appid) return;
@@ -8733,14 +8746,14 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
   if (bd) bd.classList.add('show');
   inner.scrollTop = 0;               /* 换游戏时回到顶部，别停在上一个的滚动位置 */
   inner.innerHTML = '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
-    '<svg class="ic"><use href="#i-close"/></svg></button></div>' +
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>' +
     '<div class="gd-loading"><div class="spinner"></div></div>';
   try{
     const d = await get('/api/gameinfo?appid=' + encodeURIComponent(appid), 15000);
     const g = (d && d.game) || {};
     if (!g.name){
       inner.innerHTML = '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
-        '<svg class="ic"><use href="#i-close"/></svg></button></div>' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>' +
         '<div class="act-empty">没有拿到这个游戏的资料</div>';
       return;
     }
@@ -8925,9 +8938,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             ' src="' + imgU(u) + '" loading="lazy" alt="" onerror="imgFallback(this)">').join(''));
     inner.innerHTML =
       '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
-        '<svg class="ic"><use href="#i-close"/></svg></button></div>' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>' +
       '<div class="game-detail">' +
         '<div class="gd-tabs">' +
+          '<span class="gd-thumb" aria-hidden="true"></span>' +
           '<button class="on" data-gtab="game">游戏</button>' +
           '<button data-gtab="stats">统计</button>' +
         '</div>' +
@@ -9122,6 +9136,12 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
     /* Steam 图标 → 商店页（WebView 里用系统浏览器打开，避免把应用导航走） */
     inner.scrollTop = 0;
     /* 游戏 / 统计 页签切换 */
+    const gdThumb = inner.querySelector('.gd-tabs .gd-thumb');
+    const gdMoveThumb = (btn) => {
+      if (!gdThumb || !btn) return;
+      gdThumb.style.width = btn.offsetWidth + 'px';
+      gdThumb.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+    };
     inner.querySelectorAll('.gd-tabs button').forEach(b => {
       b.onclick = () => {
         inner.querySelectorAll('.gd-tabs button').forEach(x => x.classList.toggle('on', x === b));
@@ -9129,9 +9149,17 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         inner.querySelectorAll('.gd-pane').forEach(pn => {
           pn.hidden = pn.dataset.pane !== want;
         });
+        gdMoveThumb(b);
+        const stk = window.__gameStack || [];
+        const topE = stk[stk.length - 1];
+        if (topE && String(topE.appid) === String(appid)) topE.tab = want;
         inner.scrollTop = 0;
       };
     });
+    (function initGdThumb(){
+      const b0 = inner.querySelector('.gd-tabs button.on');
+      if (b0 && gdThumb){ gdThumb.style.transition = 'none'; gdMoveThumb(b0); requestAnimationFrame(() => { gdThumb.style.transition = ''; }); }
+    })();
     /* 查看玩家统计 → 切到统计页签 */
     (() => {
       const b = inner.querySelector('#gdToStats');
@@ -10795,19 +10823,35 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               esc(String((bd && bd.name) || '未获得徽章')) +
               (Number(bd && bd.level) > 0 ? ' · 等级 ' + esc(String(bd.level)) : '') + '</div></div>' +
               '<button type="button" class="gdb-x" id="gdbClose">关闭</button></div>' +
-            (cards.length ? '<div class="gdb-grid">' + cards.map(c =>
-              '<div class="gdb-item' + (c.got ? ' got' : '') + '">' +
+            (cards.length ? '<div class="gdb-grid">' + cards.map((c, ci) =>
+              '<button type="button" class="gdb-item' + (c.got ? ' got' : '') + '" data-i="' + ci + '">' +
                 (c.img ? '<img src="' + imgU(c.img) + '" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') +
-                '<div class="n">' + esc(String(c.name || '')) + '</div>' +
-                '<div class="g">' + (c.got ? '已收集' : '未收集') + '</div>' +
-              '</div>').join('') + '</div>' : '<div class="gdb-empty">没有卡牌数据</div>') +
+                '<span class="n">' + esc(String(c.name || '')) + '</span>' +
+                '<span class="g">' + (c.got ? '已收集' : '未收集') + '</span>' +
+              '</button>').join('') + '</div>' : '<div class="gdb-empty">没有卡牌数据</div>') +
+            '<div class="gdb-info" id="gdbInfo"><span class="dft">点击卡牌查看详情</span></div>' +
             '<div class="gdb-foot">卡牌 ' + (bd.cards || 0) + ' 张' +
               (bd.card_types ? ' / ' + bd.card_types + ' 种' : '') +
               (bd.card_total ? ' · 共 ' + bd.card_total + ' 张' : '') + '</div>' +
           '</div>';
           document.body.appendChild(m);
-          m.onclick = (ev) => { if (ev.target === m) m.remove(); };
-          const cx = m.querySelector('#gdbClose'); if (cx) cx.onclick = () => m.remove();
+          const closeM = () => {
+            if (m.classList.contains('closing')) return;
+            m.classList.add('closing');
+            setTimeout(() => { try { m.remove(); } catch(e){} }, 200);
+          };
+          m.onclick = (ev) => { if (ev.target === m) closeM(); };
+          const cx = m.querySelector('#gdbClose'); if (cx) cx.onclick = closeM;
+          const info = m.querySelector('#gdbInfo');
+          m.querySelectorAll('.gdb-item').forEach(el => {
+            el.onclick = () => {
+              m.querySelectorAll('.gdb-item').forEach(x => x.classList.toggle('sel', x === el));
+              el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+              const c = cards[Number(el.dataset.i)] || {};
+              if (info) info.innerHTML = '<b>' + esc(String(c.name || '卡牌')) + '</b>' +
+                '<span class="chip' + (c.got ? ' got' : '') + '">' + (c.got ? '已收集' : '未收集') + '</span>';
+            };
+          });
         };
         const achRetry = box.querySelector('#gdAchRetry');
         if (achRetry) achRetry.onclick = () => {
@@ -10834,7 +10878,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
 
   }catch(e){
     inner.innerHTML = '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
-      '<svg class="ic"><use href="#i-close"/></svg></button></div>' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>' +
       '<div class="notice">加载失败：' + esc(String((e && e.message) || e)) + '</div>';
   }
 }
@@ -10847,7 +10891,8 @@ function closeGame(){
   if (st.length > 1){
     st.pop();
     const prev = st[st.length - 1];
-    openGame(prev.appid, prev.name, prev.online, true, prev.uid);
+    /* V189 · 退回上一级时回到当时的页签（从统计页点 DLC 进来 → 返回统计页而不是游戏页） */
+    openGame(prev.appid, prev.name, prev.online, true, prev.uid, prev.tab || 'game');
     return;
   }
   /* 关面板前必须把视频停掉 —— 否则面板隐藏了声音还在放 */
