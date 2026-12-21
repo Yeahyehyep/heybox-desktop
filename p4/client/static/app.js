@@ -8745,9 +8745,38 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
   panel.classList.add('show');
   if (bd) bd.classList.add('show');
   inner.scrollTop = 0;               /* 换游戏时回到顶部，别停在上一个的滚动位置 */
+  const __gdCloseSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
   inner.innerHTML = '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
-    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>' +
-    '<div class="gd-loading"><div class="spinner"></div></div>';
+    __gdCloseSvg + '</button></div>' +
+    '<div class="game-detail">' +
+      '<div class="gd-tabs"><span class="gd-thumb" aria-hidden="true"></span>' +
+        '<button class="on" data-gtab="game">游戏</button><button data-gtab="stats">统计</button></div>' +
+      '<div class="gd-pane" data-pane="game"><div class="gd-loading"><div class="spinner"></div></div></div>' +
+      '<div class="gd-pane" data-pane="stats" hidden><div id="gdStats"><div class="gd-loading"><div class="spinner"></div></div></div></div>' +
+    '</div>';
+  /* V192 · 加载中也能切换页签（spinner 固定在 pane 里，不再先居中再跳走） */
+  let pendingTab = startTab || '';
+  (() => {
+    const tb = inner.querySelector('.gd-tabs');
+    if (!tb) return;
+    const th = tb.querySelector('.gd-thumb');
+    const move = (btn) => { if (!th || !btn) return; th.style.width = btn.offsetWidth + 'px'; th.style.transform = 'translateX(' + btn.offsetLeft + 'px)'; };
+    tb.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        tb.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        const want = b.dataset.gtab;
+        pendingTab = want;
+        inner.querySelectorAll('.gd-pane').forEach(pn => { pn.hidden = pn.dataset.pane !== want; });
+        move(b);
+        inner.scrollTop = 0;
+      };
+    });
+    move(tb.querySelector('button.on'));
+    if (pendingTab){
+      const bt = tb.querySelector('button[data-gtab="' + pendingTab + '"]');
+      if (bt && !bt.classList.contains('on')) bt.click();
+    }
+  })();
   try{
     const d = await get('/api/gameinfo?appid=' + encodeURIComponent(appid), 15000);
     const g = (d && d.game) || {};
@@ -10470,9 +10499,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
     })();
 
     /* 指定了起始页签（从游戏卡片点进来默认看「统计」）就直接切过去 */
-    if (startTab){
-      const tb = inner.querySelector('.gd-tabs button[data-gtab="' + startTab + '"]');
-      if (tb) tb.click();
+    if (pendingTab || startTab){
+      const __tb = inner.querySelector('.gd-tabs button[data-gtab="' + (pendingTab || startTab) + '"]');
+      if (__tb) __tb.click();
     }
     inner.querySelectorAll('[data-shop]').forEach(el => {
       el.style.cursor = 'pointer';
@@ -10740,7 +10769,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
 
         /* 游戏徽章 */
         const bd = r.badge || {};
-        if (bd.name || Number(bd.level) > 0 || bd.cards){
+        if (bd.name || Number(bd.level) > 0 || bd.cards || bd.card_total || (bd.card_list && bd.card_list.length)){
           const gotBadge = (Number(bd.level) > 0);
           bits.push('<div class="gse-secT">游戏徽章</div>' +
             '<div class="gse-card">' +
@@ -10809,6 +10838,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           el.onmouseleave = () => { if (acxTip) acxTip.hidden = true; };
         });
         /* V187 · DLC 行可点 → 打开该 DLC 对应的游戏详情；徽章卡可点 → 弹出卡牌列表 */
+        /* V192 · 点 Steam 好友头像 → 直接打开该用户资料页（有 uid 的） */
+        box.querySelectorAll('.gse-avs img[data-uid]').forEach(el => {
+          el.onclick = () => { try { openUser(el.dataset.uid); } catch(e){} };
+        });
         box.querySelectorAll('.gse-dlc[data-appid]').forEach(el => {
           el.onclick = () => { try { openGame(String(el.dataset.appid), el.dataset.name || '', '', false, uid, 'game'); } catch(e){} };
         });
