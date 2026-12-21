@@ -22184,3 +22184,52 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
     inset 0 -1px 2px rgba(255,255,255,.6) !important;
   color: #3d4652 !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V188 · 游戏详情「游戏 / 统计」tab = 方案 T2 液态玻璃胶囊
+     （对照 docs/tabs-T2.png：毛玻璃外框 + 高光 + 选中白色玻璃 + 蓝字）
+   ═══════════════════════════════════════════════════════════════ */
+#gamePanelInner .gd-tabs{
+  display: inline-flex !important;
+  gap: 4px !important;
+  margin: 8px 14px 4px !important;
+  padding: 5px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(160deg, rgba(255,255,255,.85), rgba(255,255,255,.45)) !important;
+  border: 1px solid rgba(255,255,255,.9) !important;
+  box-shadow: 0 6px 18px rgba(20,40,80,.12), inset 0 1px 0 #fff !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+}
+#gamePanelInner .gd-tabs button{
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  padding: 7px 22px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #6b7789 !important;
+  box-shadow: none !important;
+  transition: background .2s ease, color .2s ease, box-shadow .2s ease !important;
+}
+#gamePanelInner .gd-tabs button:hover{ color: #111a26 !important; }
+#gamePanelInner .gd-tabs button.on{
+  background: linear-gradient(160deg, rgba(255,255,255,.95), rgba(255,255,255,.55)) !important;
+  color: #1f6feb !important;
+  box-shadow: 0 3px 10px rgba(31,111,235,.18), inset 0 1px 0 #fff !important;
+}
+
+/* 暗色主题 */
+[data-theme="dark"] #gamePanelInner .gd-tabs{
+  background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.05)) !important;
+  border-color: rgba(255,255,255,.16) !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25) !important;
+}
+[data-theme="dark"] #gamePanelInner .gd-tabs button{ color: #8a94a6 !important; }
+[data-theme="dark"] #gamePanelInner .gd-tabs button:hover{ color: #e6edf7 !important; }
+[data-theme="dark"] #gamePanelInner .gd-tabs button.on{
+  background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.08)) !important;
+  color: #8cc8ff !important;
+  box-shadow: 0 3px 10px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.35) !important;
+}
