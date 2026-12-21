@@ -4093,10 +4093,16 @@ async function openUser(uid){
   /* V193 · 从游戏详情（z 96 / 抬高层）里点头像进资料页：不记入导航栈，
      否则关闭资料页时 navBackFrom 会把之前的资料页（常是“我的页面”）重新打开 */
   const _gp0 = $('#gamePanel');
-  const _fromGame = !!(_gp0 && _gp0.classList.contains('show'));
+  const _underRestore = !!window.__underRestore;
+  if (_underRestore) window.__underRestore = false;
+  const _fromGame = !_underRestore && !!(_gp0 && _gp0.classList.contains('show'));
   if (_fromGame){
     window.__navStack = [];
-  } else if (!(_cur && _cur.type === 'user' && String(_cur.id) === String(uid))){
+    /* V194 · 记录被本次资料页覆盖掉的下层资料页（A 的资料 → 游戏 → 好友资料，关闭好友后要保留 A 的资料） */
+    if (_cur && _cur.type === 'user' && String(_cur.id) !== String(uid) && panel.classList.contains('show')){
+      window.__underUser = { id: String(_cur.id), scroll: (document.querySelector('#userPanelInner') || {}).scrollTop || 0 };
+    }
+  } else if (!_underRestore && !(_cur && _cur.type === 'user' && String(_cur.id) === String(uid))){
     navPushCurrent();
   }
   window.__curView = { type: 'user', id: String(uid) };
@@ -4826,6 +4832,17 @@ function closeUserPanel(){
     delete _pp.dataset.prevZ;
   }
   if (_pbd) _pbd.style.removeProperty('z-index');
+  /* V194 · 恢复被本次资料页覆盖掉的下层资料页（不抬到游戏面板上面） */
+  if (window.__underUser){
+    const _u = window.__underUser; window.__underUser = null;
+    window.__underRestore = true;
+    try {
+      openUser(_u.id).then(() => {
+        const _el = document.querySelector('#userPanelInner');
+        if (_el && _u.scroll) _el.scrollTop = _u.scroll;
+      }).catch(() => {});
+    } catch(e){}
+  }
 }
 
 /* ── 消息 / 动态 / 收藏 / 历史 ─────────────────────── */
@@ -8747,6 +8764,18 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
   /* 层级：游戏面板盖在资料页(86)与帖子详情(90)之上，遮罩 95 */
   panel.style.setProperty('z-index', '96', 'important');
   if (bd) bd.style.setProperty('z-index', '95', 'important');
+  /* V194 · 资料页若当前被抬到游戏面板之上（z 120，从游戏内打开的资料页）→ 打开游戏时把它压回 85，
+     否则游戏详情会被资料页挡住，看起来「面板没出来」。关闭游戏后恢复 */
+  const _upW = document.querySelector('#userPanel'), _ubdW = document.querySelector('#userBackdrop');
+  if (_upW && _upW.classList.contains('show')){
+    const _uz = Number((_upW.style.getPropertyValue('z-index') || '0').replace(/[^0-9]/g, '')) || 0;
+    if (_uz > 96){
+      _upW.dataset.gzPrev = _upW.style.getPropertyValue('z-index');
+      if (_ubdW && _ubdW.style.getPropertyValue('z-index')) _ubdW.dataset.gzPrev = _ubdW.style.getPropertyValue('z-index');
+      _upW.style.setProperty('z-index', '85', 'important');
+      if (_ubdW) _ubdW.style.setProperty('z-index', '84', 'important');
+    }
+  }
   panel.classList.add('show');
   if (bd) bd.classList.add('show');
   inner.scrollTop = 0;               /* 换游戏时回到顶部，别停在上一个的滚动位置 */
@@ -10926,6 +10955,13 @@ function closeGame(){
   window.__gameStack = [];
   if (panel) panel.classList.remove('show');
   if (bd) bd.classList.remove('show');
+  /* V194 · 恢复被压下去的资料页层级 */
+  const _upR = document.querySelector('#userPanel'), _ubdR = document.querySelector('#userBackdrop');
+  if (_upR && _upR.dataset.gzPrev){
+    _upR.style.setProperty('z-index', _upR.dataset.gzPrev, 'important');
+    delete _upR.dataset.gzPrev;
+    if (_ubdR && _ubdR.dataset.gzPrev){ _ubdR.style.setProperty('z-index', _ubdR.dataset.gzPrev, 'important'); delete _ubdR.dataset.gzPrev; }
+  }
 }
 window.openGame = openGame;
 window.closeGame = closeGame;
