@@ -4090,7 +4090,13 @@ async function openUser(uid){
   if(!uid) return;
   const panel=$('#userPanel'), bd=$('#userBackdrop'), inner=$('#userPanelInner');
   const _cur = window.__curView;
-  if (!(_cur && _cur.type === 'user' && String(_cur.id) === String(uid))){
+  /* V193 · 从游戏详情（z 96 / 抬高层）里点头像进资料页：不记入导航栈，
+     否则关闭资料页时 navBackFrom 会把之前的资料页（常是“我的页面”）重新打开 */
+  const _gp0 = $('#gamePanel');
+  const _fromGame = !!(_gp0 && _gp0.classList.contains('show'));
+  if (_fromGame){
+    window.__navStack = [];
+  } else if (!(_cur && _cur.type === 'user' && String(_cur.id) === String(uid))){
     navPushCurrent();
   }
   window.__curView = { type: 'user', id: String(uid) };
@@ -4105,8 +4111,7 @@ async function openUser(uid){
   panel.style.setProperty('z-index', '86', 'important');
   if (bd) bd.style.setProperty('z-index', '85', 'important');
   /* V189 · 从游戏详情里（悬停个人卡「查看资料」等）打开资料页 → 要盖在游戏面板(96)之上 */
-  const _gp0 = $('#gamePanel');
-  if (_gp0 && _gp0.classList.contains('show')){
+  if (_fromGame){
     panel.style.setProperty('z-index', '120', 'important');
     if (bd) bd.style.setProperty('z-index', '119', 'important');
   }
