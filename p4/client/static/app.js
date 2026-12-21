@@ -10473,7 +10473,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       };
     });
 
-    /* 统计页（V172 · 方案 E 数据看板）：4 张统计卡 / 成就 / Steam 好友对比条 / DLC / 游戏徽章
+    /* 统计页（V174 · 紧凑单列卡片 + 成就大卡，宽度收敛到 540）
        数据仍来自 /api/gamestats + /api/gameachlist */
     (async () => {
       try{
@@ -10485,7 +10485,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                              (uid ? '&userid=' + encodeURIComponent(uid) : ''), 15000).catch(() => null);
         const who = r.is_me ? '我' : (r.nickname || 'TA');
 
-        /* 成就分组（原有逻辑：优先全量 ach_list，退回 ach_groups） */
         const fullAch = arr(al && al.list);
         const groups = [];
         if (fullAch.length){
@@ -10511,8 +10510,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const cardOf = (k, v, s) =>
           '<div class="gse-st"><div class="k">' + esc(String(k || '')) + '</div><div class="v">' + v + '</div>' +
           (s ? '<div class="s">' + s + '</div>' : '') + '</div>';
-
-        /* ① 统计卡：headers 的前三张 + 成就进度卡 */
         let cardsHtml = '';
         let achHeadVal = '';
         hs.forEach(h => {
@@ -10520,53 +10517,46 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           if (lab === '成就进度'){ achHeadVal = String(h.value || ''); return; }
           let v = esc(String(h.value || ''));
           let s = '';
-          if (lab === '游戏时长'){
-            if (h.per){ v += '<small>小时</small>'; s = '超过 ' + esc(String(h.per)) + ' 的玩家'; }
-          } else if (lab === '两周内时长'){
-            if (h.per){ v += '<small>小时</small>'; s = esc(String(h.per)); }
-          }
+          if (lab === '游戏时长'){ if (h.per){ v += '<small>小时</small>'; s = '超过 ' + esc(String(h.per)) + ' 的玩家'; } }
+          else if (lab === '两周内时长'){ if (h.per){ v += '<small>小时</small>'; s = esc(String(h.per)); } }
           cardsHtml += cardOf(lab, v, s);
         });
         let sAch = '';
         if (cl.is_cleared || cl.is_story) sAch = (cl.is_story ? '剧情通关' : '已通关') + (clWhen ? ' · ' + clWhen : '');
-        cardsHtml += cardOf('成就进度',
-          (r.achieved != null ? r.achieved : esc(achHeadVal)) + '<small>' + (r.total != null ? ' / ' + r.total : '') + '</small>', sAch);
+        cardsHtml += cardOf('成就进度', (r.achieved != null ? r.achieved : esc(achHeadVal)) + '<small>' + (r.total != null ? ' / ' + r.total : '') + '</small>', sAch);
         bits.push('<div class="gse-stats">' + cardsHtml + '</div>');
 
-        /* ② 成就：大卡（环形）+ 稀有分布 + 已获得条目 + 展开全部 */
+        /* 成就大卡：环 + 进度条 + 稀有分布 + 已获得成就墙 + 展开全部 */
         if (r.total || allAch.length){
           const grpChips = groups.map(g => {
             const lab = String(g.rarity || '').replace(/[()（）]/g, '').replace('完成率', '');
             return '<span class="gse-chip amber">' + esc(lab) + '</span>';
           }).join('');
-          const g0 = groups.length ? String(groups[0].rarity || '').replace(/[()（）]/g, '').replace('完成率', '') : '—';
-          bits.push('<div class="gse-sect">成就 <span class="gse-chip amber">' + pctAch + '%</span>' +
-            (cl.is_cleared || cl.is_story ? '<span class="gse-chip green">' + (cl.is_story ? '剧情通关' : '已通关') + '</span>' : '') + '</div>');
-          bits.push('<div class="gse-achrow">' +
-            '<div class="gse-achcard">' +
+          const hasRare = groups.some(g => { const m = String(g.rarity || '').match(/(\d+)\s*[~～-]\s*(\d+)/); return m && Number(m[1]) === 0; });
+          const gotAch = allAch.filter(a => a.got);
+          const allN = allAch.length, gotN = allAch.filter(a => a.got).length;
+
+          bits.push('<div class="gse-card gse-ach">' +
+            '<div class="gse-achhead">' +
               '<div class="gse-ring" style="--p:' + pctAch + '%;--rc:#e5a23c"><span>' + pctAch + '%</span></div>' +
-              '<div class="gse-achmid">' +
-                '<div class="gse-achlab">' + esc(who) + '已获得的成就</div>' +
+              '<div class="gse-actx">' +
+                '<div class="gse-actit">成就进度' +
+                  (cl.is_cleared || cl.is_story ? ' <span class="gse-chip green">' + (cl.is_story ? '剧情通关' : '已通关') + '</span>' : '') +
+                '</div>' +
+                '<div class="gse-acsub">已获得 ' + (r.achieved || 0) + ' / ' + (r.total || 0) + (clWhen ? ' · ' + esc(clWhen) : '') + '</div>' +
                 '<div class="gse-bar"><i style="width:' + pctAch + '%"></i></div>' +
-                '<div class="gse-achsub">完成率 ' + esc(g0) + ' · ' + (r.achieved || 0) + ' / ' + (r.total || 0) + '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="gse-rare"><div class="k">成就稀有分布</div><div class="gse-rarechips">' + (grpChips || '—') + '</div></div>' +
-          '</div>');
-          const gotAch = allAch.filter(a => a.got);
-          if (gotAch.length){
-            bits.push('<div class="gse-tiles">' + gotAch.slice(0, 12).map(a =>
-              '<div class="gse-atile">' + (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') +
-              '<div class="gse-atxt"><div class="t">' + esc(String(a.name || '')) + '</div><div class="s">已解锁</div></div></div>').join('') +
-              (groups.length ? '<button type="button" class="gse-achall" id="gdAchAll">展开全部成就 ›</button>' : '') + '</div>');
-          } else if (allAch.length && groups.length){
-            bits.push('<div class="gse-tiles"><span class="gse-achnone">尚未解锁成就</span><button type="button" class="gse-achall" id="gdAchAll">展开全部成就 ›</button></div>');
-          }
-          if (groups.length){
-            const allN = allAch.length;
-            const gotN = allAch.filter(a => a.got).length;
-            const hasRare = groups.some(g => { const m = String(g.rarity || '').match(/(\d+)\s*[~～-]\s*(\d+)/); return m && Number(m[1]) === 0; });
-            bits.push('<div class="gse-allach" id="gdAllAch">' +
+            (grpChips ? '<div class="gse-dist"><span class="k">稀有分布</span>' + grpChips + '</div>' : '') +
+            (gotAch.length
+              ? '<div class="gse-wall">' + gotAch.slice(0, 20).map(a =>
+                  '<div class="gse-wtile" title="' + esc(String(a.name || '')) + '">' +
+                    '<span class="ic">' + (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<i class="ph"></i>') + '</span>' +
+                    '<span class="nm">' + esc(String(a.name || '')) + '</span>' +
+                  '</div>').join('') + '</div>'
+              : '<div class="gse-wall gse-wall-empty">尚未解锁成就</div>') +
+            (groups.length ? '<div class="gse-achfoot"><button type="button" class="gse-more" id="gdAchAll">展开全部成就 ›</button></div>' : '') +
+            (groups.length ? '<div class="gse-allach" id="gdAllAch">' +
               '<div class="acx-head"><div class="t">全部成就</div><div class="s">已获得 ' + gotN + ' / ' + allN + '</div></div>' +
               groups.map((g, gi) => {
                 const gl = arr(g.list);
@@ -10587,11 +10577,11 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                     '</div>').join('') + '</div></div>';
               }).join('') +
               (hasRare ? '<div class="acx-legend"><i></i>金色流光边框 = 稀有成就（完成率 0~10%）</div>' : '') +
-            '</div>');
-          }
+            '</div>' : '') +
+          '</div>');
         }
 
-        /* ③ Steam 好友相关：对比条（按时长降序，自己高亮） */
+        /* Steam 好友相关（头像 + 逐行对比条：名字/标签/时长在上，细条在下） */
         const fr = r.friends || {};
         const fbars = arr(fr.bars).slice().sort((a, b) => (Number(b.hour) || 0) - (Number(a.hour) || 0));
         if (fbars.length || arr(fr.owned_list).length){
@@ -10600,53 +10590,56 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             x.avatar ? '<img src="' + imgU(x.avatar) + '" loading="lazy" alt="' + esc(String(x.name || '')) + '" title="' + esc(String(x.name || '')) + '" onerror="imgFallback(this)">' : '').join('');
           const ownedN = fr.owned || 0;
           const extra = Math.max(0, ownedN - arr(fr.owned_list).length);
-          bits.push('<div class="gse-sect">Steam 好友相关 <span class="gse-chip">拥有这款游戏 ' + ownedN + ' 人</span>' +
-            (fr.wish ? '<button type="button" class="gse-chip gf-tab2" data-gfk="wish">愿望单 ' + fr.wish + ' 人</button>' : '') + '</div>');
-          bits.push('<div class="gse-avs">' + avsOf(fr.owned_list) + (extra > 0 ? '<span class="gse-avmore">+' + extra + ' 位好友</span>' : '') + '</div>');
-          if (fr.wish) bits.push('<div class="gse-wish" hidden>' + avsOf(fr.wish_list) + '</div>');
-          bits.push('<div class="gse-fbars">' + fbars.map(b => {
-            const h = Number(b.hour) || 0;
-            const w = Math.max(1.2, Math.round(h / maxH * 1000) / 10);
-            const nm = b.name || b.desc || '黑盒均值';
-            const tag = b.name ? (b.desc || '') : '同款玩家';
-            return '<div class="gse-fbar' + (b.is_me ? ' me' : '') + '">' +
-              '<b>' + esc(String(nm)) + '</b>' +
-              '<div class="track"><i style="width:' + w + '%"></i></div>' +
-              '<span class="num">' + esc(String(h)) + 'h</span>' +
-              '<span class="tag">' + esc(String(tag)) + '</span></div>';
-          }).join('') + '</div>');
+          bits.push('<div class="gse-card gse-frcard">' +
+            '<div class="gse-sect2"><span class="t">Steam 好友相关</span><span class="gse-chip">拥有这款游戏 ' + ownedN + ' 人</span></div>' +
+            '<div class="gse-avs">' + avsOf(fr.owned_list) + (extra > 0 ? '<span class="gse-avmore">+' + extra + ' 位好友</span>' : '') + '</div>' +
+            fbars.map(b => {
+              const h = Number(b.hour) || 0;
+              const w = Math.max(1.5, Math.round(h / maxH * 1000) / 10);
+              const nm = b.name || b.desc || '黑盒均值';
+              const tag = b.name ? (b.desc || '') : '同款玩家';
+              return '<div class="gse-fitem' + (b.is_me ? ' me' : '') + '">' +
+                '<div class="gse-ftop"><b>' + esc(String(nm)) + '</b>' +
+                  (tag ? '<span class="tag">' + esc(String(tag)) + '</span>' : '') +
+                  '<span class="num">' + esc(String(h)) + 'h</span></div>' +
+                '<div class="track"><i style="width:' + w + '%"></i></div>' +
+              '</div>';
+            }).join('') +
+          '</div>');
         }
 
-        /* ④ DLCs */
+        /* DLCs */
         const dl = r.dlc || {};
         if (arr(dl.list).length){
-          bits.push('<div class="gse-sect">DLC <span class="gse-chip gray">拥有 ' + (dl.owned || 0) + ' / ' + (dl.total != null ? dl.total : arr(dl.list).length) + '</span></div>' +
+          bits.push('<div class="gse-card">' +
+            '<div class="gse-sect2"><span class="t">DLC</span><span class="gse-chip gray">拥有 ' + (dl.owned || 0) + ' / ' + (dl.total != null ? dl.total : arr(dl.list).length) + '</span></div>' +
             '<div class="gse-dlcs">' + arr(dl.list).map(d =>
               '<div class="gse-dlc' + (d.owned ? ' own' : '') + '">' +
                 (d.thumb ? '<img class="im" src="' + imgU(d.thumb) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="im"></span>') +
                 '<span class="nm">' + esc(d.name) + '</span>' +
-                '<span class="st">' + (d.owned ? '已拥有' : '未拥有') + '</span></div>').join('') + '</div>');
+                '<span class="st">' + (d.owned ? '已拥有' : '未拥有') + '</span></div>').join('') + '</div>' +
+          '</div>');
         }
 
-        /* ⑤ 游戏徽章 */
+        /* 游戏徽章 */
         const bd = r.badge || {};
         if (bd.name || Number(bd.level) > 0 || bd.cards){
           const gotBadge = (Number(bd.level) > 0);
-          bits.push('<div class="gse-sect">游戏徽章</div>' +
+          bits.push('<div class="gse-card">' +
+            '<div class="gse-sect2"><span class="t">游戏徽章</span></div>' +
             '<div class="gse-badge">' +
               (bd.image ? '<img class="bi" src="' + imgU(bd.image) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="bi">?</span>') +
               '<div class="in"><div class="nm">' + esc(bd.name || '未获得徽章') + '</div>' +
                 '<div class="sub">' + (gotBadge ? ('等级 ' + esc(String(bd.level)) + ' · ') : '') + '完成卡牌收集可提升徽章等级</div></div>' +
               '<div class="cards"><b>' + (bd.cards || 0) + ' / ' + (bd.card_types || bd.cards || 0) + '</b>卡牌 ' + (bd.cards || 0) + ' 张' + (bd.card_types ? ' / ' + bd.card_types + ' 种' : '') + '</div>' +
-            '</div>');
+            '</div>' +
+          '</div>');
         }
 
         bits.push('</div>');
         const box = inner.querySelector('#gdStats');
         if (!box) return;
         box.innerHTML = (bits.length > 2) ? bits.join('') : '<div class="act-empty">这款游戏还没有统计数据</div>';
-
-        /* 展开/收起全部成就 */
         const allBtn = box.querySelector('#gdAchAll');
         if (allBtn) allBtn.onclick = () => {
           const wrap = box.querySelector('#gdAllAch');
