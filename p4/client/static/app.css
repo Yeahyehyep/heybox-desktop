@@ -21773,3 +21773,86 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 #gdStats .gse-ach .acx-tab.on{ background:color-mix(in srgb, var(--accent-2) 14%, transparent); color:var(--accent-2); }
 #gdStats .gse-ach .acx-group{ margin-top:14px; }
 #gdStats .gse-ach .acx-item:not(.got){ opacity:.55; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V179 · 成就区打磨：①稀有金色流光更明显（边框 2px + 呼吸外发光，迷你卡也有动画）
+     ②展开/收起 高度过渡动画
+     ③展开的「全部成就」只显示成就图标（方形网格），hover 弹小浮框预览（名字/描述/完成率/解锁）
+     ④明细未加载全时给提示 + 重试
+   ═══════════════════════════════════════════════════════════════ */
+
+/* 展开/收起过渡 */
+#gdStats .gse-allach{
+  display:block !important; max-height:0; opacity:0; overflow:hidden;
+  margin-top:0 !important; padding-top:0 !important; border-top:0 !important;
+  transition:max-height .38s cubic-bezier(.22,1,.36,1), opacity .28s ease,
+             margin-top .3s ease, padding-top .3s ease;
+}
+#gdStats .gse-allach.open{
+  opacity:1; margin-top:10px !important; padding-top:12px !important;
+  border-top:1px solid var(--line-soft) !important;
+}
+
+/* 图标方格 */
+#gdStats .gse-ach{ position:relative; }
+#gdStats .gse-ach .acx-grid{ grid-template-columns:repeat(auto-fill, minmax(52px, 1fr)) !important; gap:8px !important; }
+#gdStats .gse-ach .acx-item{
+  aspect-ratio:1/1; width:100%; padding:0 !important; display:flex; align-items:center; justify-content:center;
+  cursor:pointer; font:inherit; color:inherit; border-radius:12px !important;
+}
+#gdStats .gse-ach .acx-item .acx-ic{ width:40px !important; height:40px !important; border-radius:9px; margin:0; }
+#gdStats .gse-ach .acx-item .acx-ic img{ width:100%; height:100%; object-fit:cover; display:block; }
+#gdStats .gse-ach .acx-item:not(.got){ opacity:.5; }
+#gdStats .gse-ach .acx-item.shine:not(.got){ opacity:.9 !important; }
+
+/* 稀有：金色流光边框（加强）+ 呼吸外发光 */
+#gdStats .acx-item.shine{
+  border-color:rgba(255,196,92,.55) !important;
+  animation:goldGlow 2.2s ease-in-out infinite;
+}
+#gdStats .acx-item.shine::before{ padding:2px !important; }
+#gdStats .gse-mini.rare{
+  position:relative; overflow:hidden; border-color:rgba(255,196,92,.55) !important;
+  animation:goldGlow 2.6s ease-in-out infinite;
+}
+#gdStats .gse-mini.rare::before{
+  content:''; position:absolute; inset:0; border-radius:12px; padding:1.8px;
+  background:linear-gradient(115deg,
+    rgba(255,196,92,0) 20%,
+    rgba(255,214,140,.95) 42%,
+    #fff0c8 50%,
+    rgba(255,214,140,.95) 58%,
+    rgba(255,196,92,0) 80%);
+  background-size:280% 280%;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  animation:goldFlow 3.4s linear infinite;
+  pointer-events:none; z-index:2;
+}
+@keyframes goldGlow{
+  0%,100%{ box-shadow:0 0 6px rgba(255,196,92,.3) }
+  50%{ box-shadow:0 0 18px rgba(255,196,92,.8) }
+}
+
+/* hover 浮框预览 */
+#gdStats .acx-tip{
+  position:absolute; z-index:60; max-width:240px; background:#1f2733; color:#fff;
+  border-radius:10px; padding:8px 10px; font-size:11px; line-height:1.45;
+  box-shadow:0 10px 26px rgba(0,0,0,.3); pointer-events:none;
+}
+#gdStats .acx-tip .t{ font-weight:700; font-size:12px; }
+#gdStats .acx-tip .d{ opacity:.8; margin-top:2px; }
+#gdStats .acx-tip .p{ opacity:.6; margin-top:3px; font-size:10px; }
+
+/* 明细未加载全 */
+#gdStats .acx-note{
+  font-size:10.5px; color:#a96a12; background:rgba(229,162,60,.12);
+  border-radius:9px; padding:6px 10px; margin-top:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+}
+#gdStats .acx-retry{
+  border:0; background:none; color:var(--accent-2); font-weight:700; font-size:10.5px;
+  cursor:pointer; padding:0; text-decoration:underline;
+}

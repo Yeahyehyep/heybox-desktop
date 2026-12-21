@@ -10559,10 +10559,11 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                 '<span class="gse-mic">' + (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<i></i>') + '</span>' +
                 '<span class="gse-mtx"><b>' + esc(String(a.name || '')) + '</b><i>' + (isRareA(a) ? '稀有' : '普通') + ' · 已解锁</i></span>' +
               '</div>').join('') + '</div>' : '') +
-            (groups.length ? '<div class="gse-achfoot"><button type="button" class="gse-more" id="gdAchAll">展开全部成就 →</button></div>' : '') +
+            (groups.length ? '<div class="gse-achfoot"><button type="button" class="gse-more" id="gdAchAll">展开全部成就</button></div>' : '') +
             (groups.length ? '<div class="gse-allach" id="gdAllAch">' +
               '<div class="acx-head"><div class="t">全部成就</div><div class="s">已获得 ' + gotN + ' / ' + allN + '</div>' +
-                '<button type="button" class="acx-close" id="gdAchClose">收起 ▴</button></div>' +
+                '<button type="button" class="acx-close" id="gdAchClose">收起</button></div>' +
+              ((r.total && allN < r.total) ? '<div class="acx-note">仅加载到 ' + allN + ' / ' + r.total + ' 条成就明细（明细接口没返回全部）<button type="button" class="acx-retry" id="gdAchRetry">重试</button></div>' : '') +
               '<div class="acx-tabs">' +
                 '<button type="button" class="acx-tab on" data-af="all">全部 ' + allN + '</button>' +
                 '<button type="button" class="acx-tab" data-af="got">已获得 ' + gotN + '</button>' +
@@ -10579,18 +10580,17 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                   '<div class="acx-gh"><span class="t">' + (isRareG ? '✦ 稀有成就 · ' : '') + esc(lab) + '</span><span class="n">' + g.achieved + ' / ' + g.total + '</span></div>' +
                   '<div class="acx-grid">' + gl.map(a => {
                     const rare = isRareA(a);
-                    return '<div class="acx-item' + (a.got ? ' got' : '') + (rare ? ' shine' : '') + '" data-got="' + (a.got ? 1 : 0) + '" data-rare="' + (rare ? 1 : 0) + '">' +
-                      '<div class="acx-ic">' + (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') + '</div>' +
-                      '<div class="acx-tx">' +
-                        '<div class="n">' + esc(String(a.name || '')) + '</div>' +
-                        (a.desc ? '<div class="d">' + esc(String(a.desc)) + '</div>' : '') +
-                        '<div class="p">' + (a.percent != null && a.percent !== '' ? ('完成率 ' + esc(String(a.percent)) + '%') : '') + (a.got ? ' · 已解锁' : ' · 未解锁') + '</div>' +
-                      '</div>' +
-                    '</div>';
+                    return '<button type="button" class="acx-item' + (a.got ? ' got' : '') + (rare ? ' shine' : '') + '"' +
+                      ' data-got="' + (a.got ? 1 : 0) + '" data-rare="' + (rare ? 1 : 0) + '"' +
+                      ' data-nm="' + esc(String(a.name || '')) + '" data-ds="' + esc(String(a.desc || '')) + '"' +
+                      ' data-pc="' + (a.percent != null && a.percent !== '' ? esc(String(a.percent)) + '%' : '') + '">' +
+                      '<span class="acx-ic">' + (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') + '</span>' +
+                    '</button>';
                   }).join('') + '</div></div>';
               }).join('') +
               (hasRare ? '<div class="acx-legend"><i></i>金色流光边框 = 稀有成就（完成率 0~10%）</div>' : '') +
             '</div>' : '') +
+            '<div class="acx-tip" id="acxTip" hidden></div>' +
           '</div>');
         }
 
@@ -10661,8 +10661,21 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const achWrap = box.querySelector('#gdAllAch');
         const setAchOpen = (v) => {
           if (!achWrap) return;
-          achWrap.classList.toggle('open', !!v);
           if (achCard) achCard.classList.toggle('open', !!v);
+          clearTimeout(achWrap.__tm);
+          if (v){
+            achWrap.classList.add('open');
+            achWrap.style.maxHeight = '0px';
+            void achWrap.offsetHeight;
+            achWrap.style.maxHeight = achWrap.scrollHeight + 'px';
+            achWrap.__tm = setTimeout(() => { if (achWrap.classList.contains('open')) achWrap.style.maxHeight = 'none'; }, 440);
+          } else {
+            achWrap.style.maxHeight = achWrap.scrollHeight + 'px';
+            void achWrap.offsetHeight;
+            achWrap.classList.remove('open');
+            achWrap.style.maxHeight = '0px';
+            achWrap.__tm = setTimeout(() => { if (!achWrap.classList.contains('open')) achWrap.style.maxHeight = '0px'; }, 440);
+          }
         };
         if (achBtn && achWrap) achBtn.onclick = () => setAchOpen(!achWrap.classList.contains('open'));
         if (achClose && achWrap) achClose.onclick = () => setAchOpen(false);
@@ -10679,8 +10692,36 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               const any = Array.prototype.some.call(g.querySelectorAll('.acx-item'), el => el.style.display !== 'none');
               g.style.display = any ? '' : 'none';
             });
+            if (achWrap && achWrap.classList.contains('open')) achWrap.style.maxHeight = 'none';
           };
         });
+        /* 成就图标 hover → 小浮框预览（名字 / 描述 / 完成率 / 解锁状态） */
+        const acxTip = box.querySelector('#acxTip');
+        box.querySelectorAll('.acx-item').forEach(el => {
+          el.onmouseenter = () => {
+            if (!acxTip || !achCard) return;
+            const pct = el.dataset.pc || '';
+            const got = el.dataset.got === '1';
+            acxTip.innerHTML = '<div class="t">' + esc(el.dataset.nm || '') + '</div>' +
+              (el.dataset.ds ? '<div class="d">' + esc(el.dataset.ds) + '</div>' : '') +
+              '<div class="p">' + (pct ? '完成率 ' + esc(pct) + ' · ' : '') + (got ? '已解锁' : '未解锁') + '</div>';
+            acxTip.hidden = false;
+            const r = el.getBoundingClientRect();
+            const cr = achCard.getBoundingClientRect();
+            const tw = acxTip.offsetWidth, th = acxTip.offsetHeight;
+            let left = r.left - cr.left + r.width / 2 - tw / 2;
+            let top = r.top - cr.top - th - 8;
+            if (top < 6) top = r.bottom - cr.top + 8;
+            left = Math.max(6, Math.min(left, cr.width - tw - 6));
+            acxTip.style.left = left + 'px';
+            acxTip.style.top = top + 'px';
+          };
+          el.onmouseleave = () => { if (acxTip) acxTip.hidden = true; };
+        });
+        const achRetry = box.querySelector('#gdAchRetry');
+        if (achRetry) achRetry.onclick = () => {
+          openGame(String(g.steam_appid || g.appid || appid), g.name || name || '', '', true, uid, 'stats');
+        };
       }catch(e){}
     })();
 
