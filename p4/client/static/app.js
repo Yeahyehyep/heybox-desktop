@@ -8961,64 +8961,47 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
     })();
     const statCells = (() => {
       const gd = arr((g.user_num || {}).game_data);
-      if (!gd.length) return [];
-      return gd.map(x => {
+      if (!gd.length) return '';
+      const items = gd.map(x => {
         const desc = String(x.desc || '');
-        /* value 只有数字，单位在 hb_rich_text.attrs 里（如 56.5 + 万） */
         const attrs2 = arr((x.hb_rich_text || {}).attrs);
         const txt2 = attrs2.length ? attrs2.map(y => String(y.text || '')).join('').trim() : '';
         const val = txt2 || String(x.value || '');
-        const peaks = arr(x.peak_values);
-        let spark = '';
-        if (peaks.length > 2){
-          const vs = peaks.map(p => Number(p.peak_value) || 0);
-          const mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
-          const W = 100, H = 26, PADT = 3;
-          /* 先做一次三点滑动平均，压掉单日毛刺，曲线才顺 */
-          const smoothV = vs.map((v, i) => {
-            const a = vs[Math.max(0, i - 1)], b = v, c = vs[Math.min(vs.length - 1, i + 1)];
-            return (a + b + c) / 3;
-          });
-          /* 纵轴留一点余量（下界取 0.9×最小、上界取 1.05×最大），
-             否则当 15 天数值只差 10% 时会被拉满整格，看着像剧烈震荡 */
-          const rawMn = Math.min.apply(null, smoothV), rawMx = Math.max.apply(null, smoothV);
-          const smn = rawMn - (rawMx - rawMn) * 0.1;
-          const smx = rawMx + (rawMx - rawMn) * 0.05;
-          const xy = smoothV.map((v, i) => [
-            (i / (smoothV.length - 1) * W),
-            (smx === smn ? H / 2 : PADT + (H - PADT) - (v - smn) / (smx - smn) * (H - PADT - PADT))
-          ]);
-          /* Catmull-Rom → 三次贝塞尔，得到圆滑曲线（不是折线） */
-          let d2 = 'M' + xy[0][0].toFixed(2) + ',' + xy[0][1].toFixed(2);
-          for (let i = 0; i < xy.length - 1; i++){
-            const p0 = xy[i - 1] || xy[i];
-            const p1 = xy[i];
-            const p2 = xy[i + 1];
-            const p3 = xy[i + 2] || p2;
-            const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-            const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-            const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-            const c2y = p2[1] - (p3[1] - p1[1]) / 6;
-            d2 += ' C' + c1x.toFixed(2) + ',' + c1y.toFixed(2) +
-                  ' ' + c2x.toFixed(2) + ',' + c2y.toFixed(2) +
-                  ' ' + p2[0].toFixed(2) + ',' + p2[1].toFixed(2);
-          }
-          const area = d2 + ' L' + W + ',' + H + ' L0,' + H + ' Z';
-          spark = '<svg class="gd-spark" viewBox="0 0 100 ' + H + '" preserveAspectRatio="none">' +
-            '<path d="' + area + '" class="gd-spark-fill" stroke="none"/></svg>';
-        }
-        const isTrend = desc.indexOf('趋势') >= 0 && spark;
-        /* 可点开的格子：当前在线 / 史低价格 / 平均游戏时间 */
-        const tapKey = (desc.indexOf('在线') >= 0 && desc.indexOf('峰值') < 0) ? 'online'
+        const tapKey = (desc.indexOf('在线') >= 0 && desc.indexOf('峰值') < 0 && desc.indexOf('趋势') < 0) ? 'online'
                      : desc.indexOf('平均游戏时间') >= 0 ? 'playtime'
-                     : desc.indexOf('史低价格') >= 0 ? 'price' : '';
-        const arrow = tapKey ? '<i class="gd-ar">▸</i>' : '';
-        return '<div class="gd-stat' + (tapKey || isTrend ? ' tap' : '') + '"' +
-          (tapKey ? ' data-sheet="' + tapKey + '"' : (isTrend ? ' data-sheet="trend"' : '')) + '>' +
-          (isTrend ? spark : '<b>' + esc(val) + '</b>') +
-          '<span>' + esc(desc) + arrow + '</span>' +
+                     : desc.indexOf('史低价格') >= 0 ? 'price'
+                     : desc.indexOf('趋势') >= 0 ? 'trend' : '';
+        return { desc: desc, val: val, tapKey: tapKey };
+      });
+      const pick = re => items.find(it => re.test(it.desc));
+      const groups = [
+        { k: /当前在线/, s: /趋势/ },
+        { k: /好评率/, s: /峰值/ },
+        { k: /小黑盒玩家/, s: /销量/ },
+        { k: /平均游戏时间/, s: /史低/ }
+      ];
+      const used = {};
+      let html = '';
+      groups.forEach(gr => {
+        const it1 = pick(gr.k), it2 = pick(gr.s);
+        if (!it1 && !it2) return;
+        if (it1) used[items.indexOf(it1)] = 1;
+        if (it2) used[items.indexOf(it2)] = 1;
+        const head = it1 || it2;
+        const sub = (it1 && it2) ? it2 : null;
+        const sheet = (it1 && it1.tapKey) || (it2 && it2.tapKey) || '';
+        html += '<div class="gd-scard' + (sheet ? ' tap' : '') + '"' + (sheet ? ' data-sheet="' + sheet + '"' : '') + '>' +
+          '<div class="k">' + esc(head.desc) + '</div>' +
+          '<div class="v">' + esc(head.val || '—') + '</div>' +
+          (sub ? '<div class="s">' + esc(sub.desc) + (sub.val ? ' ' + esc(sub.val) : '') + (sub.tapKey ? '<i class="gd-ar">▸</i>' : '') + '</div>' : '') +
         '</div>';
-      }).join('');
+      });
+      items.forEach((it, i) => {
+        if (used[i]) return;
+        html += '<div class="gd-scard' + (it.tapKey ? ' tap' : '') + '"' + (it.tapKey ? ' data-sheet="' + it.tapKey + '"' : '') + '>' +
+          '<div class="k">' + esc(it.desc) + '</div><div class="v">' + esc(it.val || '—') + '</div></div>';
+      });
+      return html;
     })();
 
     /* 折扣剩余天数 */
@@ -9124,8 +9107,13 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             : '';
           if (!cover && !strip) return '';
           return '<div class="gd-cover-card">' +
+            '<div class="gd-hero-wrap">' +
             '<div class="gd-hero-media" id="gdHero">' +
               (cover ? '<img class="gd-cover" src="' + cover + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+            '</div>' +
+            '<div class="gd-hero-t"><b>' + esc(String(g.name || name || '')) + '</b>' +
+              (g.name_en ? '<span>' + esc(String(g.name_en)) + '</span>' : '') +
+            '</div>' +
             '</div>' +
             /* 徽章放在 hero 外面 —— 切视频时会重写 hero 的 innerHTML，放里面会被清掉 */
             '<span class="gd-hcount" id="gdHCount">1 / ' + Math.max(1, shots.length + (cover ? 1 : 0)) + '</span>' +
@@ -9156,7 +9144,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           '<button class="pd-btn" id="gdToPrice">全区价格/趋势 ▸</button>' +
         '</div>' +
 
-        /* ── 标题区：名称 / 英文名 / 评分块 ── */
+        /* ── 评分块 + 特性标签同一行（方案 X） ── */
+        '<div class="gd-raterow">' +
         '<div class="gd-titleblk">' +
           '<div class="gd-tl">' +
             '<h1>' + esc(String(g.name || name || '')) + '</h1>' +
@@ -9167,9 +9156,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               ? (scoreNum / 10000).toFixed(1).replace(/\.0$/, '') + '万人评分'
               : String(scoreNum || '') + '人评分') + '</span></div>' : '') +
         '</div>' +
-
-        /* ── 平台图标 + 特性（中文 / 人数 / 手柄 / Steam Deck） ── */
         '<div class="gd-platrow">' + plats + feats + '</div>' +
+        '</div>' +
 
         /* ── 分类标签 ── */
         (chips.length ? '<div class="gd-tagchips">' + chips.map(c =>
@@ -9192,6 +9180,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<button class="gd-more">展开全部</button></div>' : '') +
 
         /* ── 信息两列 ── */
+        '<div class="gd-sec-t gd-sec-t-info">详情</div>' +
         '<div class="gd-info2">' +
           (g.release_date ? '<div class="i2"><span>发布时间</span><b>' + esc(String(g.release_date)) + '</b></div>' : '') +
           (devName ? '<div class="i2"><span>开发商</span><b class="tap" data-sheet="dev" data-k="' + esc(devName) +
