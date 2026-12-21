@@ -21446,3 +21446,37 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 #userPanel .ug-num{ font-size:10px; color:var(--text-3); text-align:right; width:66px; flex:none; }
 #userPanel .ug-num b{ display:block; font-size:12px; color:var(--text-2); font-weight:700; }
 #userPanel .ug-end{ text-align:center; font-size:10.5px; color:var(--text-3); opacity:.8; padding:10px 0 2px; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V165 · 游戏 tab 调整：去掉标题行（游戏 N 款）→ 游戏数量做成统计卡；
+          统计卡去副标题；排序控件挪到筛选行同一行；分组标题对齐；环无 tooltip
+   ═══════════════════════════════════════════════════════════════ */
+#userPanel .ug-stats{
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 10px !important;
+}
+#userPanel .ug-st{ padding: 9px 11px !important; border-radius: 12px; }
+#userPanel .ug-st .v{ font-size: 15.5px !important; margin-top: 2px !important; }
+#userPanel .ug-st .v small{ font-size: 9.5px !important; margin-left: 2px; }
+#userPanel .ug-st .s{ display: none !important; }
+
+#userPanel .ug-filters{
+  display: flex !important; align-items: center !important; flex-wrap: wrap !important;
+  gap: 8px !important; margin-bottom: 10px !important;
+}
+#userPanel .ug-filters .ug-sortwrap{ margin-left: auto !important; }
+#userPanel .ug-filters .u-sort-btn{ height: 28px !important; font-size: 11.5px !important; }
+
+#userPanel .ug-ghead{
+  display: flex !important; align-items: baseline !important; gap: 6px !important;
+  padding: 9px 16px !important; line-height: 1.2 !important;
+}
+#userPanel .ug-ghead b{ margin-right: 0 !important; line-height: 1.2 !important; }
+#userPanel .ug-ghead span{ line-height: 1.2 !important; }
+
+@media (max-width: 700px){
+  #userPanel .ug-stats{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

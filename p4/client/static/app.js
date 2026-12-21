@@ -4280,8 +4280,12 @@ function uTabFx(hostEl, cntEl){
         const achPct = (g) => { const a = achOf(g); return (a && a.t) ? Math.round(a.a / a.t * 100) : null; };
 
         hostEl.innerHTML =
-          '<div class="ug-head">' +
-            '<div class="ug-title-wrap"><span class="ug-htitle">游戏</span><span class="ug-count" id="ugCount"></span></div>' +
+          '<div class="ug-stats" id="ugStats"></div>' +
+          '<div class="ug-filters" id="ugFilters">' +
+            '<button type="button" class="ug-chip on" data-ugf="all">全部 <small data-cnt="all"></small></button>' +
+            '<button type="button" class="ug-chip" data-ugf="recent">最近玩过 <small data-cnt="recent"></small></button>' +
+            '<button type="button" class="ug-chip" data-ugf="ach">有成就 <small data-cnt="ach"></small></button>' +
+            '<button type="button" class="ug-chip" data-ugf="clear">已通关 <small data-cnt="clear"></small></button>' +
             '<div class="u-sort-wrap ug-sortwrap">' +
               '<button type="button" class="u-sort-btn" id="ugSortBtn"><span>最近游玩</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>' +
               '<div class="u-sort-menu" id="ugSortMenu" hidden>' +
@@ -4291,13 +4295,6 @@ function uTabFx(hostEl, cntEl){
                 '<button type="button" class="u-sort-item" data-ugsort="name">名称</button>' +
               '</div>' +
             '</div>' +
-          '</div>' +
-          '<div class="ug-stats" id="ugStats"></div>' +
-          '<div class="ug-filters" id="ugFilters">' +
-            '<button type="button" class="ug-chip on" data-ugf="all">全部 <small data-cnt="all"></small></button>' +
-            '<button type="button" class="ug-chip" data-ugf="recent">最近玩过 <small data-cnt="recent"></small></button>' +
-            '<button type="button" class="ug-chip" data-ugf="ach">有成就 <small data-cnt="ach"></small></button>' +
-            '<button type="button" class="ug-chip" data-ugf="clear">已通关 <small data-cnt="clear"></small></button>' +
           '</div>' +
           '<div class="ug-group">' +
             '<div class="ug-ghead" id="ugGhead"><b>全部游戏</b><span>按最近运行排序</span></div>' +
@@ -4370,13 +4367,12 @@ function uTabFx(hostEl, cntEl){
             if (a && a.t){ aA += a.a; aT += a.t; if (a.a > 0) achCount++; if (a.a >= a.t) clearCount++; }
             if ((Number(g.playtime_2weeks_seconds) || 0) > 0) recentCount++;
           });
-          const cntEl = qs('#ugCount');
-          if (cntEl) cntEl.textContent = (total || gAll.length) + ' 款' + (gAll.length ? ' · 共 ' + fmtHrs(sumSec) : '');
           const st = qs('#ugStats');
           if (st) st.innerHTML =
-            '<div class="ug-st"><div class="k">最近两周</div><div class="v">' + esc(twoSec ? fmtHrs(twoSec) : '0 小时') + '</div><div class="s">' + playing + ' 款游戏在玩</div></div>' +
-            '<div class="ug-st"><div class="k">总游玩时长</div><div class="v">' + esc(fmtHrs(sumSec)) + '</div><div class="s">' + (gAll.length ? '平均每款 ' + esc(fmtHrs(sumSec / gAll.length)) : '—') + '</div></div>' +
-            '<div class="ug-st"><div class="k">成就进度</div><div class="v">' + aA + '<small>个已解锁</small></div><div class="s">平均完成度 ' + (aT ? Math.round(aA / aT * 100) : 0) + '%</div></div>';
+            '<div class="ug-st"><div class="k">最近两周</div><div class="v">' + esc(twoSec ? fmtHrs(twoSec) : '0 小时') + '</div></div>' +
+            '<div class="ug-st"><div class="k">总游玩时长</div><div class="v">' + esc(fmtHrs(sumSec)) + '</div></div>' +
+            '<div class="ug-st"><div class="k">游戏数量</div><div class="v">' + (total || gAll.length) + '<small>款</small></div></div>' +
+            '<div class="ug-st"><div class="k">成就进度</div><div class="v">' + aA + '<small>个已解锁</small></div></div>';
           const setCnt = (k, n) => { const el = qs('[data-cnt="' + k + '"]'); if (el) el.textContent = String(n); };
           setCnt('all', gAll.length); setCnt('recent', recentCount); setCnt('ach', achCount); setCnt('clear', clearCount);
           const gh = qs('#ugGhead');
@@ -8505,9 +8501,6 @@ function achPaint(el, appid, uid, res){
     el.style.setProperty('--rc', pct == null || pct <= 0 ? '#c9d3e0' : (pct >= 66 ? '#e5a23c' : (pct >= 40 ? '#2f86ff' : '#39a56a')));
     const sp = el.querySelector('span'); if (sp) sp.textContent = pct == null ? '—' : pct + '%';
     const nb = card.querySelector('.ug-num b'); if (nb) nb.textContent = (res && res.t) ? (res.a + '/' + res.t) : '—';
-    const lb = card.querySelector('.ug-last');
-    if (lb && res && res.lu){ try { lb.innerHTML = '<i></i>' + esc(ugAgoTxt(res.lu)); } catch(e){} }
-    el.title = (res && res.t) ? ('成就进度 ' + res.a + ' / ' + res.t + '（' + pct + '%）') : '';
     try { if (window.__ugRefresh) window.__ugRefresh(); } catch(e){}
     return;
   }
