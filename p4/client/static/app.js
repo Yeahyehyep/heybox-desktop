@@ -10625,7 +10625,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                 '<span class="gse-mtx"><b>' + esc(String(a.name || '')) + '</b><i>' + (isRareA(a) ? '稀有' : '普通') + ' · 已解锁</i></span>' +
               '</div>').join('') + '</div>' : '') +
             (groups.length ? '<div class="gse-achfoot"><button type="button" class="gse-more" id="gdAchAll">展开全部成就</button></div>' : '') +
-            (groups.length ? '<div class="gse-allach" id="gdAllAch">' +
+            (groups.length ? '<div class="gse-allach" id="gdAllAch"><div class="acx-in">' +
               '<div class="acx-head"><div class="t">全部成就</div><div class="s">已获得 ' + gotN + ' / ' + allN + '</div>' +
                 '<button type="button" class="acx-close" id="gdAchClose">收起</button></div>' +
               ((r.total && allN < r.total) ? '<div class="acx-note">仅加载到 ' + allN + ' / ' + r.total + ' 条成就明细（明细接口没返回全部）<button type="button" class="acx-retry" id="gdAchRetry">重试</button></div>' : '') +
@@ -10653,7 +10653,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                     '</button>';
                   }).join('') + '</div></div>';
               }).join('') +
-            '</div>' : '') +
+            '</div></div>' : '') +
             '<div class="acx-tip" id="acxTip" hidden></div>' +
           '</div>');
         }
@@ -10670,7 +10670,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           bits.push('<div class="gse-secT">Steam 好友相关</div>' +
             '<div class="gse-card gse-frcard">' +
             '<div class="gse-subcnt">拥有这款游戏 <span class="gse-chip">' + ownedN + ' 人</span></div>' +
-            '<div class="gse-avs">' + avsOf(fr.owned_list) + (extra > 0 ? '<span class="gse-avmore">+' + extra + ' 位好友</span>' : '') + '</div>' +
+            '<div class="gse-avs">' + avsOf(fr.owned_list) + (extra > 0 ? '<span class="gse-avmore">等 ' + extra + ' 位好友</span>' : '') + '</div>' +
             fbars.map(b => {
               const h = Number(b.hour) || 0;
               const w = Math.max(1.5, Math.round(h / maxH * 1000) / 10);
@@ -10725,21 +10725,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const achWrap = box.querySelector('#gdAllAch');
         const setAchOpen = (v) => {
           if (!achWrap) return;
-          achWrap.style.maxHeight = '';
-          clearTimeout(achWrap.__at);
-          if (v){
-            achWrap.classList.remove('closing');
-            achWrap.classList.add('open');
-            if (achCard) achCard.classList.add('open');
-          } else {
-            if (!achWrap.classList.contains('open')) { if (achCard) achCard.classList.remove('open'); return; }
-            achWrap.classList.add('closing');
-            if (achCard) achCard.classList.remove('open');
-            achWrap.__at = setTimeout(() => {
-              achWrap.classList.remove('open');
-              achWrap.classList.remove('closing');
-            }, 210);
-          }
+          achWrap.classList.toggle('open', !!v);
+          if (achCard) achCard.classList.toggle('open', !!v);
         };
         if (achBtn && achWrap) achBtn.onclick = () => setAchOpen(!achWrap.classList.contains('open'));
         if (achClose && achWrap) achClose.onclick = () => setAchOpen(false);

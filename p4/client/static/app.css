@@ -21968,3 +21968,52 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   from{ opacity: 1; transform: none; }
   to{ opacity: 0; transform: translateY(-6px); }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V183 · 展开「全部成就」高度平滑过渡：用 grid-template-rows 0fr→1fr
+          （display 切换会瞬间变高 → 用户感觉「卡一下」；不用 JS 逐帧测高度）
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats .gse-allach{
+  display: grid !important;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: 1px solid transparent !important;
+  transition: grid-template-rows .32s cubic-bezier(.22,1,.36,1),
+              opacity .24s ease, margin-top .3s ease, padding-top .3s ease, border-color .3s ease;
+  animation: none !important;
+}
+#gdStats .gse-allach.open{
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 10px !important;
+  padding-top: 12px !important;
+  border-top-color: var(--line-soft) !important;
+  animation: none !important;
+}
+#gdStats .gse-allach > .acx-in{
+  min-height: 0;
+  overflow: hidden;
+}
+#gdStats .gse-allach.closing{ animation: none !important; }
+
+
+/* V183b · .open 时也保持 display:grid（V181 的 display:block 会覆盖掉 grid 行高过渡 → 高度瞬跳） */
+#gdStats .gse-allach.open{ display: grid !important; }
+#gdStats .gse-allach{ align-content: start; }
+
+
+/* V183c · 关键：V181 那条 transition:none !important 压过了行高过渡 → 这里加 !important 覆盖 */
+#gdStats .gse-allach{
+  transition: grid-template-rows .32s cubic-bezier(.22,1,.36,1),
+              opacity .24s ease,
+              margin-top .3s ease,
+              padding-top .3s ease,
+              padding-bottom .3s ease,
+              border-color .3s ease !important;
+  padding-bottom: 0 !important;
+}
+#gdStats .gse-allach.open{ padding-bottom: 14px !important; }
