@@ -9355,7 +9355,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         sheet.innerHTML =
           '<div class="gd-sheet-back"></div>' +
           '<div class="gd-sheet-body"><div class="gd-sheet-bar">' +
-            '<span class="t"></span><button class="x" title="关闭">×</button>' +
+            '<span class="t"></span><button class="x" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>' +
           '</div><div class="gd-sheet-cnt"></div></div>';
         host.appendChild(sheet);
         sheet.querySelector('.gd-sheet-back').onclick = () => closeSheet();
@@ -9779,12 +9779,22 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       const regionName = x => x.region || REGION_CN[String(x.cc || '').toUpperCase()] ||
         String(x.cc || '区服').toUpperCase();
 
+      /* V209 · 版本选择：切换版本时带 package_id 重新拉价格 */
+      let pricePkg = '';
+      const CUR_SYM = { CNY:'¥', USD:'$', EUR:'€', GBP:'£', JPY:'JP¥', KRW:'₩', UAH:'₴', INR:'₹', BRL:'R$', RUB:'₽', TRY:'₺',
+        PLN:'zł', CAD:'CA$', AUD:'A$', HKD:'HK$', TWD:'NT$', THB:'฿', VND:'₫', SGD:'S$', MXN:'MX$', ARS:'AR$', CLP:'CL$',
+        COP:'COL$', PEN:'S/', IDR:'Rp', MYR:'RM', PHP:'₱', NZD:'NZ$', NOK:'kr', SEK:'kr', CHF:'CHF ', ZAR:'R',
+        CZK:'Kč', HUF:'Ft', RON:'lei', BGN:'лв', ILS:'₪', KZT:'₸' };
+      const curSym = code => { const k = String(code || '').toUpperCase(); return CUR_SYM[k] || (k ? k + ' ' : '¥'); };
       const showPrice = async () => {
         openSheet('全区价格/趋势');
         sheet.classList.add('pr-light');   /* V207 · 方案 P2-A：浅色 iOS 分组风格 */
         const aid = String(g.steam_appid || g.appid || appid);
         let base;
-        try{ base = await get('/api/prices?appid=' + encodeURIComponent(aid), 20000); } catch (e){ base = null; }
+        try{
+          base = await get('/api/prices?appid=' + encodeURIComponent(aid) +
+            (pricePkg ? '&package_id=' + encodeURIComponent(pricePkg) : ''), 20000);
+        } catch (e){ base = null; }
         if (!base || base.status !== 'ok') return fail('没有价格数据');
         const regs = arr(base.regions), vers = arr(base.versions);
         if (!regs.length){
@@ -9814,7 +9824,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           const k = String(cc || 'cn').toLowerCase();
           if (histCache[k]) return histCache[k];
           let d2 = null;
-          try{ d2 = await get('/api/prices?_=h&cc=' + encodeURIComponent(k) + '&appid=' + encodeURIComponent(aid), 20000); }
+          try{
+            d2 = await get('/api/prices?_=h&cc=' + encodeURIComponent(k) + '&appid=' + encodeURIComponent(aid) +
+              (pricePkg ? '&package_id=' + encodeURIComponent(pricePkg) : ''), 20000);
+          }
           catch (e){ d2 = null; }
           histCache[k] = (d2 && d2.status === 'ok') ? d2 : { history: [], lowest: {} };
           return histCache[k];
@@ -9893,8 +9906,14 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           });
           const spanTxt = range === '6' ? '半年内史低 ' : range === '12' ? '一年内史低 ' : '累计史低 ';
           host.querySelector('.pr-foot').innerHTML =
-            '<em>史低价格 ' + esc(cur) + esc(fmtN(mn)) + '</em>' +
+            '<em>史低价格 ' + esc(cur) + ' ' + esc(fmtN(mn)) + '</em>' +
             '<span>' + spanTxt + lows + ' 次</span>';
+          /* V209 · 史低标签：当前价 == 所选区间人民币最低时显示（跟随 6个月/12个月/全部 切换） */
+          const _mnR = Math.min.apply(null, pts.map(x => Number(x.rmb) || Number(x.p) || 0));
+          const _tw = host.closest ? host.closest('.pr-trend') : null;
+          const _cny = Number(_tw && _tw.dataset.curcny) || 0;
+          const _tag = _tw ? _tw.querySelector('.pr-lowtag') : null;
+          if (_tag) _tag.style.display = (_cny > 0 && _mnR > 0 && Math.abs(_cny - _mnR) < 0.02) ? '' : 'none';
 
           /* hover：十字线 + 提示框（日期 / 价格 / 折扣 / 本地价） */
           const svg = box.querySelector('.pr-svg');
@@ -9913,7 +9932,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             const ds = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') +
                        '-' + String(dt.getDate()).padStart(2, '0');
             tip.innerHTML = '<div class="d">' + ds + '</div>' +
-              '<div class="p">¥' + esc(String(best.p)) +
+              '<div class="p">' + esc(curSym(cur)) + esc(String(best.p)) +
                 (best.d ? '<i>-' + best.d + '%</i>' : '') + '</div>' +
               '<div class="c">' + esc(cur) + ' ' + esc(String(best.p)) + '</div>';
             tip.hidden = false;
@@ -9980,14 +9999,19 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           wrap.innerHTML = '<div class="pr-empty">加载中…</div>';
           const d2 = await loadHist(cc);
           const _rg0 = regs.find(x => String(x.rcc || '').toLowerCase() === String(cc || '').toLowerCase()) || regs[0] || {};
-          const _low0 = isLowest(_rg0);
+          /* V209 · 史低判断：现价 == 历史区间最低（按人民币 rmb 比较；上游 low_price/lowest 字段常为空） */
+          const _hist0 = arr(d2.history);
+          const _mn0 = _hist0.length ? Math.min.apply(null, _hist0.map(x => Number(x.rmb) || Number(x.p) || 0)) : 0;
+          const _cur0 = Number(String(_rg0.current || '').replace(/[^\d.]/g, '')) || 0;
+          const _low0 = _cur0 > 0 && _mn0 > 0 && Math.abs(_cur0 - _mn0) < 0.02;
+          wrap.dataset.curcny = String(_rg0.current || '');
           wrap.innerHTML =
             '<div class="pr-trend-top"><span class="pr-bigwrap"><b class="pr-big">' +
                 (_rg0.current ? '¥' + esc(String(_rg0.current)) : '—') + '</b>' +
-                (_low0 ? '<em class="pr-lowtag">史低</em>' : '') +
+                '<em class="pr-lowtag" style="display:' + (_low0 ? '' : 'none') + '">史低</em>' +
                 (_rg0.disc ? '<em class="pr-offtxt">-' + esc(String(_rg0.disc)) + '%</em>' : '') +
               '</span>' +
-              '<div class="pr-seg">' +
+              '<div class="pr-seg"><span class="pr-seg-thumb"></span>' +
                 '<button data-r="6">6个月</button>' +
                 '<button data-r="12" class="on">12个月</button>' +
                 '<button data-r="all">全部</button>' +
@@ -9995,11 +10019,20 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<div class="pr-body">' + chartHtml() + '</div>';
           paintChart(wrap.querySelector('.pr-body'), d2, '12');
           const seg = wrap.querySelector('.pr-seg');
+          const segMove = () => {
+            const th = seg.querySelector('.pr-seg-thumb');
+            const b2 = seg.querySelector('button.on');
+            if (!th || !b2) return;
+            th.style.width = b2.offsetWidth + 'px';
+            th.style.transform = 'translateX(' + b2.offsetLeft + 'px)';
+          };
+          segMove();
           seg.onclick = (ev) => {
             const b = ev.target.closest('button');
             if (!b) return;
             ev.stopPropagation();
             seg.querySelectorAll('button').forEach(x2 => x2.classList.toggle('on', x2 === b));
+            segMove();
             const body = wrap.querySelector('.pr-body');
             body.innerHTML = chartHtml();
             paintChart(body, d2, b.dataset.r);
@@ -10037,9 +10070,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               ev.stopPropagation();
               vm.hidden = true;
               const v = vers[Number(it.dataset.i)] || {};
-              vb.textContent = String(v.desc || '') + ' ▾';
-              vm.querySelectorAll('.it').forEach(x2 => x2.classList.toggle('on', x2 === it));
-              if (!v.on) toast('该版本暂无分区价格数据，先展示标准版');
+              if (v.on) return;   /* 当前版本 */
+              pricePkg = String(v.key == null ? '' : v.key);
+              showPrice();        /* V209 · 带 package_id 重新拉取价格/历史 */
             };
           });
         }

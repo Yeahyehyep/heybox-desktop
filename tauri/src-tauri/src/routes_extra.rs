@@ -710,9 +710,14 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
         "/api/prices" => {
             let c = st.client();
             let aid = g(q, "appid", "");
-            let gp = api(&c, "/game/get_game_global_prices/v3", &[("appid".into(), aid.clone()), ("offset".into(), "0".into()), ("limit".into(), "60".into())], 900, "GET").await;
+            let pk = g(q, "package_id", "");
+            let mut gp_q: Vec<(String, String)> = vec![("appid".into(), aid.clone()), ("offset".into(), "0".into()), ("limit".into(), "60".into())];
+            if !pk.is_empty() { gp_q.push(("package_id".into(), pk.clone())); }
+            let gp = api(&c, "/game/get_game_global_prices/v3", &gp_q, 900, "GET").await;
             let cc = g(q, "cc", "cn").to_lowercase();
-            let hp = api(&c, "/game/get_game_prices/history/v2", &[("appid".into(), aid), ("offset".into(), "0".into()), ("limit".into(), "200".into()), ("cc".into(), cc.clone())], 900, "GET").await;
+            let mut hp_q: Vec<(String, String)> = vec![("appid".into(), aid), ("offset".into(), "0".into()), ("limit".into(), "200".into()), ("cc".into(), cc.clone())];
+            if !pk.is_empty() { hp_q.push(("package_id".into(), pk)); }
+            let hp = api(&c, "/game/get_game_prices/history/v2", &hp_q, 900, "GET").await;
             let gpr = gp.get("result").cloned().unwrap_or(json!({}));
             let hpr = hp.get("result").cloned().unwrap_or(json!({}));
             let regs: Vec<Value> = v_arr(gpr.get("prices").unwrap_or(&Value::Null)).iter().map(|x| json!({

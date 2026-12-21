@@ -2045,11 +2045,16 @@ def handle_api(c, route, q):
 
     if route == "/api/prices":
         # 全区价格 / 价格趋势（点「全区价格/趋势」时用）
-        gp = api(c, "/game/get_game_global_prices/v3",
-                 {"appid": g("appid"), "offset": "0", "limit": "60"}, 900).get("result") or {}
+        pk = g("package_id", "")
+        gp_q = {"appid": g("appid"), "offset": "0", "limit": "60"}
+        if pk:
+            gp_q["package_id"] = pk
+        gp = api(c, "/game/get_game_global_prices/v3", gp_q, 900).get("result") or {}
         cc = (g("cc", "cn") or "cn").lower()
-        hp = api(c, "/game/get_game_prices/history/v2",
-                 {"appid": g("appid"), "offset": "0", "limit": "200", "cc": cc}, 900).get("result") or {}
+        hp_q = {"appid": g("appid"), "offset": "0", "limit": "200", "cc": cc}
+        if pk:
+            hp_q["package_id"] = pk
+        hp = api(c, "/game/get_game_prices/history/v2", hp_q, 900).get("result") or {}
         regs = []
         for x in (gp.get("prices") or []):
             regs.append({
