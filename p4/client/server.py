@@ -1452,7 +1452,115 @@ def handle_api(c, route, q):
             _cache[key] = (time.time(), res)
         return res
 
-    # ── 抓包新接口（app_cookie 那一批） ─────────────────────────
+    if route == "/api/steamachuser":
+        # 用户×成就解锁数据：Steam 社区成就页（valve-ssr-data）带全量 schema + 全局完成率，
+        # 同一页 query state 的 \"achievements\":{ internal_key: {unlocked, unlock_time} } 就是该用户解锁表
+        aid = g("appid")
+        sid = g("steamid")
+        if not aid or not sid:
+            return {"status": "error", "msg": "缺少 appid / steamid"}
+        key = "steamachuser:%s:%s" % (aid, sid)
+        cv = _cache.get(key)
+        if cv and time.time() - cv[0] < 3600:
+            return cv[1]
+        u = ("https://steamcommunity.com/profiles/" + urllib.parse.quote(str(sid)) +
+             "/stats/" + urllib.parse.quote(str(aid)) + "/achievements/?l=schinese")
+        items = []
+        try:
+            req = urllib.request.Request(u, headers={
+                "User-Agent": "Mozilla/5.0", "Accept-Language": "zh-CN,zh"})
+            raw = urllib.request.urlopen(req, timeout=20).read()
+            if raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            html = raw.decode("utf-8", "ignore")
+            unlocked = {}
+            um = '\\"achievements\\":{'
+            i = html.find(um)
+            if i >= 0:
+                st = i + len(um) - 1
+                depth, jj = 0, st
+                while jj < len(html):
+                    ch = html[jj]
+                    if ch == '{':
+                        depth += 1
+                    elif ch == '}':
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    jj += 1
+                try:
+                    obj = json.loads(html[st:jj + 1].replace('\\"', '"').replace('\\\\', '\\'))
+                    for k, v in obj.items():
+                        unlocked[str(k)] = (bool(v.get("unlocked")), int(v.get("unlock_time") or 0))
+                except Exception:
+                    pass
+            m = re.search(r'id="valve-ssr-data"[^>]*>(.*?)</script>', html, re.S)
+            if m:
+                blob = m.group(1)
+                marker = '\\"achievements\\":['
+                i = blob.find(marker)
+                if i >= 0:
+                    st = i + len(marker) - 1
+                    depth, esc, jj = 0, False, st
+                    while jj < len(blob):
+                        ch = blob[jj]
+                        if esc:
+                            esc = False
+                        elif ch == "\\":
+                            esc = True
+                        elif ch == "[":
+                            depth += 1
+                        elif ch == "]":
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        jj += 1
+                    arr = json.loads(blob[st:jj + 1].replace('\\"', '"').replace("\\\\", "\\"))
+                    base = "https://shared.akamai.steamstatic.com/community_assets/images/apps/" + str(aid) + "/"
+
+                    def _u(x):
+                        x = x or ""
+                        if not x:
+                            return ""
+                        return x if x.startswith("http") else base + x
+
+                    pcts = {}
+                    try:
+                        gu = ("https://api.steampowered.com/ISteamUserStats/"
+                              "GetGlobalAchievementPercentagesForApp/v2/?gameid=" +
+                              urllib.parse.quote(str(aid)))
+                        gd = json.loads(urllib.request.urlopen(
+                            urllib.request.Request(gu, headers={"User-Agent": "Mozilla/5.0"}),
+                            timeout=12).read().decode("utf-8", "ignore"))
+                        for x in (((gd.get("achievementpercentages") or {}).get("achievements")) or []):
+                            try:
+                                pcts[x.get("name")] = float(x.get("percent") or 0)
+                            except Exception:
+                                pass
+                    except Exception:
+                        pcts = {}
+                    for a in arr:
+                        ik = str(a.get("internal_key") or "")
+                        g0, t0 = unlocked.get(ik, (False, 0))
+                        items.append({
+                            "name": a.get("name") or a.get("api_name") or "",
+                            "api": a.get("api_name") or "",
+                            "desc": a.get("description") or "",
+                            "icon": _u(a.get("icon_achieved")),
+                            "icon_off": _u(a.get("icon_unachieved")),
+                            "hidden": 1 if a.get("hidden") else 0,
+                            "percent": pcts.get(a.get("api_name"), -1),
+                            "got": 1 if g0 else 0,
+                            "time": t0,
+                        })
+        except Exception:
+            items = []
+        res = {"status": "ok", "count": len(items), "list": items}
+        if items:
+            _cache[key] = (time.time(), res)
+        return res
+
+# ── 抓包新接口（app_cookie 那一批） ─────────────────────────
     if route == "/api/gamertt":
         # 联机延迟：在线模式 / 各区 RTT / 你的出口位置
         d = api(c, "/proxy/game_rtt_info/", {"appid": g("appid")}, 300)

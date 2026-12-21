@@ -21894,3 +21894,65 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 }
 /* 筛选切换入场 */
 #gdStats .acx-item .acx-ic{ will-change: transform, opacity; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V181 · ①普通成就 = 银边流光动画（旋转 conic，银色高光）
+          ②去掉金色流光图例 / 星星图标（JS 已删）
+          ③展开卡顿修复：放弃 max-height 逐帧重排，改 display 切换 + 淡入上滑
+   ═══════════════════════════════════════════════════════════════ */
+
+/* 展开：display 切换 + 轻量动画（不再逐帧改 max-height 触发整页 reflow） */
+#gdStats .gse-allach{
+  display: none !important;
+  max-height: none !important;
+  opacity: 1 !important;
+  overflow: visible !important;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+  transition: none !important;
+}
+#gdStats .gse-allach.open{
+  display: block !important;
+  margin-top: 10px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid var(--line-soft) !important;
+  animation: acxOpen .26s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes acxOpen{
+  from{ opacity: 0; transform: translateY(-6px); }
+  to{ opacity: 1; transform: none; }
+}
+
+/* 普通成就：银色流光边框（旋转） */
+#gdStats .acx-item.silver::before,
+#gdStats .gse-mini.silver::before{
+  content: '';
+  position: absolute; inset: 0; border-radius: 12px; padding: 2px;
+  background: conic-gradient(from var(--acx-ang),
+    rgba(205,216,232,0) 0deg,
+    rgba(214,224,240,.28) 30deg,
+    #d7e1ef 70deg,
+    #ffffff 95deg,
+    #d7e1ef 120deg,
+    rgba(214,224,240,.28) 160deg,
+    rgba(205,216,232,0) 200deg,
+    rgba(205,216,232,0) 360deg) !important;
+  background-size: 100% 100% !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: acxSpin 2.8s linear infinite !important;
+  pointer-events: none; z-index: 2;
+}
+#gdStats .acx-item.silver{
+  border-color: rgba(200,214,235,.75) !important;
+  box-shadow: 0 0 10px -3px rgba(190,210,240,.55);
+}
+#gdStats .gse-mini.silver{
+  position: relative; overflow: hidden;
+  border-color: rgba(200,214,235,.75) !important;
+}
+#gdStats .acx-item.silver:not(.got){ opacity: .72 !important; }

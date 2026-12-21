@@ -10486,21 +10486,41 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const who = r.is_me ? '我' : (r.nickname || 'TA');
 
         let fullAch = arr(al && al.list);
-        /* V180 · 明细不全（ach_list 失败或只回了部分）时，用 /api/gameachall（Steam 全量 + 全局完成率）补齐；
-           解锁状态按名字从 ach_list 里对 */
+        /* V181 · 明细不全（ach_list 失败或只回了部分）时：
+           ① /api/steamachuser —— Steam 社区成就页：全量 schema + 全局完成率 + 该用户解锁表（internal_key → unlocked/unlock_time）
+           ② 不行再退 /api/gameachall —— 全量 + 全局完成率，但没有用户解锁状态（按名字从 ach_list / 抽样对） */
         if (r.total && fullAch.length < r.total){
           try{
-            const ach2 = await get('/api/gameachall?appid=' + encodeURIComponent(appIdStr) +
-              (r.steamid ? '&steamid=' + encodeURIComponent(r.steamid) : ''), 15000);
+            const ach2 = await get('/api/steamachuser?appid=' + encodeURIComponent(appIdStr) +
+              (r.steamid ? '&steamid=' + encodeURIComponent(r.steamid) : ''), 18000);
             const l2 = arr(ach2 && ach2.list);
             if (l2.length > fullAch.length){
               const gotSet = {};
               fullAch.forEach(x => { if (x.got) gotSet[String(x.name || '')] = 1; });
-              /* ach_list 完全失败时，解锁状态从 gamestats 的抽样 ach_groups 里按名字补 */
               if (!fullAch.length){
                 arr(r.ach_groups).forEach(g => arr(g.list).forEach(a => { if (a.got) gotSet[String(a.name || '')] = 1; }));
               }
               fullAch = l2.map(x => ({
+                name: x.name || '', desc: x.desc || '', icon: x.icon || x.icon_off || '',
+                got: (x.got != null ? (Number(x.got) ? 1 : 0) : (gotSet[String(x.name || '')] ? 1 : 0)),
+                percent: (x.percent != null ? Number(x.percent) : -1),
+                hidden: x.hidden, time: x.time
+              }));
+            }
+          }catch(e){}
+        }
+        if (r.total && fullAch.length < r.total){
+          try{
+            const ach3 = await get('/api/gameachall?appid=' + encodeURIComponent(appIdStr) +
+              (r.steamid ? '&steamid=' + encodeURIComponent(r.steamid) : ''), 15000);
+            const l3 = arr(ach3 && ach3.list);
+            if (l3.length > fullAch.length){
+              const gotSet = {};
+              fullAch.forEach(x => { if (x.got) gotSet[String(x.name || '')] = 1; });
+              if (!fullAch.length){
+                arr(r.ach_groups).forEach(g => arr(g.list).forEach(a => { if (a.got) gotSet[String(a.name || '')] = 1; }));
+              }
+              fullAch = l3.map(x => ({
                 name: x.name || '', desc: x.desc || '', icon: x.icon || x.icon_off || '',
                 got: gotSet[String(x.name || '')] ? 1 : 0,
                 percent: (x.percent != null ? Number(x.percent) : -1),
@@ -10509,6 +10529,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             }
           }catch(e){}
         }
+
         const groups = [];
         if (fullAch.length){
           const rare = fullAch.filter(a => a.percent >= 0 && a.percent < 10);
@@ -10578,7 +10599,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               '</div>' +
             '</div>' +
             (recent.length ? '<div class="gse-minis">' + recent.map(a =>
-              '<div class="gse-mini' + (isRareA(a) ? ' rare' : '') + '">' +
+              '<div class="gse-mini ' + (isRareA(a) ? 'rare' : 'silver') + '">' +
                 '<span class="gse-mic">' + (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<i></i>') + '</span>' +
                 '<span class="gse-mtx"><b>' + esc(String(a.name || '')) + '</b><i>' + (isRareA(a) ? '稀有' : '普通') + ' · 已解锁</i></span>' +
               '</div>').join('') + '</div>' : '') +
@@ -10591,7 +10612,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                 '<button type="button" class="acx-tab on" data-af="all">全部 ' + allN + '</button>' +
                 '<button type="button" class="acx-tab" data-af="got">已获得 ' + gotN + '</button>' +
                 '<button type="button" class="acx-tab" data-af="locked">未获得 ' + (allN - gotN) + '</button>' +
-                (hasRare ? '<button type="button" class="acx-tab" data-af="rare">✦ 稀有 ' + rareAll + '</button>' : '') +
+                (hasRare ? '<button type="button" class="acx-tab" data-af="rare">稀有 ' + rareAll + '</button>' : '') +
               '</div>' +
               groups.map((g, gi) => {
                 const gl = arr(g.list);
@@ -10600,18 +10621,17 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                 const mr = String(g.rarity || '').match(/(\d+)\s*[~～-]\s*(\d+)/);
                 const isRareG = !!mr && Number(mr[1]) === 0;
                 return '<div class="acx-group' + (isRareG ? ' rare' : '') + '">' +
-                  '<div class="acx-gh"><span class="t">' + (isRareG ? '✦ 稀有成就 · ' : '') + esc(lab) + '</span><span class="n">' + g.achieved + ' / ' + g.total + '</span></div>' +
+                  '<div class="acx-gh"><span class="t">' + (isRareG ? '稀有成就 · ' : '') + esc(lab) + '</span><span class="n">' + g.achieved + ' / ' + g.total + '</span></div>' +
                   '<div class="acx-grid">' + gl.map(a => {
                     const rare = isRareA(a);
-                    return '<button type="button" class="acx-item' + (a.got ? ' got' : '') + (rare ? ' shine' : '') + '"' +
+                    return '<button type="button" class="acx-item' + (a.got ? ' got' : '') + (rare ? ' shine' : ' silver') + '"' +
                       ' data-got="' + (a.got ? 1 : 0) + '" data-rare="' + (rare ? 1 : 0) + '"' +
                       ' data-nm="' + esc(String(a.name || '')) + '" data-ds="' + esc(String(a.desc || '')) + '"' +
                       ' data-pc="' + (a.percent != null && a.percent !== '' ? esc(String(a.percent)) + '%' : '') + '">' +
-                      '<span class="acx-ic">' + (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') + '</span>' +
+                      '<span class="acx-ic">' + (a.icon ? '<img src="' + imgU(a.icon) + '" decoding="async" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') + '</span>' +
                     '</button>';
                   }).join('') + '</div></div>';
               }).join('') +
-              (hasRare ? '<div class="acx-legend"><i></i>金色流光边框 = 稀有成就（完成率 0~10%）</div>' : '') +
             '</div>' : '') +
             '<div class="acx-tip" id="acxTip" hidden></div>' +
           '</div>');
@@ -10684,21 +10704,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const achWrap = box.querySelector('#gdAllAch');
         const setAchOpen = (v) => {
           if (!achWrap) return;
+          achWrap.style.maxHeight = '';
+          achWrap.classList.toggle('open', !!v);
           if (achCard) achCard.classList.toggle('open', !!v);
-          clearTimeout(achWrap.__tm);
-          if (v){
-            achWrap.classList.add('open');
-            achWrap.style.maxHeight = '0px';
-            void achWrap.offsetHeight;
-            achWrap.style.maxHeight = achWrap.scrollHeight + 'px';
-            achWrap.__tm = setTimeout(() => { if (achWrap.classList.contains('open')) achWrap.style.maxHeight = 'none'; }, 440);
-          } else {
-            achWrap.style.maxHeight = achWrap.scrollHeight + 'px';
-            void achWrap.offsetHeight;
-            achWrap.classList.remove('open');
-            achWrap.style.maxHeight = '0px';
-            achWrap.__tm = setTimeout(() => { if (!achWrap.classList.contains('open')) achWrap.style.maxHeight = '0px'; }, 440);
-          }
         };
         if (achBtn && achWrap) achBtn.onclick = () => setAchOpen(!achWrap.classList.contains('open'));
         if (achClose && achWrap) achClose.onclick = () => setAchOpen(false);

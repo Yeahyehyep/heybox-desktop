@@ -412,6 +412,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
         "/api/gamestats" => return Some(gamestats(st, q).await),
         "/api/gameextra" => return Some(gameextra(st, q).await),
         "/api/gameachall" => return Some(gameachall(st, q).await),
+    "/api/steamachuser" => return Some(steamachuser(st, q).await),
         "/api/gameachlist" => return Some(gameachlist(st, q).await),
         "/api/gameach" => return Some(gameach(st, q).await),
         "/api/gamedlc" => return Some(gamedlc(st, q).await),
@@ -671,6 +672,95 @@ async fn gameachall(st: &AppState, q: &HashMap<String, String>) -> Value {
                         "icon_off": u2(&v_str(a, "icon_unachieved")),
                         "hidden": if a.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false) { 1 } else { 0 },
                         "percent": pcts.get(&api_name).copied().unwrap_or(-1.0),
+                    }));
+                }
+            }
+        }
+    }
+    json!({"status": "ok", "count": items.len(), "list": items})
+}
+
+async fn steamachuser(st: &AppState, q: &HashMap<String, String>) -> Value {
+    let aid = g(q, "appid", "");
+    if aid.is_empty() { return json!({"status": "error", "msg": "缺少 appid"}); }
+    let sid = g(q, "steamid", "");
+    if sid.is_empty() { return json!({"status": "error", "msg": "缺少 steamid"}); }
+    let u = format!("https://steamcommunity.com/profiles/{}/stats/{}/achievements/?l=schinese", sid, aid);
+    let html = match steam_text(&st.http, &u, true).await { Some(h) => h, None => String::new() };
+    /* ① 用户解锁表：\"achievements\":{ "256": { "internal_key":256, "unlocked":true, "unlock_time":... } } */
+    let mut unlocked: HashMap<String, (bool, i64)> = HashMap::new();
+    let umk = "\\\"achievements\\\":{";
+    if let Some(i) = html.find(umk) {
+        let start = i + umk.len() - 1;
+        let bytes = html.as_bytes();
+        let mut depth = 0i32; let mut esc = false; let mut j = start;
+        while j < bytes.len() {
+            let ch = bytes[j] as char;
+            if esc { esc = false; }
+            else if ch == '\\' { esc = true; }
+            else if ch == '{' { depth += 1; }
+            else if ch == '}' { depth -= 1; if depth == 0 { break; } }
+            j += 1;
+        }
+        if j < bytes.len() {
+            let raw = html[start..=j].replace("\\\"", "\"").replace("\\\\", "\\");
+            if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+                if let Some(obj) = v.as_object() {
+                    for (k, x) in obj {
+                        unlocked.insert(k.clone(), (
+                            x.get("unlocked").and_then(|b| b.as_bool()).unwrap_or(false),
+                            x.get("unlock_time").and_then(|b| b.as_i64()).unwrap_or(0),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    let mut items: Vec<Value> = vec![];
+    if let Some(pos) = html.find("id=\"valve-ssr-data\"") {
+        let tag_end = html[pos..].find('>').map(|x| pos + x + 1).unwrap_or(html.len());
+        let close = html[tag_end..].find("</script>").map(|x| tag_end + x).unwrap_or(html.len());
+        let blob = &html[tag_end..close];
+        let marker = "\\\"achievements\\\":[";
+        if let Some(i) = blob.find(marker) {
+            let start = i + marker.len() - 1;
+            let bytes = blob.as_bytes();
+            let mut depth = 0i32;
+            let mut esc = false;
+            let mut j = start;
+            while j < bytes.len() {
+                let ch = bytes[j] as char;
+                if esc { esc = false; } else if ch == '\\' { esc = true; } else if ch == '[' { depth += 1; } else if ch == ']' { depth -= 1; if depth == 0 { break; } }
+                j += 1;
+            }
+            let raw = blob[start..=j].replace("\\\"", "\"").replace("\\\\", "\\");
+            if let Ok(arr) = serde_json::from_str::<Value>(&raw) {
+                let gu = format!("https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid={}", aid);
+                let mut pcts: HashMap<String, f64> = HashMap::new();
+                if let Some(txt) = steam_text(&st.http, &gu, false).await {
+                    if let Ok(gd) = serde_json::from_str::<Value>(&txt) {
+                        for x in v_arr(gd.pointer("/achievementpercentages/achievements").unwrap_or(&Value::Null)) {
+                            pcts.insert(v_str(&x, "name"), ff(x.get("percent")));
+                        }
+                    }
+                }
+                let base = format!("https://shared.akamai.steamstatic.com/community_assets/images/apps/{}/", aid);
+                let u2 = |x: &str| -> String { if x.is_empty() { String::new() } else if x.starts_with("http") { x.to_string() } else { format!("{}{}", base, x) } };
+                for a in v_arr(&arr) {
+                    let a = &a;
+                    let api_name = v_str(a, "api_name");
+                    let ik = nn(a.get("internal_key").unwrap_or(&Value::Null)).to_string();
+                    let (g0, t0) = unlocked.get(&ik).cloned().unwrap_or((false, 0));
+                    items.push(json!({
+                        "name": ({ let n = v_str(a, "name"); if n.is_empty() { api_name.clone() } else { n } }),
+                        "api": api_name,
+                        "desc": v_str(a, "description"),
+                        "icon": u2(&v_str(a, "icon_achieved")),
+                        "icon_off": u2(&v_str(a, "icon_unachieved")),
+                        "hidden": if a.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false) { 1 } else { 0 },
+                        "percent": pcts.get(&api_name).copied().unwrap_or(-1.0),
+                        "got": if g0 { 1 } else { 0 },
+                        "time": t0,
                     }));
                 }
             }
