@@ -9021,31 +9021,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       }).join('');
     })();
 
-    /* V200 · 方案 E 的 4 宫格数据（当前在线 / 全语言好评率 / 小黑盒玩家数 / 平均游戏时长） */
-    const erowHtml = (() => {
-      const gd = arr((g.user_num || {}).game_data);
-      if (!gd.length) return '';
-      const valOf = (re) => {
-        const it = gd.find(x => re.test(String(x.desc || '')));
-        if (!it) return '';
-        const a2 = arr((it.hb_rich_text || {}).attrs);
-        const txt = a2.length ? a2.map(y => String(y.text || '')).join('').trim() : '';
-        return txt || String(it.value || '');
-      };
-      const defs = [
-        ['当前在线', /当前在线/, 'online'],
-        ['全语言好评率', /好评率/, ''],
-        ['小黑盒玩家数', /小黑盒玩家/, ''],
-        ['平均游戏时长', /平均游戏时间/, 'playtime']
-      ];
-      return defs.map(d => {
-        const v = valOf(d[1]);
-        if (!v) return '';
-        return '<div class="gd-ec' + (d[2] ? ' tap' : '') + '"' + (d[2] ? ' data-sheet="' + d[2] + '"' : '') + '>' +
-          '<div class="v">' + esc(v) + '</div><div class="k">' + d[0] + '</div></div>';
-      }).join('');
-    })();
-
     /* 折扣剩余天数 */
     const daysLeft = (() => {
       const ts = Number(g.deadline_timestamp || pr.deadline_timestamp || (g.price || {}).deadline_timestamp) || 0;
@@ -9158,41 +9133,50 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           '</div>';
         })() +
 
-        /* ── 方案 E：iOS 分组卡（标题·评分 / 价格 / 标签） ── */
-        '<div class="gd-ig">' +
-          '<div class="gd-irow gd-irow-title" id="gdTitleRow">' +
-            (g.score ? '<span class="gd-ibadge">' + esc(String(scoreVal || g.score)) + '</span>' : '') +
-            '<span class="gd-ititle"><b>' + esc(String(g.name || name || '')) + '</b>' +
-              (g.name_en ? '<i>' + esc(String(g.name_en)) + '</i>' : '') +
-              (g.score ? '<em>' + (scoreNum >= 10000
-                ? (scoreNum / 10000).toFixed(1).replace(/\.0$/, '') + '万人评分'
-                : String(scoreNum || '') + '人评分') + '</em>' : '') +
-            '</span>' +
-            '<span class="gd-iar">›</span>' +
-          '</div>' +
-          '<div class="gd-irow gd-irow-price">' +
-            '<span class="gd-ik">价格</span>' +
-            '<span class="gd-iv gd-iprice">' +
-              ((g.is_free || pr.is_free)
-                ? '<b>免费</b>'
-                : (pr.current
-                  ? '<b>¥' + esc(String(pr.current)) + '</b>' +
-                    (Number(pr.discount) > 0 && pr.initial && String(pr.initial) !== String(pr.current)
-                      ? '<s>¥' + esc(String(pr.initial)) + '</s><i>-' + esc(String(pr.discount)) + '%</i>' : '')
-                  : '')) +
-            '</span>' +
-            '<button type="button" class="gd-iar gd-iar-btn" id="gdToPrice" title="全区价格 / 趋势">›</button>' +
-          '</div>' +
-          '<div class="gd-irow gd-irow-tags">' +
-            '<span class="gd-ik">标签</span>' +
-            '<span class="gd-iv gd-itags">' + plats + feats + chips.map(c =>
-              '<span class="gd-chip">' + esc(c) + '</span>').join('') + '</span>' +
-          '</div>' +
+        /* ── 价格条（紧跟封面，对齐 App） ── */
+        '<div class="gd-pricebar">' +
+          (g.is_free || pr.is_free
+            ? '<div class="pd-main">免费</div>'
+            : '<div class="pd-main"><i>¥</i>' + esc(String(pr.current || '')) + '</div>' +
+              '<div class="pd-right">' +
+                '<div class="pd-top">' +
+                  (Number(pr.is_lowest) === 1 ? '历史最低' : '') +
+                  (daysLeft > 0 ? (Number(pr.is_lowest) === 1 ? ' ' : '') + '剩余' + daysLeft + '天' : '') +
+                '</div>' +
+                /* 只有真打折（折扣>0 且原价≠现价）才显示 -xx% 与划掉的原价，
+                   否则会出现「¥80 ¥80」这种无意义的删除线 */
+                ((Number(pr.discount) > 0 && pr.initial &&
+                  String(pr.initial) !== String(pr.current))
+                  ? '<div class="pd-bot">' +
+                      '<span class="pd-off">-' + esc(String(pr.discount)) + '%</span>' +
+                      '<s class="pd-was">¥' + esc(String(pr.initial)) + '</s>' +
+                    '</div>'
+                  : '') +
+              '</div>') +
+          '<button class="pd-btn" id="gdToPrice">全区价格/趋势 ▸</button>' +
         '</div>' +
 
-        /* ── 数据格子：旧的保留但隐藏（弹层/价格按钮仍然复用 .gd-stat[data-sheet]）；显示用 4 宫格 ── */
-        (statCells ? '<div class="gd-statgrid gd-statgrid-old">' + statCells + '</div>' : '') +
-        (erowHtml ? '<div class="gd-erow">' + erowHtml + '</div>' : '') +
+        /* ── 标题区：名称 / 英文名 / 评分块 ── */
+        '<div class="gd-titleblk">' +
+          '<div class="gd-tl">' +
+            '<h1>' + esc(String(g.name || name || '')) + '</h1>' +
+            (g.name_en ? '<div class="gd-en">' + esc(String(g.name_en)) + '</div>' : '') +
+          '</div>' +
+          (g.score ? '<div class="gd-scorebox"><b>' + esc(String(scoreVal || g.score)) + '</b>' +
+            '<span>' + (scoreNum >= 10000
+              ? (scoreNum / 10000).toFixed(1).replace(/\.0$/, '') + '万人评分'
+              : String(scoreNum || '') + '人评分') + '</span></div>' : '') +
+        '</div>' +
+
+        /* ── 平台图标 + 特性（中文 / 人数 / 手柄 / Steam Deck） ── */
+        '<div class="gd-platrow">' + plats + feats + '</div>' +
+
+        /* ── 分类标签 ── */
+        (chips.length ? '<div class="gd-tagchips">' + chips.map(c =>
+            '<span class="gd-chip">' + esc(c) + '</span>').join('') + '</div>' : '') +
+
+        /* ── 数据格子 2×4 ── */
+                (statCells ? '<div class="gd-statgrid">' + statCells + '</div>' : '') +
 
         /* ── 游戏简介 + 获奖 ── */
         (g.about_the_game
@@ -9208,7 +9192,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<button class="gd-more">展开全部</button></div>' : '') +
 
         /* ── 信息两列 ── */
-        '<div class="gd-sec-t gd-sec-t-info">详情</div>' +
         '<div class="gd-info2">' +
           (g.release_date ? '<div class="i2"><span>发布时间</span><b>' + esc(String(g.release_date)) + '</b></div>' : '') +
           (devName ? '<div class="i2"><span>开发商</span><b class="tap" data-sheet="dev" data-k="' + esc(devName) +
@@ -10508,15 +10491,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const cell = inner.querySelector('.gd-stat[data-sheet="price"]');
         if (cell) cell.click();
         else toast('没有价格数据');
-      };
-    })();
-    (() => {
-      const tr = inner.querySelector('#gdTitleRow');
-      if (!tr) return;
-      tr.style.cursor = 'pointer';
-      tr.onclick = () => {
-        const rv = inner.querySelector('#gdReview');
-        if (rv) rv.scrollIntoView({ behavior: 'smooth', block: 'start' });
       };
     })();
 
