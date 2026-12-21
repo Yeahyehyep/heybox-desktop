@@ -132,12 +132,15 @@ async fn fetch_image_async(url: &str) -> Option<ImgEntry> {
     }
     let http = img_http().clone();
     let url2 = url.to_string();
-    let resp = http
-        .get(&url2)
-        .header("Referer", "https://www.xiaoheihe.cn/")
-        .send()
-        .await
-        .ok()?;
+    /* V182 · 上游偶发 429/403（并发拉一堆头像时）→ 重试 3 次并校验状态码，别把错误页当图片返回 */
+    let mut resp_opt = None;
+    for attempt in 0..3 {
+        if let Ok(rr) = http.get(&url2).header("Referer", "https://www.xiaoheihe.cn/").send().await {
+            if rr.status().is_success() { resp_opt = Some(rr); break; }
+        }
+        if attempt < 2 { tokio::time::sleep(std::time::Duration::from_millis(220)).await; }
+    }
+    let resp = resp_opt?;
     let ct = resp
         .headers()
         .get(reqwest::header::CONTENT_TYPE)

@@ -680,11 +680,20 @@ async fn gameachall(st: &AppState, q: &HashMap<String, String>) -> Value {
     json!({"status": "ok", "count": items.len(), "list": items})
 }
 
+fn ach_user_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>> {
+    static C: std::sync::OnceLock<std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>>> = std::sync::OnceLock::new();
+    C.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
 async fn steamachuser(st: &AppState, q: &HashMap<String, String>) -> Value {
     let aid = g(q, "appid", "");
     if aid.is_empty() { return json!({"status": "error", "msg": "缺少 appid"}); }
     let sid = g(q, "steamid", "");
     if sid.is_empty() { return json!({"status": "error", "msg": "缺少 steamid"}); }
+    let ck = format!("su:{}:{}", aid, sid);
+    if let Some((tm, v)) = ach_user_cache().lock().unwrap().get(&ck) {
+        if tm.elapsed().as_secs() < 3600 { return v.clone(); }
+    }
     let u = format!("https://steamcommunity.com/profiles/{}/stats/{}/achievements/?l=schinese", sid, aid);
     let html = match steam_text(&st.http, &u, true).await { Some(h) => h, None => String::new() };
     /* ① 用户解锁表：\"achievements\":{ "256": { "internal_key":256, "unlocked":true, "unlock_time":... } } */
@@ -766,7 +775,9 @@ async fn steamachuser(st: &AppState, q: &HashMap<String, String>) -> Value {
             }
         }
     }
-    json!({"status": "ok", "count": items.len(), "list": items})
+    let out = json!({"status": "ok", "count": items.len(), "list": items});
+    if items.len() > 0 { ach_user_cache().lock().unwrap().insert(ck, (std::time::Instant::now(), out.clone())); }
+    out
 }
 
 async fn gameachlist(st: &AppState, q: &HashMap<String, String>) -> Value {
@@ -774,6 +785,10 @@ async fn gameachlist(st: &AppState, q: &HashMap<String, String>) -> Value {
     if aid.is_empty() { return json!({"status": "error", "msg": "缺少 appid"}); }
     let app_ck = st.app_cookie();
     if app_ck.is_empty() { return json!({"status": "error", "msg": "缺少 app_cookie（重新抓一次 App 请求即可）"}); }
+    let ck = format!("gl:{}:{}:{}:{}", aid, g(q, "userid", ""), g(q, "rarity", ""), g(q, "progress", ""));
+    if let Some((tm, v)) = ach_user_cache().lock().unwrap().get(&ck) {
+        if tm.elapsed().as_secs() < 300 { return v.clone(); }
+    }
     let mut p = vec![
         ("appid".into(), aid),
         ("userid".into(), if g(q, "userid", "").is_empty() { st.heybox_id() } else { g(q, "userid", "") }),
@@ -796,9 +811,13 @@ async fn gameachlist(st: &AppState, q: &HashMap<String, String>) -> Value {
             "hidden": nn(a.get("hidden").unwrap_or(&Value::Null)), "time": v_str(&a, "achieved_time_desc"),
         }));
     }
-    json!({"status": d.get("status"), "msg": ss(d.get("msg")), "count": out.len(), "list": out,
+    let res = json!({"status": d.get("status"), "msg": ss(d.get("msg")), "count": out.len(), "list": out,
         "clear": r.get("game_clear_info").cloned().unwrap_or(json!({})),
-        "filters": {"progress": r.get("filter_progress").cloned().unwrap_or(json!({})), "rarity": r.get("filter_rarity").cloned().unwrap_or(json!({}))}})
+        "filters": {"progress": r.get("filter_progress").cloned().unwrap_or(json!({})), "rarity": r.get("filter_rarity").cloned().unwrap_or(json!({}))}});
+    if res.get("status").and_then(|v| v.as_str()) == Some("ok") && out.len() > 0 {
+        ach_user_cache().lock().unwrap().insert(ck, (std::time::Instant::now(), res.clone()));
+    }
+    res
 }
 
 async fn firm(st: &AppState, q: &HashMap<String, String>) -> Value {

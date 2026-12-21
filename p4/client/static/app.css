@@ -21956,3 +21956,15 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   border-color: rgba(200,214,235,.75) !important;
 }
 #gdStats .acx-item.silver:not(.got){ opacity: .72 !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V182 · 展开/收起都有过渡（收起：淡出上滑 .2s）
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats .gse-allach.closing{
+  animation: acxClose .2s ease both !important;
+}
+@keyframes acxClose{
+  from{ opacity: 1; transform: none; }
+  to{ opacity: 0; transform: translateY(-6px); }
+}

@@ -528,6 +528,23 @@ function imgFallback(el){
     return;
   }
   if (!cands.length){
+    /* V182 · 代理地址（/img?url=… 或 xhhimg）加载失败 → 把原始 URL 解码出来直接用 <img> 加载
+       （<img> 不受 CORS 限制，很多时候直连能成） */
+    if (!el.dataset.directTry){
+      const curSrc = el.getAttribute('src') || '';
+      const mm = /[?&]url=([^&#]+)/.exec(curSrc);
+      if (mm){
+        el.dataset.directTry = '1';
+        try{
+          const rawU = decodeURIComponent(mm[1]);
+          if (/^https?:\/\//i.test(rawU)){
+            el.onload = () => { try { el.style.opacity = ''; } catch(e){} };
+            el.src = rawU;
+            return;
+          }
+        }catch(e){}
+      }
+    }
     /* 没给 data-src/data-full：没有可换的候选地址。
        拿当前 src 去缓存重试一次，还是不行就立刻判失败并落首字占位，
        否则会永远卡在 opacity:0 的空圈。 */
@@ -10478,11 +10495,15 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
     (async () => {
       try{
         const appIdStr = String(g.steam_appid || g.appid || appid);
-        const r = await get('/api/gamestats?appid=' + encodeURIComponent(appIdStr) +
-                            (uid ? '&userid=' + encodeURIComponent(uid) : ''), 12000);
+        /* V182 · gamestats 与 gameachlist 并行（以前串行：gamestats → ach_list → 补全接口，一层层等） */
+        const uq = (uid ? '&userid=' + encodeURIComponent(uid) : '');
+        const _par = await Promise.all([
+          get('/api/gamestats?appid=' + encodeURIComponent(appIdStr) + uq, 12000).catch(() => null),
+          get('/api/gameachlist?appid=' + encodeURIComponent(appIdStr) + uq, 15000).catch(() => null)
+        ]);
+        const r = _par[0];
         if (!r || r.status !== 'ok') return;
-        const al = await get('/api/gameachlist?appid=' + encodeURIComponent(appIdStr) +
-                             (uid ? '&userid=' + encodeURIComponent(uid) : ''), 15000).catch(() => null);
+        const al = _par[1];
         const who = r.is_me ? '我' : (r.nickname || 'TA');
 
         let fullAch = arr(al && al.list);
@@ -10705,8 +10726,20 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const setAchOpen = (v) => {
           if (!achWrap) return;
           achWrap.style.maxHeight = '';
-          achWrap.classList.toggle('open', !!v);
-          if (achCard) achCard.classList.toggle('open', !!v);
+          clearTimeout(achWrap.__at);
+          if (v){
+            achWrap.classList.remove('closing');
+            achWrap.classList.add('open');
+            if (achCard) achCard.classList.add('open');
+          } else {
+            if (!achWrap.classList.contains('open')) { if (achCard) achCard.classList.remove('open'); return; }
+            achWrap.classList.add('closing');
+            if (achCard) achCard.classList.remove('open');
+            achWrap.__at = setTimeout(() => {
+              achWrap.classList.remove('open');
+              achWrap.classList.remove('closing');
+            }, 210);
+          }
         };
         if (achBtn && achWrap) achBtn.onclick = () => setAchOpen(!achWrap.classList.contains('open'));
         if (achClose && achWrap) achClose.onclick = () => setAchOpen(false);
