@@ -9,6 +9,17 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::time::Duration;
 
+fn price_or_rmb(x: &Value) -> f64 {
+    let a = f0(x.get("price"));
+    if a != 0.0 { a } else { f0(x.get("rmb_price")) }
+}
+fn f0(v: Option<&Value>) -> f64 {
+    match v {
+        Some(Value::Number(x)) => x.as_f64().unwrap_or(0.0),
+        Some(Value::String(s)) => s.trim().parse::<f64>().unwrap_or(0.0),
+        _ => 0.0,
+    }
+}
 fn n0(v: &Value) -> i64 {
     match v {
         Value::Number(x) => x.as_i64().unwrap_or(0),
@@ -714,8 +725,10 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             })).collect();
             let hist: Vec<Value> = v_arr(hpr.get("prices").unwrap_or(&Value::Null)).iter().map(|x| json!({
                 "t": n0(x.get("date").unwrap_or(&Value::Null)),
-                "p": x.get("price").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                "rmb": x.get("rmb_price").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                /* V208 · 上游 price / rmb_price 可能是字符串（如 "39.6"），as_f64 会得到 None → 0
+                   → 折线图整条变成 0、Y 轴 0、史低 CNY0；改用 f0 兼容数字/字符串，并在 price 缺失时回退 rmb_price */
+                "p": price_or_rmb(x),
+                "rmb": f0(x.get("rmb_price")),
                 "cur": v_str(x, "currency"), "d": n0(x.get("discount").unwrap_or(&Value::Null)),
             })).collect();
             let li = hpr.get("lowest_info").cloned().unwrap_or(json!({}));
