@@ -7228,6 +7228,7 @@ document.addEventListener('mouseover', (ev) => {
   if (el.tagName === 'BUTTON' || el.classList.contains('btn-follow') || el.classList.contains('fr-follow')) return;
   if (el.closest('#acctMenu') || el.closest('#uhCard')) return;
   if (el.closest('.u-chips') || el.closest('.u-acts') || el.closest('.u-chip')) return;  /* V158 · 资料页的关注/粉丝胶囊与按钮不弹悬停卡 */
+  if (ev.target && ev.target.closest && ev.target.closest('.ug-list, .ug-group, #ugStats, .ug-filters')) return;  /* V166 · 游戏 tab 的成就环/行不弹悬停卡 */
   const uid = String(el.dataset.uid || el.dataset.user || '');
   if (!uid || (me && me.uid && String(me.uid) === uid)) return;
   if (uhHide){ clearTimeout(uhHide); uhHide = null; }
@@ -8522,15 +8523,18 @@ function watchAchievements(root, uid){
         __achObs.unobserve(el);
         const appid = el.dataset.ach;
         if (!appid) return;
-        const ck = appid + ':' + (el.dataset.uid || '');
-        if (__achCache.has(ck)){ achPaint(el, appid, el.dataset.uid || '', __achCache.get(ck)); return; }
-        __achQueue.push({ el, appid, uid: el.dataset.uid || '' });
+        const auid = el.dataset.uid || el.dataset.achUid || '';
+        const ck = appid + ':' + auid;
+        if (__achCache.has(ck)){ achPaint(el, appid, auid, __achCache.get(ck)); return; }
+        __achQueue.push({ el, appid, uid: auid });
         achFlush();
       });
     }, { root: null, rootMargin: '120px' });
   }
   (root || document).querySelectorAll('.ug-ach[data-ach], .ug-ring[data-ach]').forEach(el => {
-    el.dataset.uid = uid || '';
+    /* V166 · 环形成就用 data-ach-uid 存用户 id；写 data-uid 会让全局悬停卡监听把它当作用户名元素 → 悬停弹卡片 */
+    if (el.classList.contains('ug-ring')) el.dataset.achUid = uid || '';
+    else el.dataset.uid = uid || '';
     __achObs.observe(el);
   });
 }
