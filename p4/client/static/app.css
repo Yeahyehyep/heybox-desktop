@@ -21722,3 +21722,54 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 @media (max-width: 480px){
   #gdStats{ padding-left:18px; padding-right:18px; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V178 · 成就卡片 = 方案 M（对照 docs/ach-redesign-M.png）
+     收起：大环 74 + 稀有 chip + 完成度 + 稀有分布 chips + 最近解锁迷你卡 + 通栏「展开全部成就 →」
+     展开：头部「全部成就 已获得 x/y」+ 右上「收起 ▴」+ 筛选 chips（全部/已获得/未获得/✦稀有）
+           + 分组双列卡片；稀有=单条 percent<10 才有金色流光
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats .gse-ach .gse-ring{ width:74px !important; height:74px !important; }
+#gdStats .gse-ach .gse-ring::before{ inset:8px !important; }
+#gdStats .gse-ach .gse-ring span{ font-size:13px !important; font-weight:800; }
+#gdStats .gse-achhead{ align-items:center !important; gap:16px !important; }
+#gdStats .gse-rchips{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+#gdStats .gse-minis{ display:flex; gap:10px; margin-top:14px; }
+#gdStats .gse-mini{
+  flex:1; min-width:0; display:flex; align-items:center; gap:10px;
+  background:var(--surface); border:1px solid var(--line-soft); border-radius:12px; padding:8px 10px;
+}
+#gdStats .gse-mini .gse-mic{
+  width:34px; height:34px; border-radius:9px; overflow:hidden; flex:none; display:block;
+  background:linear-gradient(135deg,#8a8f98,#4b5058);
+}
+#gdStats .gse-mini .gse-mic img{ width:100%; height:100%; object-fit:cover; display:block; }
+#gdStats .gse-mini .gse-mic i{ display:block; width:100%; height:100%; }
+#gdStats .gse-mini .gse-mtx{ min-width:0; flex:1; }
+#gdStats .gse-mini .gse-mtx b{ display:block; font-size:12px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#gdStats .gse-mini .gse-mtx i{ display:block; font-style:normal; font-size:10px; color:var(--text-3); margin-top:2px; }
+#gdStats .gse-mini.rare .gse-mic{ background:linear-gradient(135deg,#f6cf7a,#b8721f); box-shadow:0 0 10px rgba(240,180,80,.5); }
+#gdStats .gse-mini.rare{ border-color:rgba(255,196,92,.45); }
+#gdStats .gse-achfoot{ text-align:left !important; margin-top:14px !important; }
+#gdStats .gse-more{
+  display:flex; align-items:center; justify-content:center; width:100%; height:36px;
+  border:1px solid var(--line-soft); border-radius:999px; background:var(--surface);
+  color:var(--accent-2); font-size:12.5px; font-weight:700; cursor:pointer; padding:0;
+}
+#gdStats .gse-more:hover{ background:var(--surface-3); }
+#gdStats .gse-card.gse-ach.open .gse-achfoot{ display:none; }
+#gdStats .gse-ach .acx-head{ display:flex; align-items:center; gap:8px; margin-bottom:4px !important; }
+#gdStats .gse-ach .acx-close{
+  margin-left:auto; flex:none; height:28px; padding:0 12px; border-radius:999px;
+  border:1px solid var(--line-soft); background:var(--surface); color:var(--accent-2);
+  font-size:11.5px; font-weight:700; cursor:pointer;
+}
+#gdStats .gse-ach .acx-tabs{ display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 4px; }
+#gdStats .gse-ach .acx-tab{
+  font-size:11px; font-weight:600; padding:4px 11px; border-radius:999px; border:0;
+  background:var(--surface-3); color:var(--text-2); cursor:pointer;
+}
+#gdStats .gse-ach .acx-tab.on{ background:color-mix(in srgb, var(--accent-2) 14%, transparent); color:var(--accent-2); }
+#gdStats .gse-ach .acx-group{ margin-top:14px; }
+#gdStats .gse-ach .acx-item:not(.got){ opacity:.55; }
