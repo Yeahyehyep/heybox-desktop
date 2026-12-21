@@ -22098,3 +22098,89 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   display:inline-flex; align-items:center; justify-content:center;
   font-size:11px; font-weight:700; border:2px solid var(--surface); box-sizing:border-box;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V187 · ①DLC 行可点（打开 DLC 游戏详情）/ 徽章卡可点（卡牌弹层）
+          ②关闭按钮 = 液态玻璃（毛玻璃 + 高光 + 内阴影）
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats .gse-dlc.link{ cursor: pointer; transition: background .15s, border-color .15s, transform .12s; }
+#gdStats .gse-dlc.link:hover{ background: var(--surface-2); border-color: var(--line); }
+#gdStats .gse-dlc.link:active{ transform: scale(.995); }
+#gdStats .gse-badge.link{ cursor: pointer; padding: 4px; margin: -4px; border-radius: 14px; transition: background .15s; }
+#gdStats .gse-badge.link:hover{ background: var(--surface-3); }
+
+/* 徽章卡牌弹层 */
+.gdb-mask{
+  position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
+  background: rgba(10,16,28,.45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  padding: 20px;
+}
+.gdb-card{
+  width: min(520px, 94vw); max-height: 80vh; overflow: auto;
+  background: var(--surface, #fff); border: 1px solid var(--line-soft);
+  border-radius: 18px; padding: 18px 18px 14px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.35);
+}
+.gdb-h{ display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.gdb-h .t{ font-size: 15px; font-weight: 800; color: var(--text); }
+.gdb-h .s{ font-size: 11px; color: var(--text-3); margin-top: 3px; }
+.gdb-x{
+  flex: none; height: 28px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--text-2);
+  font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.gdb-grid{ display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.gdb-item{ background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 12px; padding: 8px; text-align: center; }
+.gdb-item img, .gdb-item .ph{ width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 8px; display: block; background: var(--surface-3); }
+.gdb-item .n{ font-size: 11px; font-weight: 600; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.gdb-item .g{ font-size: 10px; color: var(--text-3); margin-top: 2px; }
+.gdb-item:not(.got){ opacity: .55; }
+.gdb-foot{ font-size: 10.5px; color: var(--text-3); margin-top: 10px; text-align: center; }
+.gdb-empty{ font-size: 12px; color: var(--text-3); padding: 20px 0; text-align: center; }
+
+/* 关闭按钮：液态玻璃 */
+.panel-bar .btn-back.icon-only,
+.panel-bar .btn-close,
+.post-main-bar .btn-close{
+  background:
+    radial-gradient(120% 120% at 26% 14%, rgba(255,255,255,.62) 0%, rgba(255,255,255,.16) 36%, rgba(255,255,255,0) 62%),
+    linear-gradient(160deg, rgba(255,255,255,.32), rgba(255,255,255,.08) 45%, rgba(255,255,255,.20)) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255,255,255,.42) !important;
+  border-radius: 50% !important;
+  box-shadow:
+    0 5px 16px rgba(15,25,45,.20),
+    0 1px 2px rgba(15,25,45,.14),
+    inset 0 1px 0 rgba(255,255,255,.92),
+    inset 0 -1px 2px rgba(255,255,255,.28) !important;
+  color: var(--text) !important;
+  transition: transform .16s ease, box-shadow .2s ease, background .2s ease !important;
+}
+.panel-bar .btn-back.icon-only:hover,
+.panel-bar .btn-close:hover,
+.post-main-bar .btn-close:hover{
+  background:
+    radial-gradient(120% 120% at 26% 14%, rgba(255,255,255,.75) 0%, rgba(255,255,255,.22) 36%, rgba(255,255,255,0) 62%),
+    linear-gradient(160deg, rgba(255,255,255,.40), rgba(255,255,255,.12) 45%, rgba(255,255,255,.26)) !important;
+  transform: scale(1.06);
+  box-shadow:
+    0 8px 22px rgba(15,25,45,.24),
+    0 1px 2px rgba(15,25,45,.16),
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -1px 2px rgba(255,255,255,.32) !important;
+}
+[data-theme="light"] .panel-bar .btn-back.icon-only,
+[data-theme="light"] .panel-bar .btn-close,
+[data-theme="light"] .post-main-bar .btn-close{
+  background:
+    radial-gradient(120% 120% at 26% 14%, rgba(255,255,255,.95) 0%, rgba(255,255,255,.35) 40%, rgba(255,255,255,0) 64%),
+    linear-gradient(160deg, rgba(255,255,255,.75), rgba(255,255,255,.30) 45%, rgba(255,255,255,.55)) !important;
+  border: 1px solid rgba(255,255,255,.9) !important;
+  box-shadow:
+    0 4px 14px rgba(20,40,80,.16),
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 0 -1px 2px rgba(255,255,255,.6) !important;
+  color: #3d4652 !important;
+}

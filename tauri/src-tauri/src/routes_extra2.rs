@@ -472,6 +472,12 @@ async fn gamestats(st: &AppState, q: &HashMap<String, String>) -> Value {
             "image": v_str(&badge_detail, "image_url"),
             "cards": nn(bp.get("card_collect_count").unwrap_or(&Value::Null)),
             "card_types": nn(bp.get("card_type_collect").unwrap_or(&Value::Null)),
+            "card_total": nn(bp.get("card_total_count").unwrap_or(&Value::Null)),
+            "card_list": v_arr(bp.get("card_list").unwrap_or(&Value::Null)).iter().map(|c| json!({
+                "name": v_str(c, "name"),
+                "img": ({ let a = v_str(c, "image_url"); if a.is_empty() { v_str(c, "icon_url") } else { a } }),
+                "got": nn(c.get("achieved").unwrap_or(&Value::Null)),
+            })).collect::<Vec<_>>(),
         },
         "clear": {
             "is_cleared": ci.get("is_cleared").and_then(|v| v.as_bool()).unwrap_or(false),
@@ -486,6 +492,7 @@ async fn gamestats(st: &AppState, q: &HashMap<String, String>) -> Value {
             "list": v_arr(od.get("dlcs").unwrap_or(&Value::Null)).iter().map(|x| json!({
                 "owned": x.get("owned").and_then(|v| v.as_bool()).unwrap_or(false),
                 "name": v_str(x, "name"), "thumb": v_str(x, "thumbnail"),
+                "appid": nn(x.get("appid").unwrap_or(&Value::Null)),
             })).collect::<Vec<_>>(),
         },
         "ach_groups": v_arr(ap.get("group_list").unwrap_or(&Value::Null)).iter().map(|g| json!({

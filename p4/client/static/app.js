@@ -10699,11 +10699,14 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           bits.push('<div class="gse-secT">DLC</div>' +
             '<div class="gse-card">' +
             '<div class="gse-subcnt">拥有 <span class="gse-chip gray">' + (dl.owned || 0) + ' / ' + (dl.total != null ? dl.total : arr(dl.list).length) + '</span></div>' +
-            '<div class="gse-dlcs">' + arr(dl.list).map(d =>
-              '<div class="gse-dlc' + (d.owned ? ' own' : '') + '">' +
+            '<div class="gse-dlcs">' + arr(dl.list).map(d => {
+              const da = d.appid || '';
+              return '<div class="gse-dlc' + (d.owned ? ' own' : '') + (da ? ' link' : '') + '"' +
+                (da ? ' data-appid="' + esc(String(da)) + '" data-name="' + esc(String(d.name || '')) + '"' : '') + '>' +
                 (d.thumb ? '<img class="im" src="' + imgU(d.thumb) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="im"></span>') +
                 '<span class="nm">' + esc(d.name) + '</span>' +
-                '<span class="st">' + (d.owned ? '已拥有' : '未拥有') + '</span></div>').join('') + '</div>' +
+                '<span class="st">' + (d.owned ? '已拥有' : '未拥有') + '</span></div>';
+            }).join('') + '</div>' +
           '</div>');
         }
 
@@ -10713,7 +10716,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           const gotBadge = (Number(bd.level) > 0);
           bits.push('<div class="gse-secT">游戏徽章</div>' +
             '<div class="gse-card">' +
-            '<div class="gse-badge">' +
+            '<div class="gse-badge link" id="gdBadge" role="button" tabindex="0">' +
               (bd.image ? '<img class="bi" src="' + imgU(bd.image) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="bi">?</span>') +
               '<div class="in"><div class="nm">' + esc(bd.name || '未获得徽章') + '</div>' +
                 '<div class="sub">' + (gotBadge ? ('等级 ' + esc(String(bd.level)) + ' · ') : '') + '完成卡牌收集可提升徽章等级</div></div>' +
@@ -10777,6 +10780,35 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           };
           el.onmouseleave = () => { if (acxTip) acxTip.hidden = true; };
         });
+        /* V187 · DLC 行可点 → 打开该 DLC 对应的游戏详情；徽章卡可点 → 弹出卡牌列表 */
+        box.querySelectorAll('.gse-dlc[data-appid]').forEach(el => {
+          el.onclick = () => { try { openGame(String(el.dataset.appid), el.dataset.name || '', '', false, uid, 'game'); } catch(e){} };
+        });
+        const badgeEl = box.querySelector('#gdBadge');
+        if (badgeEl) badgeEl.onclick = () => {
+          const cards = arr(bd && bd.card_list);
+          const oldM = document.getElementById('gdbMask'); if (oldM) oldM.remove();
+          const m = document.createElement('div');
+          m.id = 'gdbMask'; m.className = 'gdb-mask';
+          m.innerHTML = '<div class="gdb-card">' +
+            '<div class="gdb-h"><div><div class="t">游戏徽章</div><div class="s">' +
+              esc(String((bd && bd.name) || '未获得徽章')) +
+              (Number(bd && bd.level) > 0 ? ' · 等级 ' + esc(String(bd.level)) : '') + '</div></div>' +
+              '<button type="button" class="gdb-x" id="gdbClose">关闭</button></div>' +
+            (cards.length ? '<div class="gdb-grid">' + cards.map(c =>
+              '<div class="gdb-item' + (c.got ? ' got' : '') + '">' +
+                (c.img ? '<img src="' + imgU(c.img) + '" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') +
+                '<div class="n">' + esc(String(c.name || '')) + '</div>' +
+                '<div class="g">' + (c.got ? '已收集' : '未收集') + '</div>' +
+              '</div>').join('') + '</div>' : '<div class="gdb-empty">没有卡牌数据</div>') +
+            '<div class="gdb-foot">卡牌 ' + (bd.cards || 0) + ' 张' +
+              (bd.card_types ? ' / ' + bd.card_types + ' 种' : '') +
+              (bd.card_total ? ' · 共 ' + bd.card_total + ' 张' : '') + '</div>' +
+          '</div>';
+          document.body.appendChild(m);
+          m.onclick = (ev) => { if (ev.target === m) m.remove(); };
+          const cx = m.querySelector('#gdbClose'); if (cx) cx.onclick = () => m.remove();
+        };
         const achRetry = box.querySelector('#gdAchRetry');
         if (achRetry) achRetry.onclick = () => {
           openGame(String(g.steam_appid || g.appid || appid), g.name || name || '', '', true, uid, 'stats');

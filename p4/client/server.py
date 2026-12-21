@@ -1333,7 +1333,12 @@ def handle_api(c, route, q):
                           "level": str(((bp.get("badge_detail") or {}).get("level") or "0")),
                           "image": ((bp.get("badge_detail") or {}).get("image_url") or ""),
                           "cards": int(bp.get("card_collect_count") or 0),
-                          "card_types": int(bp.get("card_type_collect") or 0)},
+                          "card_types": int(bp.get("card_type_collect") or 0),
+                          "card_total": int(bp.get("card_total_count") or 0),
+                          "card_list": [{"name": c.get("name") or "",
+                                         "img": c.get("image_url") or c.get("icon_url") or "",
+                                         "got": int(c.get("achieved") or 0)}
+                                        for c in (bp.get("card_list") or [])]},
                 # 通关信息
                 "clear": {"is_cleared": bool(ci.get("is_cleared")),
                           "is_story": bool(ci.get("is_story_cleared")),
@@ -1345,6 +1350,7 @@ def handle_api(c, route, q):
                         "total": int(od.get("total_count") or 0),
                         "list": [{ "owned": bool(x.get("owned")),
                                    "name": x.get("name") or "",
+                                   "appid": x.get("appid") or x.get("steam_appid") or 0,
                                    "thumb": x.get("thumbnail") or "" }
                                  for x in (od.get("dlcs") or [])]},
                 # 成就明细（按稀有度分组，带「该用户是否获得」）
