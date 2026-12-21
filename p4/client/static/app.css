@@ -21697,3 +21697,28 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 #gdStats .gse-fitem .track{ height:6px; border-radius:6px; background:var(--surface-3); overflow:hidden; }
 #gdStats .gse-fitem .track i{ display:block; height:100%; border-radius:6px; background:color-mix(in srgb, var(--accent-2) 45%, transparent); }
 #gdStats .gse-fitem.me .track i{ background:linear-gradient(90deg,#2f86ff,#39a56a); }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V176 · 统计页 = 方案 I（通栏 + 左右大内边距 28，区块标题在卡片外）
+     ── 对照 docs/gamepage-stats-I.png ──
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats{ padding-left:28px; padding-right:28px; }
+#gdStats .gse{ max-width:none !important; }
+#gdStats .gse .gse-secT{ font-size:13.5px; font-weight:800; margin:16px 0 8px; color:var(--text); }
+#gdStats .gse-subcnt{ display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text-3); margin-bottom:4px; }
+#gdStats .gse-stats{ gap:12px !important; }
+#gdStats .gse-st{ padding:13px 15px !important; }
+#gdStats .gse-card{ padding:16px 18px !important; margin-bottom:12px; }
+#gdStats .gse-achhead{ gap:16px !important; align-items:center !important; }
+#gdStats .gse-ring{ width:60px !important; height:60px !important; }
+#gdStats .gse-achright{ flex:none; text-align:right; margin-left:auto; }
+#gdStats .gse-achright .k{ font-size:10px; color:var(--text-3); }
+#gdStats .gse-achright .gse-rarechips{ display:flex; gap:5px; justify-content:flex-end; margin-top:4px; flex-wrap:wrap; }
+#gdStats .gse-wall{ margin-top:14px !important; gap:16px !important; }
+#gdStats .gse-wtile .ic{ width:48px !important; height:48px !important; }
+#gdStats .gse-more{ font-size:12.5px !important; }
+#gdStats .gse-badge{ margin-top:0 !important; }
+@media (max-width: 480px){
+  #gdStats{ padding-left:18px; padding-right:18px; }
+}

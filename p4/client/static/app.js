@@ -10546,8 +10546,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                 '<div class="gse-acsub">已获得 ' + (r.achieved || 0) + ' / ' + (r.total || 0) + (clWhen ? ' · ' + esc(clWhen) : '') + '</div>' +
                 '<div class="gse-bar"><i style="width:' + pctAch + '%"></i></div>' +
               '</div>' +
+              (grpChips ? '<div class="gse-achright"><div class="k">稀有分布</div><div class="gse-rarechips">' + grpChips + '</div></div>' : '') +
             '</div>' +
-            (grpChips ? '<div class="gse-dist"><span class="k">稀有分布</span>' + grpChips + '</div>' : '') +
             (gotAch.length
               ? '<div class="gse-wall">' + gotAch.slice(0, 20).map(a =>
                   '<div class="gse-wtile" title="' + esc(String(a.name || '')) + '">' +
@@ -10590,8 +10590,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             x.avatar ? '<img src="' + imgU(x.avatar) + '" loading="lazy" alt="' + esc(String(x.name || '')) + '" title="' + esc(String(x.name || '')) + '" onerror="imgFallback(this)">' : '').join('');
           const ownedN = fr.owned || 0;
           const extra = Math.max(0, ownedN - arr(fr.owned_list).length);
-          bits.push('<div class="gse-card gse-frcard">' +
-            '<div class="gse-sect2"><span class="t">Steam 好友相关</span><span class="gse-chip">拥有这款游戏 ' + ownedN + ' 人</span></div>' +
+          bits.push('<div class="gse-secT">Steam 好友相关</div>' +
+            '<div class="gse-card gse-frcard">' +
+            '<div class="gse-subcnt">拥有这款游戏 <span class="gse-chip">' + ownedN + ' 人</span></div>' +
             '<div class="gse-avs">' + avsOf(fr.owned_list) + (extra > 0 ? '<span class="gse-avmore">+' + extra + ' 位好友</span>' : '') + '</div>' +
             fbars.map(b => {
               const h = Number(b.hour) || 0;
@@ -10611,8 +10612,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         /* DLCs */
         const dl = r.dlc || {};
         if (arr(dl.list).length){
-          bits.push('<div class="gse-card">' +
-            '<div class="gse-sect2"><span class="t">DLC</span><span class="gse-chip gray">拥有 ' + (dl.owned || 0) + ' / ' + (dl.total != null ? dl.total : arr(dl.list).length) + '</span></div>' +
+          bits.push('<div class="gse-secT">DLC</div>' +
+            '<div class="gse-card">' +
+            '<div class="gse-subcnt">拥有 <span class="gse-chip gray">' + (dl.owned || 0) + ' / ' + (dl.total != null ? dl.total : arr(dl.list).length) + '</span></div>' +
             '<div class="gse-dlcs">' + arr(dl.list).map(d =>
               '<div class="gse-dlc' + (d.owned ? ' own' : '') + '">' +
                 (d.thumb ? '<img class="im" src="' + imgU(d.thumb) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="im"></span>') +
@@ -10625,8 +10627,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const bd = r.badge || {};
         if (bd.name || Number(bd.level) > 0 || bd.cards){
           const gotBadge = (Number(bd.level) > 0);
-          bits.push('<div class="gse-card">' +
-            '<div class="gse-sect2"><span class="t">游戏徽章</span></div>' +
+          bits.push('<div class="gse-secT">游戏徽章</div>' +
+            '<div class="gse-card">' +
             '<div class="gse-badge">' +
               (bd.image ? '<img class="bi" src="' + imgU(bd.image) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="bi">?</span>') +
               '<div class="in"><div class="nm">' + esc(bd.name || '未获得徽章') + '</div>' +
