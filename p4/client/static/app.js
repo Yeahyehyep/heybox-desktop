@@ -4347,6 +4347,9 @@ function uTabFx(hostEl, cntEl){
         const paintRows = () => {
           const list = qs('#ugList');
           if (!list) return;
+          /* V168 · FLIP：重排前记录旧位置，重排后从旧位置滑到新位置 */
+          const oldR = new Map();
+          list.querySelectorAll('.ug-row').forEach(el => { if (el.dataset.appid) oldR.set(el.dataset.appid, el.getBoundingClientRect()); });
           const arrG = sortedG();
           list.innerHTML = arrG.length ? arrG.map(ugRow).join('') : '<div class="empty" style="padding:26px 0">没有符合条件的游戏</div>';
           list.querySelectorAll('.ug-row').forEach(el => {
@@ -4355,6 +4358,39 @@ function uTabFx(hostEl, cntEl){
             el.onclick = () => openGame(el.dataset.appid, el.dataset.name, el.dataset.online, false, tid, 'stats');
           });
           try { watchAchievements(list, tid); } catch(e){}
+          if (oldR.size){
+            list.querySelectorAll('.ug-row').forEach(el => {
+              const a = oldR.get(el.dataset.appid);
+              if (!a) return;
+              const b = el.getBoundingClientRect();
+              const dx = a.left - b.left, dy = a.top - b.top;
+              if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+              try {
+                el.animate(
+                  [{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }],
+                  { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }
+                );
+              } catch(e){}
+            });
+          }
+        };
+
+        /* V168 · 成就数据回来后只更新已有行的数值/环形，不重建整个列表（避免刷新闪一下/卡一下） */
+        const ugSyncRows = () => {
+          hostEl.querySelectorAll('#ugList .ug-row').forEach(row => {
+            const appid = String(row.dataset.appid || '');
+            const g = gAll.find(x => String(x.appid || '') === appid);
+            if (!g) return;
+            const a = achOf(g);
+            const pct = (a && a.t) ? Math.round(a.a / a.t * 100) : null;
+            const ring = row.querySelector('.ug-ring');
+            if (ring){
+              ring.style.setProperty('--p', (pct || 0) + '%');
+              ring.style.setProperty('--rc', ringColor(pct));
+              const sp = ring.querySelector('span'); if (sp) sp.textContent = pct == null ? '—' : pct + '%';
+            }
+            const nb = row.querySelector('.ug-num b'); if (nb) nb.textContent = (a && a.t) ? (a.a + '/' + a.t) : '—';
+          });
         };
 
         const paintChrome = () => {
@@ -4409,7 +4445,12 @@ function uTabFx(hostEl, cntEl){
           };
           try { await Promise.all([worker(), worker(), worker()]); } catch(e){}
           ugAchBusy = false;
-          if (hostEl.isConnected){ paintRows(); paintChrome(); }
+          if (hostEl.isConnected){
+            /* 只原地更新数值，不重排/不重建 DOM（否则每加载一批成就就“刷新”卡一下） */
+            ugSyncRows();
+            paintChrome();
+            if (ugFilter === 'ach' || ugFilter === 'clear') paintRows();
+          }
         };
         window.__ugRefresh = () => { try { paintChrome(); } catch(e){} };
 
@@ -4451,10 +4492,23 @@ function uTabFx(hostEl, cntEl){
               paintRows(); paintChrome();
               return;
             }
+            const beforeN = gAll.length;
             gs.forEach(g => gAll.push(g));
             offset += gs.length;
             if (offset >= total) done = true;
-            paintRows(); paintChrome();
+            const listEl = qs('#ugList');
+            if (listEl && beforeN > 0 && ugFilter === 'all' && ugSort === 'recent'){
+              /* V168 · 滚动加载下一页：增量 append 新行（不重建已有行 → 不闪不卡） */
+              listEl.insertAdjacentHTML('beforeend', gs.map(ugRow).join(''));
+              listEl.querySelectorAll('.ug-row:not([data-bound])').forEach(el => {
+                el.dataset.bound = '1';
+                el.onclick = () => openGame(el.dataset.appid, el.dataset.name, el.dataset.online, false, tid, 'stats');
+              });
+              try { watchAchievements(listEl, tid); } catch(e){}
+              paintChrome();
+            } else {
+              paintRows(); paintChrome();
+            }
             ugLoadAllAch();   /* 后台补齐成就数据 → 统计卡/筛选计数/环形进度 */
             if (done) paintChrome();
           }catch(err){

@@ -21493,4 +21493,4 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   opacity: 1 !important;
 }
 #userPanel .ug-last{ line-height: 1.25 !important; }
-#userPanel .ug-last i{ transform: translateY(1.4px); flex: none; }  /* V167 · 中文字形墨迹中心比 line-box 中心偏下 ~1.4px，圆点下移对齐视觉中心 */
+#userPanel .ug-last i{ transform: translateY(0.6px); flex: none; }  /* V168 · 0.6px 光学微调（0 时偏上 ~1px，1.4 时偏下 1.5px） */
