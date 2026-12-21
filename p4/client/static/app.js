@@ -2428,8 +2428,88 @@ window.startAlertPoll = startAlertPoll;
 window.__navStack = window.__navStack || [];
 window.__curView = null;          /* { type, id } */
 
+/* ══ V195 · 页面栈：多级页面共存（不再共用同一个面板互相覆盖） ══════════
+   进入新页面前把当前整页 DOM（panel + backdrop + 滚动位置）摘下来存进栈；
+   关闭当前页时移除当前页、把上一页原样挂回来（DOM/事件/滚动/页签状态都保留）。 */
+window.__pageStack = [];
+window.__pageTop = null;             /* { kind:'user'|'post'|'game', id } */
+window.__PAGE_IDS = { user: ['userPanel', 'userBackdrop'], post: ['postPanel', 'postBackdrop'], game: ['gamePanel', 'gameBackdrop'] };
+window.__pageEnsure = function(kind){
+  const ids = window.__PAGE_IDS[kind];
+  let panel = document.getElementById(ids[0]);
+  if (!panel){
+    panel = document.createElement('aside');
+    panel.id = ids[0];
+    panel.className = kind === 'user' ? 'panel wide' : 'panel';
+    const inner = document.createElement('div');
+    inner.className = 'panel-inner';
+    inner.id = ids[0] + 'Inner';
+    panel.appendChild(inner);
+    document.body.appendChild(panel);
+  }
+  if (!document.getElementById(ids[1])){
+    const bd = document.createElement('div');
+    bd.className = 'panel-backdrop';
+    bd.id = ids[1];
+    document.body.insertBefore(bd, panel);
+  }
+  return panel;
+};
+window.__pagePushTop = function(kind, id){
+  const top = window.__pageTop;
+  if (top && top.kind === kind && String(top.id) === String(id)) return false;   /* 同一页刷新，不压栈 */
+  if (top){
+    const ids = window.__PAGE_IDS[top.kind];
+    const panel = document.getElementById(ids[0]);
+    const bd = document.getElementById(ids[1]);
+    if (panel){
+      const sc = panel.querySelector('.panel-inner');
+      window.__pageStack.push({
+        kind: top.kind, id: top.id, panel: panel, bd: bd,
+        scroll: sc ? sc.scrollTop : 0,
+        curView: window.__curView || null,
+        gameStack: (top.kind === 'game' && window.__gameStack) ? JSON.parse(JSON.stringify(window.__gameStack)) : null
+      });
+      if (panel.parentNode) panel.parentNode.removeChild(panel);
+      if (bd && bd.parentNode) bd.parentNode.removeChild(bd);
+    }
+    window.__pageTop = null;
+  }
+  return true;
+};
+window.__pageBack = function(){
+  const st = window.__pageStack;
+  if (!st || !st.length) return false;
+  const top = window.__pageTop;
+  if (top){
+    const ids = window.__PAGE_IDS[top.kind];
+    const panel = document.getElementById(ids[0]);
+    const bd = document.getElementById(ids[1]);
+    if (top.kind === 'game'){ try { if (typeof window.__gdStopMedia === 'function') window.__gdStopMedia(); } catch(e){} }
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+    if (bd && bd.parentNode) bd.parentNode.removeChild(bd);
+  }
+  const e = st.pop();
+  if (e.bd){
+    if (e.bd.parentNode) e.bd.parentNode.removeChild(e.bd);
+    document.body.appendChild(e.bd);
+    e.bd.classList.add('show');
+  }
+  if (e.panel.parentNode) e.panel.parentNode.removeChild(e.panel);
+  document.body.appendChild(e.panel);
+  e.panel.classList.add('show');
+  const sc = e.panel.querySelector('.panel-inner');
+  if (sc && e.scroll) sc.scrollTop = e.scroll;
+  window.__pageTop = { kind: e.kind, id: e.id };
+  window.__curView = e.curView || (e.kind === 'user' ? { type: 'user', id: e.id } : (e.kind === 'post' ? { type: 'post', id: e.id } : null));
+  if (e.kind === 'game' && e.gameStack) window.__gameStack = e.gameStack;
+  return true;
+};
+
 /* 把当前视图压栈（由 openPost / openUser 在打开新页前调用） */
 function navPushCurrent(){
+  /* V195 · 页面栈接管导航后，旧的 __navStack 不再入栈（否则关闭到栈底时会被旧条目重新打开） */
+  if (window.__pageStack) return;
   if (window.__restoring) return;
   const v = window.__curView;
   if (!v || !v.id) return;
@@ -2464,7 +2544,10 @@ async function openPost(id, fromEl, opts){
     try { toast('请先扫码登录后再查看帖子'); } catch(e){}
     return;
   }
+  window.__pagePushTop('post', id);
+  window.__pageEnsure('post');
   const panel=$('#postPanel'), bd=$('#postBackdrop'), inner=$('#postPanelInner');
+  window.__pageTop = { kind: 'post', id: String(id) };
   try { panel.classList.remove('verify-mode'); } catch(e){}
   const cur = window.__curView;
   /* 从别处进入帖子：把当前视图压栈（同一帖子重复打开则不压） */
@@ -4049,6 +4132,7 @@ function navBackFrom(kind){
 /* V138 · 点“关闭”就是关闭：不再走 navBackFrom（那会把上一个帖子/社区 id 当帖子重新 openPost → 关掉后反而显示别的帖子）。
    清空导航栈，直接收起帖子面板。 */
 function closePost(){
+  if (window.__pageBack && window.__pageBack()) return;
   window.__navStack = [];
   window.__restoring = false;
   window.__curView = null;
@@ -4056,6 +4140,7 @@ function closePost(){
 }
 
 function closePostPanel(){
+  if (window.__pageTop && window.__pageTop.kind === 'post') window.__pageTop = null;
   try { const _vp = $('#postPanel'); if (_vp) _vp.classList.remove('verify-mode'); } catch(e){}
   const _dv = document.querySelector('#postVideo');
   if (_dv) vSaveProgress(_dv, _dv.currentSrc || _dv.src);
@@ -4088,7 +4173,11 @@ function closePostPanel(){
 /* ── 用户面板 ─────────────────────────────────────── */
 async function openUser(uid){
   if(!uid) return;
+  /* V195 · 页面栈：把上一页整页摘下来（保留 DOM/滚动），本页用全新面板 */
+  window.__pagePushTop('user', uid);
+  window.__pageEnsure('user');
   const panel=$('#userPanel'), bd=$('#userBackdrop'), inner=$('#userPanelInner');
+  window.__pageTop = { kind: 'user', id: String(uid) };
   const _cur = window.__curView;
   /* V193 · 从游戏详情（z 96 / 抬高层）里点头像进资料页：不记入导航栈，
      否则关闭资料页时 navBackFrom 会把之前的资料页（常是“我的页面”）重新打开 */
@@ -4814,11 +4903,15 @@ function uTabFx(hostEl, cntEl){
   }
 }
 function closeUser(){
-  if (navBackFrom('user')) return;
+  /* V195 · 页面栈：有上一页就整页还原（含滚动/页签），没有再关闭面板 */
+  if (window.__pageBack && window.__pageBack()) return;
+  window.__navStack = [];
+  window.__curView = null;
   closeUserPanel();
 }
 
 function closeUserPanel(){
+  if (window.__pageTop && window.__pageTop.kind === 'user') window.__pageTop = null;
   pauseVideosIn(document.querySelector('#userPanel'));
   const panel=$('#userPanel'), bd=$('#userBackdrop');
   panel.classList.remove('show'); bd.classList.remove('show');
@@ -8746,6 +8839,11 @@ window.playGameVideo = playGameVideo;
 /* ══ 游戏详情面板 ═════════════════════════════════════
    数据 /api/gameinfo?appid=（/game/get_game_infos 单条） */
 async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
+  if (!appid) return;
+  /* V195 · 页面栈：旧游戏整页摘进栈（保留统计页/滚动），新页用新建面板 */
+  window.__pagePushTop('game', appid);
+  window.__pageEnsure('game');
+  window.__pageTop = { kind: 'game', id: String(appid) };
   if (!fromBack){
     window.__gameStack = window.__gameStack || [];
     const top = window.__gameStack[window.__gameStack.length - 1];
@@ -8756,7 +8854,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                                 tab: startTab || 'game' });
     }
   }
-  if (!appid) return;
   const panel = document.querySelector('#gamePanel');
   const bd = document.querySelector('#gameBackdrop');
   const inner = document.querySelector('#gamePanelInner');
@@ -10938,6 +11035,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
   }
 }
 function closeGame(){
+  if (window.__pageBack && window.__pageBack()) return;
   const panel = document.querySelector('#gamePanel');
   const bd = document.querySelector('#gameBackdrop');
   const st = window.__gameStack || [];
@@ -10953,6 +11051,7 @@ function closeGame(){
   /* 关面板前必须把视频停掉 —— 否则面板隐藏了声音还在放 */
   try { if (typeof window.__gdStopMedia === 'function') window.__gdStopMedia(); } catch (e) {}
   window.__gameStack = [];
+  if (window.__pageTop && window.__pageTop.kind === 'game') window.__pageTop = null;
   if (panel) panel.classList.remove('show');
   if (bd) bd.classList.remove('show');
   /* V194 · 恢复被压下去的资料页层级 */
