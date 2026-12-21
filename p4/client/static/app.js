@@ -10748,7 +10748,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               (bd.image ? '<img class="bi" src="' + imgU(bd.image) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="bi">?</span>') +
               '<div class="in"><div class="nm">' + esc(bd.name || '未获得徽章') + '</div>' +
                 '<div class="sub">' + (gotBadge ? ('等级 ' + esc(String(bd.level)) + ' · ') : '') + '完成卡牌收集可提升徽章等级</div></div>' +
-              '<div class="cards"><b>' + (bd.cards || 0) + ' / ' + (bd.card_types || bd.cards || 0) + '</b>卡牌 ' + (bd.cards || 0) + ' 张' + (bd.card_types ? ' / ' + bd.card_types + ' 种' : '') + '</div>' +
+              '<div class="cards"><b>' + (bd.cards || 0) + ' / ' + (bd.card_total || bd.card_types || bd.cards || 0) + '</b>已收集卡牌' + (bd.card_types ? ' · ' + bd.card_types + ' 种' : '') + '</div>' +
             '</div>' +
           '</div>');
         }
@@ -10829,9 +10829,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                 '<span class="n">' + esc(String(c.name || '')) + '</span>' +
                 '<span class="g">' + (c.got ? '已收集' : '未收集') + '</span>' +
               '</button>').join('') + '</div>' : '<div class="gdb-empty">没有卡牌数据</div>') +
-            '<div class="gdb-foot">卡牌 ' + (bd.cards || 0) + ' 张' +
-              (bd.card_types ? ' / ' + bd.card_types + ' 种' : '') +
-              (bd.card_total ? ' · 共 ' + bd.card_total + ' 张' : '') + '</div>' +
+            '<div class="gdb-foot">卡牌 ' + (bd.cards || 0) + ' / ' + (bd.card_total || bd.card_types || bd.cards || 0) + ' 张' +
+              (bd.card_types ? ' · ' + bd.card_types + ' 种' : '') + '</div>' +
           '</div>';
           document.body.appendChild(m);
           const closeM = () => {

@@ -22364,3 +22364,13 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 .gdb-item:hover img{ filter: brightness(1.05); }
 .gdb-item .n, .gdb-item .g{ transition: color .2s ease; }
 .gdb-item:hover .n{ color: var(--accent-2); }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V191 · ①徽章计数改为 已收集 / 总卡牌数（2 / 5），主卡与弹层脚注一致
+          ②卡牌弹层里「名字」「已收集/未收集」改上下两行
+   ═══════════════════════════════════════════════════════════════ */
+.gdb-item .n,
+.gdb-item .g{ display: block !important; }
+.gdb-item .n{ margin-top: 6px !important; }
+.gdb-item .g{ margin-top: 3px !important; }
