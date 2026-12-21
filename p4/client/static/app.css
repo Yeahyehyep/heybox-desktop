@@ -22017,3 +22017,30 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   padding-bottom: 0 !important;
 }
 #gdStats .gse-allach.open{ padding-bottom: 14px !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V184 · 好友区 = 方案 P（对照 docs/friends-redesign-P.png）
+     前 12 头像 + 「等 N 位好友 ›」按钮 → 下方头像网格（grid 行高过渡）
+     头像带 data-uid → 全局个人悬停卡
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats .gse-avs img{ cursor: pointer; }
+#gdStats .gse-avmore.gse-avbtn{
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 28px; padding: 0 12px; margin-left: 10px; flex: none;
+  border-radius: 999px; border: 1px solid var(--line-soft);
+  background: var(--surface); color: var(--accent-2);
+  font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+#gdStats .gse-avmore.gse-avbtn i{ font-style: normal; font-size: 12px; line-height: 1; }
+#gdStats .gse-avmore.gse-avbtn:hover{ background: var(--surface-3); }
+#gdStats .gse-avgrid{
+  display: grid; grid-template-rows: 0fr; opacity: 0; overflow: hidden;
+  transition: grid-template-rows .3s cubic-bezier(.22,1,.36,1), opacity .24s ease;
+}
+#gdStats .gse-avgrid.open{ grid-template-rows: 1fr; opacity: 1; }
+#gdStats .gse-avgrid-in{
+  min-height: 0; overflow: hidden;
+  display: grid; grid-template-columns: repeat(12, 30px); gap: 8px; padding-top: 10px;
+}
+#gdStats .gse-avgrid-in img{ width: 30px; height: 30px; border-radius: 50%; object-fit: cover; display: block; cursor: pointer; }

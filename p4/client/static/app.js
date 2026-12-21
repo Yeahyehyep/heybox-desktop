@@ -10658,19 +10658,31 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           '</div>');
         }
 
-        /* Steam 好友相关（头像 + 逐行对比条：名字/标签/时长在上，细条在下） */
+        /* Steam 好友相关（方案 P：前 12 头像 + 「等 N 位好友 ›」按钮 → 展开下方头像网格；头像带 data-uid，悬停弹全局个人卡） */
         const fr = r.friends || {};
         const fbars = arr(fr.bars).slice().sort((a, b) => (Number(b.hour) || 0) - (Number(a.hour) || 0));
         if (fbars.length || arr(fr.owned_list).length){
           const maxH = Math.max.apply(null, fbars.map(b => Number(b.hour) || 0).concat([1]));
-          const avsOf = list => arr(list).map(x =>
-            x.avatar ? '<img src="' + imgU(x.avatar) + '" loading="lazy" alt="' + esc(String(x.name || '')) + '" title="' + esc(String(x.name || '')) + '" onerror="imgFallback(this)">' : '').join('');
+          const avOne = x => x.avatar
+            ? '<img src="' + imgU(x.avatar) + '" loading="lazy" alt=""' +
+              (x.uid ? ' data-uid="' + esc(String(x.uid)) + '"' : '') +
+              (x.name ? ' title="' + esc(String(x.name)) + '"' : '') +
+              ' onerror="imgFallback(this)">'
+            : '';
+          const avsOf = list => arr(list).map(avOne).join('');
           const ownedN = fr.owned || 0;
-          const extra = Math.max(0, ownedN - arr(fr.owned_list).length);
+          const listAll = arr(fr.owned_list);
+          const firstN = 12;
+          const avHead = avsOf(listAll.slice(0, firstN));
+          const avRest = avsOf(listAll.slice(firstN));
+          const extra = Math.max(0, ownedN - Math.min(firstN, listAll.length));
           bits.push('<div class="gse-secT">Steam 好友相关</div>' +
             '<div class="gse-card gse-frcard">' +
             '<div class="gse-subcnt">拥有这款游戏 <span class="gse-chip">' + ownedN + ' 人</span></div>' +
-            '<div class="gse-avs">' + avsOf(fr.owned_list) + (extra > 0 ? '<span class="gse-avmore">等 ' + extra + ' 位好友</span>' : '') + '</div>' +
+            '<div class="gse-avs">' + avHead +
+              (extra > 0 ? '<button type="button" class="gse-avmore gse-avbtn" id="gdAvMore" data-n="' + extra + '" aria-expanded="false">等 ' + extra + ' 位好友 <i>›</i></button>' : '') +
+            '</div>' +
+            (avRest ? '<div class="gse-avgrid" id="gdAvGrid"><div class="gse-avgrid-in">' + avRest + '</div></div>' : '') +
             fbars.map(b => {
               const h = Number(b.hour) || 0;
               const w = Math.max(1.5, Math.round(h / maxH * 1000) / 10);
@@ -10770,6 +10782,18 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           };
           el.onmouseleave = () => { if (acxTip) acxTip.hidden = true; };
         });
+        /* 方案 P：等 N 位好友 按钮 → 展开/收起下方头像网格 */
+        const avBtn = box.querySelector('#gdAvMore');
+        const avGrid = box.querySelector('#gdAvGrid');
+        if (avBtn && avGrid){
+          avBtn.onclick = () => {
+            const opened = avGrid.classList.toggle('open');
+            avBtn.classList.toggle('open', opened);
+            avBtn.setAttribute('aria-expanded', opened ? 'true' : 'false');
+            const n = avBtn.dataset.n || '';
+            avBtn.innerHTML = opened ? '收起 <i>⌄</i>' : ('等 ' + n + ' 位好友 <i>›</i>');
+          };
+        }
         const achRetry = box.querySelector('#gdAchRetry');
         if (achRetry) achRetry.onclick = () => {
           openGame(String(g.steam_appid || g.appid || appid), g.name || name || '', '', true, uid, 'stats');

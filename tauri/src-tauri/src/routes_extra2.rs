@@ -425,6 +425,18 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
 
 // ───────────────────────── 游戏数据面板 ─────────────────────────
 
+fn hb_uid(u: &str) -> String {
+    let dec = percent_encoding::percent_decode_str(u).decode_utf8_lossy().to_string();
+    let body = dec.rsplit_once("heybox://").map(|(_, b)| b).unwrap_or(&dec);
+    if let Ok(v) = serde_json::from_str::<Value>(body) {
+        for k in ["user_id", "userid"] {
+            let t = v_str(&v, k);
+            if !t.is_empty() { return t; }
+        }
+    }
+    String::new()
+}
+
 async fn gamestats(st: &AppState, q: &HashMap<String, String>) -> Value {
     let aid = g(q, "appid", "");
     if aid.is_empty() { return json!({"status": "error", "msg": "缺少 appid"}); }
@@ -442,6 +454,8 @@ async fn gamestats(st: &AppState, q: &HashMap<String, String>) -> Value {
     let mks = |x: &Value| json!({
         "name": x.get("steam_info").map(|s| v_str(s, "nickname")).unwrap_or_default(),
         "avatar": ({ let a = x.get("steam_info").map(|s| v_str(s, "avatar")).unwrap_or_default(); if a.is_empty() { v_str(x, "avatar") } else { a } }),
+        "steamid": v_str(x, "steamid"),
+        "uid": hb_uid(&v_str(x, "jump_to_heybox_page")),
     });
     let owned_stats = fs.get("owned_stats").cloned().unwrap_or(json!({}));
     let wish_stats = fs.get("wishlist_stats").cloned().unwrap_or(json!({}));
@@ -486,9 +500,9 @@ async fn gamestats(st: &AppState, q: &HashMap<String, String>) -> Value {
         "friends": {
             "count": nn(fs.get("friend_count").unwrap_or(&Value::Null)),
             "owned": nn(owned_stats.get("total_count").unwrap_or(&Value::Null)),
-            "owned_list": v_arr(owned_stats.get("sample_list").unwrap_or(&Value::Null)).iter().take(12).map(mks).collect::<Vec<_>>(),
+            "owned_list": v_arr(owned_stats.get("sample_list").unwrap_or(&Value::Null)).iter().take(60).map(mks).collect::<Vec<_>>(),
             "wish": nn(wish_stats.get("total_count").unwrap_or(&Value::Null)),
-            "wish_list": v_arr(wish_stats.get("sample_list").unwrap_or(&Value::Null)).iter().take(12).map(mks).collect::<Vec<_>>(),
+            "wish_list": v_arr(wish_stats.get("sample_list").unwrap_or(&Value::Null)).iter().take(60).map(mks).collect::<Vec<_>>(),
             "bars": v_arr(fs.get("play_progress_bar").unwrap_or(&Value::Null)).iter().map(|x| json!({
                 "name": x.get("steam_info").map(|s| v_str(s, "nickname")).unwrap_or_default(),
                 "avatar": x.get("steam_info").map(|s| v_str(s, "avatar")).unwrap_or_default(),

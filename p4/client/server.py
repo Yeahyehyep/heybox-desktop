@@ -843,6 +843,18 @@ def _mark_captcha():
     _CAPTCHA_UNTIL[0] = time.time() + CAPTCHA_COOLDOWN
 
 
+def _hb_uid(u):
+    """从小黑盒 jump_to_heybox_page 里解析 user_id（heybox://{"protocol_type":"openUser","user_id":"..."}）"""
+    try:
+        s2 = urllib.parse.unquote(str(u or ""))
+        if "heybox://" in s2:
+            s2 = s2.split("heybox://", 1)[1]
+        j = json.loads(s2)
+        return str(j.get("user_id") or j.get("userid") or "")
+    except Exception:
+        return ""
+
+
 def api(c, path, params, ttl=30, method="GET"):
     ck = path + json.dumps(params, sort_keys=True, ensure_ascii=False) + "|" + method
     # 冷却期内：有旧缓存就用旧的，没有就明确告知在冷却，绝不继续打接口
@@ -1352,12 +1364,16 @@ def handle_api(c, route, q):
                     "count": int(fs.get("friend_count") or 0),
                     "owned": int(((fs.get("owned_stats") or {}).get("total_count")) or 0),
                     "owned_list": [{"name": ((x.get("steam_info") or {}).get("nickname") or ""),
-                                    "avatar": ((x.get("steam_info") or {}).get("avatar") or "") or (x.get("avatar") or "")}
-                                   for x in (((fs.get("owned_stats") or {}).get("sample_list")) or [])][:12],
+                                    "avatar": ((x.get("steam_info") or {}).get("avatar") or "") or (x.get("avatar") or ""),
+                                    "steamid": x.get("steamid") or "",
+                                    "uid": _hb_uid(x.get("jump_to_heybox_page") or "")}
+                                   for x in (((fs.get("owned_stats") or {}).get("sample_list")) or [])],
                     "wish": int(((fs.get("wishlist_stats") or {}).get("total_count")) or 0),
                     "wish_list": [{"name": ((x.get("steam_info") or {}).get("nickname") or ""),
-                                   "avatar": ((x.get("steam_info") or {}).get("avatar") or "") or (x.get("avatar") or "")}
-                                  for x in (((fs.get("wishlist_stats") or {}).get("sample_list")) or [])][:12],
+                                   "avatar": ((x.get("steam_info") or {}).get("avatar") or "") or (x.get("avatar") or ""),
+                                   "steamid": x.get("steamid") or "",
+                                   "uid": _hb_uid(x.get("jump_to_heybox_page") or "")}
+                                  for x in (((fs.get("wishlist_stats") or {}).get("sample_list")) or [])],
                     "bars": [{"name": ((x.get("steam_info") or {}).get("nickname") or ""),
                               "avatar": ((x.get("steam_info") or {}).get("avatar") or ""),
                               "hour": x.get("play_hour") or "",
