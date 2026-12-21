@@ -10563,19 +10563,31 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             bits.push('<div class="gse-tiles"><span class="gse-achnone">尚未解锁成就</span><button type="button" class="gse-achall" id="gdAchAll">展开全部成就 ›</button></div>');
           }
           if (groups.length){
-            bits.push('<div class="ga-wrap gse-allach" id="gdAllAch">' + groups.map((g, gi) => {
-              const gl = arr(g.list);
-              if (!gl.length) return '';
-              const mr = String(g.rarity || '').match(/(\d+)\s*[~～-]\s*(\d+)/);
-              const isRare = !!mr && Number(mr[1]) === 0;
-              return '<div class="ga-group' + (isRare ? ' rare' : '') + '" data-gi="' + gi + '">' +
-                '<div class="ga-head"><span class="rt">' + esc(String(g.rarity || '').replace(/[()（）]/g, '')) + '</span><em>' + g.achieved + ' / ' + g.total + '</em></div>' +
-                '<div class="ga-grid">' + gl.map(a =>
-                  '<div class="ga-item' + (a.got ? ' got' : '') + (isRare ? ' shine' : '') + '" data-got="' + (a.got ? 1 : 0) + '" title="' +
-                    esc(String(a.name || '')) + (a.desc ? ' / ' + esc(String(a.desc)) : '') + '">' +
-                    (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') +
-                    '<span class="nm">' + esc(String(a.name || '')) + '</span></div>').join('') + '</div></div>';
-            }).join('') + '</div>');
+            const allN = allAch.length;
+            const gotN = allAch.filter(a => a.got).length;
+            const hasRare = groups.some(g => { const m = String(g.rarity || '').match(/(\d+)\s*[~～-]\s*(\d+)/); return m && Number(m[1]) === 0; });
+            bits.push('<div class="gse-allach" id="gdAllAch">' +
+              '<div class="acx-head"><div class="t">全部成就</div><div class="s">已获得 ' + gotN + ' / ' + allN + '</div></div>' +
+              groups.map((g, gi) => {
+                const gl = arr(g.list);
+                if (!gl.length) return '';
+                const lab = String(g.rarity || '').replace(/[()（）]/g, '').replace('完成率', '');
+                const mr = String(g.rarity || '').match(/(\d+)\s*[~～-]\s*(\d+)/);
+                const isRare = !!mr && Number(mr[1]) === 0;
+                return '<div class="acx-group' + (isRare ? ' rare' : '') + '">' +
+                  '<div class="acx-gh"><span class="t">' + (isRare ? '✦ ' : '') + esc(lab) + '</span><span class="n">' + g.achieved + ' / ' + g.total + '</span></div>' +
+                  '<div class="acx-grid">' + gl.map(a =>
+                    '<div class="acx-item' + (a.got ? ' got' : '') + (isRare ? ' shine' : '') + '">' +
+                      '<div class="acx-ic">' + (a.icon ? '<img src="' + imgU(a.icon) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') + '</div>' +
+                      '<div class="acx-tx">' +
+                        '<div class="n">' + esc(String(a.name || '')) + '</div>' +
+                        (a.desc ? '<div class="d">' + esc(String(a.desc)) + '</div>' : '') +
+                        '<div class="p">' + (a.percent != null && a.percent !== '' ? ('完成率 ' + esc(String(a.percent)) + '%') : '') + (a.got ? ' · 已解锁' : ' · 未解锁') + '</div>' +
+                      '</div>' +
+                    '</div>').join('') + '</div></div>';
+              }).join('') +
+              (hasRare ? '<div class="acx-legend"><i></i>金色流光边框 = 稀有成就（完成率 0~10%）</div>' : '') +
+            '</div>');
           }
         }
 

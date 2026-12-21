@@ -21568,3 +21568,88 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   #gdStats .gse-achrow{ flex-direction:column; }
   #gdStats .gse-fbar .tag{ display:none; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V173 · 统计页（方案 E）排版放松 + 展开成就重新设计（acx-*）
+     稀有成就（完成率 0~10%）= 金色流光边框；普通成就无任何特效
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats .gse-h{ font-size:16px; margin:0 0 12px !important; }
+#gdStats .gse-stats{ gap:10px !important; margin-bottom:2px; }
+#gdStats .gse-st{ padding:12px 14px !important; border-radius:14px !important; }
+#gdStats .gse-st .k{ font-size:10.5px; }
+#gdStats .gse-st .v{ font-size:19px; margin-top:4px; }
+#gdStats .gse-st .s{ font-size:10.5px; margin-top:3px; }
+#gdStats .gse-sect{ margin:18px 0 10px !important; font-size:13px; }
+#gdStats .gse-achrow{ gap:12px !important; }
+#gdStats .gse-achcard{ padding:14px 16px !important; border-radius:15px !important; gap:14px !important; }
+#gdStats .gse-ring{ width:56px; height:56px; }
+#gdStats .gse-rare{ padding:14px 16px !important; border-radius:15px !important; }
+#gdStats .gse-tiles{ margin-top:12px !important; gap:12px !important; }
+#gdStats .gse-atile{ padding:9px 12px !important; border-radius:13px !important; gap:10px !important; }
+#gdStats .gse-atile img, #gdStats .gse-atile .ph{ width:34px !important; height:34px !important; border-radius:9px !important; }
+#gdStats .gse-atile .t{ font-size:12.5px; }
+#gdStats .gse-atile .s{ font-size:10.5px; margin-top:3px; }
+#gdStats .gse-achall{ font-size:12.5px; margin-left:8px; }
+#gdStats .gse-avs{ gap:8px !important; margin:6px 0 8px !important; }
+#gdStats .gse-avs img{ width:28px !important; height:28px !important; margin-left:-7px; }
+#gdStats .gse-fbars{ margin-top:4px; }
+#gdStats .gse-fbar{ margin-top:10px !important; font-size:11px !important; }
+#gdStats .gse-fbar b{ width:104px !important; }
+#gdStats .gse-fbar .num{ width:72px !important; }
+#gdStats .gse-dlcs, #gdStats .gse-badge{ margin-top:0; }
+#gdStats .gse-dlc{ padding:10px 12px !important; border-radius:13px !important; margin-top:10px !important; }
+#gdStats .gse-dlc .im{ width:52px !important; height:32px !important; border-radius:7px !important; }
+#gdStats .gse-dlc .nm{ font-size:12.5px; }
+#gdStats .gse-badge{ padding:12px 14px !important; border-radius:13px !important; }
+#gdStats .gse-badge .bi{ width:48px !important; height:48px !important; }
+
+/* ── 展开后的「全部成就」面板 ── */
+#gdStats .gse-allach{ margin-top:12px; padding:14px; border-radius:16px; background:var(--surface-2); border:1px solid var(--line-soft); }
+#gdStats .gse-allach.open{ display:block; }
+#gdStats .acx-head{ display:flex; align-items:baseline; gap:8px; margin-bottom:6px; }
+#gdStats .acx-head .t{ font-size:13.5px; font-weight:800; color:var(--text); }
+#gdStats .acx-head .s{ font-size:11px; color:var(--text-3); }
+#gdStats .acx-group{ margin-top:12px; }
+#gdStats .acx-gh{ display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11px; color:var(--text-3); margin-bottom:8px; }
+#gdStats .acx-gh .t{ font-weight:700; color:var(--text-2); }
+#gdStats .acx-gh .n{ color:var(--text-3); flex:none; }
+#gdStats .acx-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(236px, 1fr)); gap:9px; }
+#gdStats .acx-item{
+  position:relative; display:flex; align-items:center; gap:10px; min-width:0;
+  padding:9px 11px; border-radius:12px; background:var(--surface);
+  border:1px solid var(--line-soft); overflow:hidden;
+}
+#gdStats .acx-ic{ width:34px; height:34px; flex:none; border-radius:8px; overflow:hidden; background:var(--surface-3); display:flex; align-items:center; justify-content:center; }
+#gdStats .acx-ic img{ width:100%; height:100%; object-fit:cover; display:block; filter:grayscale(1); opacity:.45; }
+#gdStats .acx-item.got .acx-ic img{ filter:none; opacity:1; }
+#gdStats .acx-ic .ph{ width:100%; height:100%; display:block; }
+#gdStats .acx-tx{ min-width:0; flex:1; }
+#gdStats .acx-tx .n{ font-size:12px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#gdStats .acx-tx .d{ font-size:10.5px; color:var(--text-3); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#gdStats .acx-tx .p{ font-size:10px; color:var(--text-3); opacity:.8; margin-top:2px; }
+#gdStats .acx-item:not(.got){ opacity:.62; }
+
+/* 稀有成就：金色流光边框（动态）；普通成就无任何特效 */
+#gdStats .acx-item.shine{
+  border-color: rgba(255,196,92,.35);
+  box-shadow: 0 0 14px -4px rgba(255,196,92,.45);
+}
+#gdStats .acx-item.shine::before{
+  content:''; position:absolute; inset:0; border-radius:12px; padding:1.2px;
+  background:linear-gradient(115deg,
+    rgba(255,196,92,0) 20%,
+    rgba(255,214,140,.95) 42%,
+    #fff0c8 50%,
+    rgba(255,214,140,.95) 58%,
+    rgba(255,196,92,0) 80%);
+  background-size:280% 280%;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  animation:goldFlow 3.4s linear infinite;
+  pointer-events:none; z-index:2;
+}
+#gdStats .acx-legend{ display:flex; align-items:center; gap:6px; font-size:10px; color:var(--text-3); margin-top:10px; }
+#gdStats .acx-legend i{ width:10px; height:10px; border-radius:3px; background:linear-gradient(135deg,#ffd68a,#f0a23a); display:inline-block; flex:none; }
