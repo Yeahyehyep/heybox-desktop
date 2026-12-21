@@ -22309,3 +22309,58 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   color: #e6edf7 !important;
   box-shadow: 0 4px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.3) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V190 · ①「游戏 / 统计」tab 改回 T1 分段胶囊（灰底 + 白色滑块，不要毛玻璃）
+          ②徽章弹层关闭按钮 = 圆形图标液态玻璃（与面板关闭同款 ✕）
+          ③去掉卡牌信息行，只留 hover 动效
+   ═══════════════════════════════════════════════════════════════ */
+#gamePanelInner .gd-tabs{
+  background: rgba(120,136,160,.14) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 4px !important;
+  gap: 0 !important;
+}
+#gamePanelInner .gd-tabs .gd-thumb{
+  top: 4px !important; bottom: 4px !important;
+  background: #fff !important;
+  box-shadow: 0 2px 8px rgba(20,40,80,.16), 0 1px 1px rgba(20,40,80,.08) !important;
+}
+#gamePanelInner .gd-tabs button{ color: #6b7789 !important; }
+#gamePanelInner .gd-tabs button.on{ color: #111a26 !important; }
+[data-theme="dark"] #gamePanelInner .gd-tabs{ background: rgba(255,255,255,.10) !important; }
+[data-theme="dark"] #gamePanelInner .gd-tabs .gd-thumb{
+  background: #3a4150 !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,.4), 0 1px 1px rgba(0,0,0,.3) !important;
+}
+[data-theme="dark"] #gamePanelInner .gd-tabs button{ color: #8a94a6 !important; }
+[data-theme="dark"] #gamePanelInner .gd-tabs button.on{ color: #fff !important; }
+
+/* 徽章弹层关闭按钮：圆形图标液态玻璃 */
+.gdb-x{
+  width: 30px !important; height: 30px !important; min-width: 30px !important;
+  padding: 0 !important; border-radius: 50% !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  flex: none;
+}
+.gdb-x svg{ display: block; }
+.gdb-x:hover{ transform: scale(1.06); }
+
+/* 卡牌 hover 动效（去掉点击信息行后只留悬停效果） */
+.gdb-item{
+  transition: transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s ease, border-color .2s ease;
+  will-change: transform;
+}
+.gdb-item:hover{
+  transform: translateY(-3px) scale(1.06);
+  box-shadow: 0 8px 18px rgba(20,40,80,.18), 0 0 0 1px rgba(47,134,255,.25);
+  border-color: rgba(47,134,255,.45);
+  z-index: 2;
+}
+.gdb-item:hover img{ filter: brightness(1.05); }
+.gdb-item .n, .gdb-item .g{ transition: color .2s ease; }
+.gdb-item:hover .n{ color: var(--accent-2); }

@@ -10822,14 +10822,13 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<div class="gdb-h"><div><div class="t">游戏徽章</div><div class="s">' +
               esc(String((bd && bd.name) || '未获得徽章')) +
               (Number(bd && bd.level) > 0 ? ' · 等级 ' + esc(String(bd.level)) : '') + '</div></div>' +
-              '<button type="button" class="gdb-x" id="gdbClose">关闭</button></div>' +
+              '<button type="button" class="gdb-x" id="gdbClose" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>' +
             (cards.length ? '<div class="gdb-grid">' + cards.map((c, ci) =>
               '<button type="button" class="gdb-item' + (c.got ? ' got' : '') + '" data-i="' + ci + '">' +
                 (c.img ? '<img src="' + imgU(c.img) + '" alt="" onerror="imgFallback(this)">' : '<span class="ph"></span>') +
                 '<span class="n">' + esc(String(c.name || '')) + '</span>' +
                 '<span class="g">' + (c.got ? '已收集' : '未收集') + '</span>' +
               '</button>').join('') + '</div>' : '<div class="gdb-empty">没有卡牌数据</div>') +
-            '<div class="gdb-info" id="gdbInfo"><span class="dft">点击卡牌查看详情</span></div>' +
             '<div class="gdb-foot">卡牌 ' + (bd.cards || 0) + ' 张' +
               (bd.card_types ? ' / ' + bd.card_types + ' 种' : '') +
               (bd.card_total ? ' · 共 ' + bd.card_total + ' 张' : '') + '</div>' +
@@ -10842,16 +10841,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           };
           m.onclick = (ev) => { if (ev.target === m) closeM(); };
           const cx = m.querySelector('#gdbClose'); if (cx) cx.onclick = closeM;
-          const info = m.querySelector('#gdbInfo');
-          m.querySelectorAll('.gdb-item').forEach(el => {
-            el.onclick = () => {
-              m.querySelectorAll('.gdb-item').forEach(x => x.classList.toggle('sel', x === el));
-              el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-              const c = cards[Number(el.dataset.i)] || {};
-              if (info) info.innerHTML = '<b>' + esc(String(c.name || '卡牌')) + '</b>' +
-                '<span class="chip' + (c.got ? ' got' : '') + '">' + (c.got ? '已收集' : '未收集') + '</span>';
-            };
-          });
         };
         const achRetry = box.querySelector('#gdAchRetry');
         if (achRetry) achRetry.onclick = () => {
