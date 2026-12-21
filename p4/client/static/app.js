@@ -10485,7 +10485,30 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                              (uid ? '&userid=' + encodeURIComponent(uid) : ''), 15000).catch(() => null);
         const who = r.is_me ? '我' : (r.nickname || 'TA');
 
-        const fullAch = arr(al && al.list);
+        let fullAch = arr(al && al.list);
+        /* V180 · 明细不全（ach_list 失败或只回了部分）时，用 /api/gameachall（Steam 全量 + 全局完成率）补齐；
+           解锁状态按名字从 ach_list 里对 */
+        if (r.total && fullAch.length < r.total){
+          try{
+            const ach2 = await get('/api/gameachall?appid=' + encodeURIComponent(appIdStr) +
+              (r.steamid ? '&steamid=' + encodeURIComponent(r.steamid) : ''), 15000);
+            const l2 = arr(ach2 && ach2.list);
+            if (l2.length > fullAch.length){
+              const gotSet = {};
+              fullAch.forEach(x => { if (x.got) gotSet[String(x.name || '')] = 1; });
+              /* ach_list 完全失败时，解锁状态从 gamestats 的抽样 ach_groups 里按名字补 */
+              if (!fullAch.length){
+                arr(r.ach_groups).forEach(g => arr(g.list).forEach(a => { if (a.got) gotSet[String(a.name || '')] = 1; }));
+              }
+              fullAch = l2.map(x => ({
+                name: x.name || '', desc: x.desc || '', icon: x.icon || x.icon_off || '',
+                got: gotSet[String(x.name || '')] ? 1 : 0,
+                percent: (x.percent != null ? Number(x.percent) : -1),
+                hidden: x.hidden
+              }));
+            }
+          }catch(e){}
+        }
         const groups = [];
         if (fullAch.length){
           const rare = fullAch.filter(a => a.percent >= 0 && a.percent < 10);
@@ -10693,6 +10716,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               g.style.display = any ? '' : 'none';
             });
             if (achWrap && achWrap.classList.contains('open')) achWrap.style.maxHeight = 'none';
+            if (typeof acxAnimateIn === 'function') acxAnimateIn();
           };
         });
         /* 成就图标 hover → 小浮框预览（名字 / 描述 / 完成率 / 解锁状态） */
@@ -10722,6 +10746,20 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         if (achRetry) achRetry.onclick = () => {
           openGame(String(g.steam_appid || g.appid || appid), g.name || name || '', '', true, uid, 'stats');
         };
+        /* V180 · 切换筛选时给新出现的图标加一个逐项入场动画 */
+        function acxAnimateIn(){
+          let di = 0;
+          box.querySelectorAll('.acx-item').forEach(el => {
+            const ic = el.querySelector('.acx-ic');
+            if (!ic) return;
+            if (el.style.display === 'none'){ ic.style.animation = ''; ic.style.animationDelay = ''; return; }
+            ic.style.animation = 'none';
+            void ic.offsetWidth;
+            ic.style.animation = 'acxIn .26s cubic-bezier(.2,.8,.3,1) both';
+            ic.style.animationDelay = Math.min(di * 12, 240) + 'ms';
+            di++;
+          });
+        }
       }catch(e){}
     })();
 

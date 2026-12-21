@@ -21856,3 +21856,41 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   border:0; background:none; color:var(--accent-2); font-weight:700; font-size:10.5px;
   cursor:pointer; padding:0; text-decoration:underline;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V180 · 稀有成就「金色流动边框」换成旋转流光（conic + @property），
+          亮度/线条更明显；迷你卡同样；筛选切换加逐项入场动画
+   ═══════════════════════════════════════════════════════════════ */
+@property --acx-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+@keyframes acxSpin{ to{ --acx-ang: 360deg; } }
+@keyframes acxIn{ from{ opacity:0; transform:scale(.82) } to{ opacity:1; transform:none } }
+
+#gdStats .acx-item.shine::before,
+#gdStats .gse-mini.rare::before{
+  background: conic-gradient(from var(--acx-ang),
+    rgba(255,196,92,0) 0deg,
+    rgba(255,214,140,.25) 30deg,
+    #ffe4a0 70deg,
+    #fffbe8 95deg,
+    #ffe4a0 120deg,
+    rgba(255,214,140,.25) 160deg,
+    rgba(255,196,92,0) 200deg,
+    rgba(255,196,92,0) 360deg) !important;
+  background-size: 100% 100% !important;
+  animation: acxSpin 2.6s linear infinite !important;
+  padding: 2px !important;
+}
+#gdStats .acx-item.shine{
+  border-color: rgba(255,196,92,.85) !important;
+  animation: goldGlow 2.2s ease-in-out infinite !important;
+  box-shadow: 0 0 12px -2px rgba(255,196,92,.6);
+}
+#gdStats .gse-mini.rare{
+  border-color: rgba(255,196,92,.85) !important;
+  animation: goldGlow 2.4s ease-in-out infinite !important;
+  box-shadow: 0 0 12px -2px rgba(255,196,92,.55);
+}
+/* 筛选切换入场 */
+#gdStats .acx-item .acx-ic{ will-change: transform, opacity; }
