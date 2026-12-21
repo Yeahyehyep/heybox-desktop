@@ -22044,3 +22044,39 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   display: grid; grid-template-columns: repeat(12, 30px); gap: 8px; padding-top: 10px;
 }
 #gdStats .gse-avgrid-in img{ width: 30px; height: 30px; border-radius: 50%; object-fit: cover; display: block; cursor: pointer; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V185 · ①收起态的 .gse-allach 残留 2px 背景条（灰线）→ 去背景/边框；
+          ②「等 N 位好友」改为与「展开全部成就」同款全宽胶囊按钮，去箭头；
+          ③展开后的头像与上面头像同尺寸 28px
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats .gse-allach{
+  background: transparent !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 0 !important;
+  border-top: 1px solid transparent !important;
+  border-radius: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+#gdStats .gse-allach.open{ border-top-color: var(--line-soft) !important; }
+
+#gdStats .gse-avfoot{ margin-top: 12px; }
+#gdStats .gse-avfoot .gse-more{ margin: 0; }
+
+#gdStats .gse-avgrid-in{
+  grid-template-columns: repeat(12, 28px) !important;
+  gap: 8px !important;
+}
+#gdStats .gse-avgrid-in img{
+  width: 28px !important; height: 28px !important;
+  border-radius: 50% !important; object-fit: cover !important;
+  border: 2px solid var(--surface) !important;
+  box-sizing: content-box;
+}
+
+
+/* V185b · 展开头像网格的尺寸与上面一行一致（border-box: 28 含 2px 白边） */
+#gdStats .gse-avgrid-in img{ box-sizing: border-box !important; }

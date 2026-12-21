@@ -10679,10 +10679,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           bits.push('<div class="gse-secT">Steam 好友相关</div>' +
             '<div class="gse-card gse-frcard">' +
             '<div class="gse-subcnt">拥有这款游戏 <span class="gse-chip">' + ownedN + ' 人</span></div>' +
-            '<div class="gse-avs">' + avHead +
-              (extra > 0 ? '<button type="button" class="gse-avmore gse-avbtn" id="gdAvMore" data-n="' + extra + '" aria-expanded="false">等 ' + extra + ' 位好友 <i>›</i></button>' : '') +
-            '</div>' +
+            '<div class="gse-avs">' + avHead + '</div>' +
             (avRest ? '<div class="gse-avgrid" id="gdAvGrid"><div class="gse-avgrid-in">' + avRest + '</div></div>' : '') +
+            (extra > 0 ? '<div class="gse-avfoot"><button type="button" class="gse-more" id="gdAvMore" data-n="' + extra + '" aria-expanded="false">等 ' + extra + ' 位好友</button></div>' : '') +
             fbars.map(b => {
               const h = Number(b.hour) || 0;
               const w = Math.max(1.5, Math.round(h / maxH * 1000) / 10);
@@ -10791,7 +10790,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             avBtn.classList.toggle('open', opened);
             avBtn.setAttribute('aria-expanded', opened ? 'true' : 'false');
             const n = avBtn.dataset.n || '';
-            avBtn.innerHTML = opened ? '收起 <i>⌄</i>' : ('等 ' + n + ' 位好友 <i>›</i>');
+            avBtn.textContent = opened ? '收起' : ('等 ' + n + ' 位好友');
           };
         }
         const achRetry = box.querySelector('#gdAchRetry');
