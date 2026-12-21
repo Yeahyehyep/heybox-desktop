@@ -22374,3 +22374,61 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 .gdb-item .g{ display: block !important; }
 .gdb-item .n{ margin-top: 6px !important; }
 .gdb-item .g{ margin-top: 3px !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V200 · 游戏详情「游戏」tab = 方案 E（iOS 分组卡片，对照 docs/gametab2-E.png）
+     标题·评分 / 价格 / 标签 一组；4 宫格数据；简介与详情卡片；评价
+   ═══════════════════════════════════════════════════════════════ */
+#gamePanelInner .gd-ig{
+  background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 15px;
+  margin-top: 12px; overflow: hidden;
+}
+#gamePanelInner .gd-irow{
+  display: flex; align-items: center; gap: 10px; padding: 11px 14px;
+  border-top: 1px solid var(--line-soft); font-size: 12px;
+}
+#gamePanelInner .gd-irow:first-child{ border-top: 0; }
+#gamePanelInner .gd-ibadge{
+  flex: none; background: linear-gradient(135deg,#ff9f43,#f06a1e); color: #fff;
+  border-radius: 9px; padding: 4px 8px; font-size: 15px; font-weight: 800;
+}
+#gamePanelInner .gd-ititle{ flex: 1; min-width: 0; }
+#gamePanelInner .gd-ititle b{ font-size: 17px; font-weight: 800; color: var(--text); }
+#gamePanelInner .gd-ititle i{ font-style: normal; font-size: 10.5px; color: var(--text-3); margin-left: 6px; }
+#gamePanelInner .gd-ititle em{ display: block; font-style: normal; font-size: 10px; color: var(--text-3); margin-top: 2px; }
+#gamePanelInner .gd-iar{ flex: none; color: var(--text-3); font-size: 15px; line-height: 1; }
+#gamePanelInner .gd-iar-btn{ border: 0; background: none; padding: 0 2px; cursor: pointer; font-size: 16px; }
+#gamePanelInner .gd-ik{ width: 44px; flex: none; color: var(--text-3); font-size: 11px; }
+#gamePanelInner .gd-iv{ flex: 1; min-width: 0; }
+#gamePanelInner .gd-iprice b{ font-size: 18px; font-weight: 800; }
+#gamePanelInner .gd-iprice s{ color: var(--text-3); font-size: 11px; margin-left: 6px; }
+#gamePanelInner .gd-iprice i{ font-style: normal; color: #e0503f; font-size: 11px; margin-left: 4px; }
+#gamePanelInner .gd-itags{ display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+#gamePanelInner .gd-itags .gd-chip{ font-size: 10.5px; font-weight: 600; border-radius: 999px; padding: 3px 9px; background: var(--surface); color: var(--text-2); border: 1px solid var(--line-soft); }
+#gamePanelInner .gd-itags .gd-feat{ font-size: 10.5px; }
+
+#gamePanelInner .gd-erow{ display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+#gamePanelInner .gd-ec{
+  min-width: 0; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 13px;
+  padding: 10px 8px; text-align: center;
+}
+#gamePanelInner .gd-ec.tap{ cursor: pointer; }
+#gamePanelInner .gd-ec:hover{ background: var(--surface-3); }
+#gamePanelInner .gd-ec .v{ font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+#gamePanelInner .gd-ec .k{ font-size: 9.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gamePanelInner .gd-statgrid-old{ display: none !important; }
+
+#gamePanelInner .gd-sec-t-info{ margin-top: 16px !important; }
+#gamePanelInner .gd-info2{
+  display: block !important;
+  background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 15px;
+  padding: 0 14px !important; margin-top: 8px;
+}
+#gamePanelInner .gd-info2 .i2{
+  display: flex !important; align-items: center !important; justify-content: space-between !important;
+  gap: 10px; padding: 11px 0 !important; border-top: 1px solid var(--line-soft); font-size: 12px;
+}
+#gamePanelInner .gd-info2 .i2:first-child{ border-top: 0; }
+#gamePanelInner .gd-info2 .i2 > span{ color: var(--text-3); }
+#gamePanelInner .gd-info2 .i2 > b{ color: var(--text); font-weight: 600; }
