@@ -22374,3 +22374,96 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 .gdb-item .g{ display: block !important; }
 .gdb-item .n{ margin-top: 6px !important; }
 .gdb-item .g{ margin-top: 3px !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V204 · 游戏详情「游戏」tab = 方案 E1-A（浅色 Liquid Glass，对照 docs/gametab5-E1a.png）
+     封面→缩略图→玻璃信息卡（标题·评分｜免费+价格｜标签）→2×2 玻璃数据卡→简介/详情/评价
+   ═══════════════════════════════════════════════════════════════ */
+#gamePanelInner .gd-ecard{
+  background: color-mix(in srgb, var(--surface, #fff) 72%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--line-soft, #e6eaf2) 85%, transparent);
+  border-radius: 18px;
+  padding: 14px 16px;
+  box-shadow: 0 10px 30px rgba(30,45,80,.10), inset 0 1px 0 rgba(255,255,255,.9);
+}
+[data-theme="dark"] #gamePanelInner .gd-ecard{
+  box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+}
+#gamePanelInner .gd-ehead{ display: flex; align-items: center; gap: 10px; }
+#gamePanelInner .gd-etitle{ min-width: 0; }
+#gamePanelInner .gd-etitle b{ font-size: 24px; font-weight: 800; color: var(--text); letter-spacing: -.2px; }
+#gamePanelInner .gd-etitle i{ font-style: normal; font-size: 12px; color: var(--text-3); margin-left: 6px; }
+#gamePanelInner .gd-ebadge{
+  margin-left: auto; width: 52px; height: 34px; border-radius: 10px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg,#ff9f43,#f06a1e); color: #fff; font-size: 18px; font-weight: 800;
+}
+#gamePanelInner .gd-enum{ font-size: 10.5px; color: var(--text-3); flex: none; }
+#gamePanelInner .gd-ehr{ height: 1px; background: var(--line-soft); opacity: .8; margin: 10px 0; }
+#gamePanelInner .gd-eprice{ display: flex; align-items: center; gap: 10px; }
+#gamePanelInner .gd-epmain{ font-size: 20px; font-weight: 800; color: var(--text); }
+#gamePanelInner .gd-epwas{ color: var(--text-3); font-size: 11px; }
+#gamePanelInner .gd-epoff{ color: #e0503f; font-size: 11px; }
+#gamePanelInner .gd-eppill{
+  margin-left: auto; border: 0; cursor: pointer; flex: none;
+  font-size: 11px; font-weight: 700; border-radius: 999px; padding: 5px 12px;
+  color: var(--accent-2, #0a84ff);
+  background: color-mix(in srgb, var(--accent-2, #0a84ff) 12%, transparent);
+}
+#gamePanelInner .gd-echips{ display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+#gamePanelInner .gd-echip{
+  font-size: 10.5px; font-weight: 600; border-radius: 999px; padding: 4px 10px;
+  background: color-mix(in srgb, var(--text-3) 12%, transparent); color: var(--text-2);
+}
+#gamePanelInner .gd-echips .gd-feat{ font-size: 10.5px; }
+#gamePanelInner .gd-echips img{ width: 16px; height: 16px; border-radius: 4px; }
+
+/* 2×2 玻璃数据卡 */
+#gamePanelInner .gd-e1stats{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#gamePanelInner .gd-e1st{
+  border-radius: 18px; padding: 12px 14px; min-width: 0;
+  background: color-mix(in srgb, var(--surface, #fff) 72%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--line-soft, #e6eaf2) 85%, transparent);
+  box-shadow: 0 10px 30px rgba(30,45,80,.08), inset 0 1px 0 rgba(255,255,255,.9);
+}
+#gamePanelInner .gd-e1st.tap{ cursor: pointer; }
+#gamePanelInner .gd-e1st:hover{ background: color-mix(in srgb, var(--surface, #fff) 85%, transparent); }
+#gamePanelInner .gd-e1st .k{ font-size: 10.5px; color: var(--text-3); font-weight: 600; }
+#gamePanelInner .gd-e1st .v{ font-size: 22px; font-weight: 800; margin-top: 4px; letter-spacing: -.3px; color: var(--text); }
+#gamePanelInner .gd-e1st .s{ font-size: 10px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gamePanelInner .gd-statgrid-old{ display: none !important; }
+
+/* 详情卡片（iOS 行） */
+#gamePanelInner .gd-sec-t-info{ margin-top: 18px !important; }
+#gamePanelInner .gd-info2{
+  display: block !important;
+  background: color-mix(in srgb, var(--surface, #fff) 72%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--line-soft, #e6eaf2) 85%, transparent);
+  box-shadow: 0 10px 30px rgba(30,45,80,.08), inset 0 1px 0 rgba(255,255,255,.9);
+  border-radius: 18px; padding: 2px 16px !important; margin-top: 8px;
+}
+#gamePanelInner .gd-info2 .i2{
+  display: flex !important; align-items: center !important; justify-content: space-between !important;
+  gap: 10px; padding: 11px 0 !important; border-top: 1px solid var(--line-soft) !important;
+  font-size: 12.5px !important;
+}
+#gamePanelInner .gd-info2 .i2:first-child{ border-top: 0 !important; }
+#gamePanelInner .gd-info2 .i2 > span{ color: var(--text-3); }
+#gamePanelInner .gd-info2 .i2 > b{ color: var(--text); font-weight: 600; }
+
+/* 简介 / 评价区域圆角玻璃卡 */
+#gamePanelInner .gd-sec.gd-review{
+  background: color-mix(in srgb, var(--surface, #fff) 72%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--line-soft, #e6eaf2) 85%, transparent);
+  box-shadow: 0 10px 30px rgba(30,45,80,.08), inset 0 1px 0 rgba(255,255,255,.9);
+  border-radius: 18px; padding: 14px 16px !important; margin-top: 18px;
+}

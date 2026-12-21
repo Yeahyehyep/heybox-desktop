@@ -9021,6 +9021,32 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       }).join('');
     })();
 
+    /* V204 · 方案 E1-A 的 2×2 玻璃数据卡（当前在线 / 全语言好评率 / 小黑盒玩家数 / 平均游戏时间） */
+    const e1aStats = (() => {
+      const gd = arr((g.user_num || {}).game_data);
+      if (!gd.length) return '';
+      const info = x => {
+        const a2 = arr((x.hb_rich_text || {}).attrs);
+        const txt = a2.length ? a2.map(y => String(y.text || '')).join('').trim() : '';
+        return txt || String(x.value || '');
+      };
+      const find = re => gd.find(x => re.test(String(x.desc || '')));
+      const cur = find(/当前在线/), trend = find(/趋势/);
+      const good = find(/好评率/), peak = find(/峰值/);
+      const hb = find(/小黑盒玩家/), sales = find(/销量/);
+      const avg = find(/平均游戏时间/), low = find(/史低/);
+      const cell = (k, v, s, sheet) => v
+        ? '<div class="gd-e1st' + (sheet ? ' tap' : '') + '"' + (sheet ? ' data-sheet="' + sheet + '"' : '') + '>' +
+            '<div class="k">' + k + '</div><div class="v">' + esc(String(v)) + '</div>' +
+            (s ? '<div class="s">' + s + '</div>' : '') +
+          '</div>'
+        : '';
+      return cell('当前在线', cur && info(cur), trend ? esc(String(trend.desc || '')) + ' ▸' : '', 'online')
+        + cell('全语言好评率', good && info(good), peak ? esc(String(peak.desc || '')) + ' ' + esc(info(peak)) : '', '')
+        + cell('小黑盒玩家数', hb && info(hb), sales ? esc(String(sales.desc || '')) + ' ' + esc(info(sales)) : '', '')
+        + cell('平均游戏时间', avg && info(avg), low ? esc(String(low.desc || '')) + ' ' + esc(info(low)) + ' ▸' : '', 'playtime');
+    })();
+
     /* 折扣剩余天数 */
     const daysLeft = (() => {
       const ts = Number(g.deadline_timestamp || pr.deadline_timestamp || (g.price || {}).deadline_timestamp) || 0;
@@ -9133,54 +9159,40 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           '</div>';
         })() +
 
-        /* ── 价格条（紧跟封面，对齐 App） ── */
-        '<div class="gd-pricebar">' +
-          (g.is_free || pr.is_free
-            ? '<div class="pd-main">免费</div>'
-            : '<div class="pd-main"><i>¥</i>' + esc(String(pr.current || '')) + '</div>' +
-              '<div class="pd-right">' +
-                '<div class="pd-top">' +
-                  (Number(pr.is_lowest) === 1 ? '历史最低' : '') +
-                  (daysLeft > 0 ? (Number(pr.is_lowest) === 1 ? ' ' : '') + '剩余' + daysLeft + '天' : '') +
-                '</div>' +
-                /* 只有真打折（折扣>0 且原价≠现价）才显示 -xx% 与划掉的原价，
-                   否则会出现「¥80 ¥80」这种无意义的删除线 */
-                ((Number(pr.discount) > 0 && pr.initial &&
-                  String(pr.initial) !== String(pr.current))
-                  ? '<div class="pd-bot">' +
-                      '<span class="pd-off">-' + esc(String(pr.discount)) + '%</span>' +
-                      '<s class="pd-was">¥' + esc(String(pr.initial)) + '</s>' +
-                    '</div>'
-                  : '') +
-              '</div>') +
-          '<button class="pd-btn" id="gdToPrice">全区价格/趋势 ▸</button>' +
-        '</div>' +
-
-        /* ── 标题区：名称 / 英文名 / 评分块 ── */
-        '<div class="gd-titleblk">' +
-          '<div class="gd-tl">' +
-            '<h1>' + esc(String(g.name || name || '')) + '</h1>' +
-            (g.name_en ? '<div class="gd-en">' + esc(String(g.name_en)) + '</div>' : '') +
-          '</div>' +
-          (g.score ? '<div class="gd-scorebox"><b>' + esc(String(scoreVal || g.score)) + '</b>' +
-            '<span>' + (scoreNum >= 10000
+        /* ── V204 · 方案 E1-A：玻璃信息卡（标题·评分｜免费+全区价格｜标签） ── */
+        '<div class="gd-sec"><div class="gd-ecard">' +
+          '<div class="gd-ehead">' +
+            '<span class="gd-etitle"><b>' + esc(String(g.name || name || '')) + '</b>' +
+              (g.name_en ? '<i>' + esc(String(g.name_en)) + '</i>' : '') + '</span>' +
+            (g.score ? '<span class="gd-ebadge">' + esc(String(scoreVal || g.score)) + '</span>' : '') +
+            (g.score ? '<span class="gd-enum">' + (scoreNum >= 10000
               ? (scoreNum / 10000).toFixed(1).replace(/\.0$/, '') + '万人评分'
-              : String(scoreNum || '') + '人评分') + '</span></div>' : '') +
-        '</div>' +
+              : String(scoreNum || '') + '人评分') + '</span>' : '') +
+          '</div>' +
+          '<div class="gd-ehr"></div>' +
+          '<div class="gd-eprice">' +
+            ((g.is_free || pr.is_free)
+              ? '<span class="gd-epmain">免费</span>'
+              : (pr.current
+                ? '<span class="gd-epmain">¥' + esc(String(pr.current)) + '</span>' +
+                  (Number(pr.discount) > 0 && pr.initial && String(pr.initial) !== String(pr.current)
+                    ? '<s class="gd-epwas">¥' + esc(String(pr.initial)) + '</s><span class="gd-epoff">-' + esc(String(pr.discount)) + '%</span>' : '')
+                : '')) +
+            '<button type="button" class="gd-eppill" id="gdToPrice">全区价格 / 趋势 ▸</button>' +
+          '</div>' +
+          '<div class="gd-ehr"></div>' +
+          '<div class="gd-echips">' + plats + feats + chips.map(c =>
+            '<span class="gd-echip">' + esc(c) + '</span>').join('') + '</div>' +
+        '</div></div>' +
 
-        /* ── 平台图标 + 特性（中文 / 人数 / 手柄 / Steam Deck） ── */
-        '<div class="gd-platrow">' + plats + feats + '</div>' +
-
-        /* ── 分类标签 ── */
-        (chips.length ? '<div class="gd-tagchips">' + chips.map(c =>
-            '<span class="gd-chip">' + esc(c) + '</span>').join('') + '</div>' : '') +
-
-        /* ── 数据格子 2×4 ── */
-                (statCells ? '<div class="gd-statgrid">' + statCells + '</div>' : '') +
+        /* ── 数据格子：旧的保留但隐藏（data-sheet 弹层仍可被按钮触发）；显示用 E1-A 2×2 玻璃卡 ── */
+        (statCells ? '<div class="gd-statgrid gd-statgrid-old">' + statCells + '</div>' : '') +
+        (e1aStats ? '<div class="gd-sec"><div class="gd-e1stats">' + e1aStats + '</div></div>' : '') +
 
         /* ── 游戏简介 + 获奖 ── */
         (g.about_the_game
           ? '<div class="gd-sec"><div class="gd-sec-t">游戏简介</div>' +
+            '<div class="gd-ecard">' +
             (arr(g.game_award).length
               ? '<div class="gd-awards">' + arr(g.game_award).map(a =>
                   '<div class="gd-award">' +
@@ -9189,9 +9201,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                     '<b>' + esc(String(a.detail_name || '')) + '</b>' +
                   '</div>').join('') + '</div>' : '') +
             '<p class="gd-about" data-fold="1">' + emojiText(esc(String(g.about_the_game))) + '</p>' +
-            '<button class="gd-more">展开全部</button></div>' : '') +
+            '<button class="gd-more">展开全部</button></div></div>' : '') +
 
         /* ── 信息两列 ── */
+        '<div class="gd-sec-t gd-sec-t-info">详情</div>' +
         '<div class="gd-info2">' +
           (g.release_date ? '<div class="i2"><span>发布时间</span><b>' + esc(String(g.release_date)) + '</b></div>' : '') +
           (devName ? '<div class="i2"><span>开发商</span><b class="tap" data-sheet="dev" data-k="' + esc(devName) +
