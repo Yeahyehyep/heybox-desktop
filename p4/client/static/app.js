@@ -9368,6 +9368,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         sheet.classList.remove('show');
       };
       const openSheet = (title) => {
+        sheet.classList.remove('pr-light');
         titleEl.textContent = title;
         const oldVer = sheet.querySelector('.gd-sheet-bar .pr-verwrap');
         if (oldVer) oldVer.remove();
@@ -9780,6 +9781,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
 
       const showPrice = async () => {
         openSheet('全区价格/趋势');
+        sheet.classList.add('pr-light');   /* V207 · 方案 P2-A：浅色 iOS 分组风格 */
         const aid = String(g.steam_appid || g.appid || appid);
         let base;
         try{ base = await get('/api/prices?appid=' + encodeURIComponent(aid), 20000); } catch (e){ base = null; }
@@ -9861,7 +9863,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           box.innerHTML = '<svg class="pr-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' +
             grid +
             '<path d="' + dp + ' L' + W + ',' + H + ' L0,' + H + ' Z" class="pr-area" stroke="none"/>' +
-            '<path d="' + dp + '" fill="none" stroke="#e6e9ef" stroke-width="1.4"/>' +
+            '<path class="pr-line" d="' + dp + '" fill="none" stroke-width="1.6"/>' +
             dots +
             '<line class="pr-cross" x1="0" y1="0" x2="0" y2="' + H + '" style="display:none"/>' +
             '<rect class="pr-hit" x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent"/>' +
@@ -9871,8 +9873,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           /* Y 轴刻度 + 货币单位（都贴右对齐） */
           const yAxis = host.querySelector('.pr-yaxis');
           yAxis.innerHTML = '<span class="u">' + esc(cur) + '</span>' +
-            [mx, (mx + mn) / 2, mn].map((v, i2) =>
-              '<span class="t" style="top:' + (PADT + (H - PADT - PADB) * i2 / 2) + 'px">' +
+            [mx, mn].map((v, i2) =>
+              '<span class="t" style="top:' + (PADT + (H - PADT - PADB) * (i2 ? 1 : 0)) + 'px">' +
               fmtN(v) + '</span>').join('');
 
           /* X 轴四段 */
@@ -9963,8 +9965,12 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             (idx === 0 ? '<div class="pr-trend" data-cc="' + esc(String(x.rcc || 'cn')) + '"></div>' : '') +
           '</div>';
 
+        const _vdesc = String((vers.find(v => v.on) || vers[0] || {}).desc || '')
+          .replace(/[()（）]/g, ' · ').replace(/\s+/g, ' ').replace(/\s*·\s*$/, '').trim();
         cntEl.innerHTML =
+          '<div class="pr-headsub"><b>' + esc(_vdesc || '价格版本') + '</b><span>' + regs.length + ' 个区服</span></div>' +
           '<div class="pr-thead"><span>区服</span><span>现价/折扣</span><span>原价</span></div>' +
+          '<div class="pr-sechead"><span>各区价格</span><span>按价格升序</span></div>' +
           '<div class="pr-list">' + regs.map(rowHtml).join('') + '</div>';
 
         /* 渲染某行的趋势 */
@@ -9973,8 +9979,14 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           if (!wrap) return;
           wrap.innerHTML = '<div class="pr-empty">加载中…</div>';
           const d2 = await loadHist(cc);
+          const _rg0 = regs.find(x => String(x.rcc || '').toLowerCase() === String(cc || '').toLowerCase()) || regs[0] || {};
+          const _low0 = isLowest(_rg0);
           wrap.innerHTML =
-            '<div class="pr-trend-top"><span class="t">价格趋势</span>' +
+            '<div class="pr-trend-top"><span class="pr-bigwrap"><b class="pr-big">' +
+                (_rg0.current ? '¥' + esc(String(_rg0.current)) : '—') + '</b>' +
+                (_low0 ? '<em class="pr-lowtag">史低</em>' : '') +
+                (_rg0.disc ? '<em class="pr-offtxt">-' + esc(String(_rg0.disc)) + '%</em>' : '') +
+              '</span>' +
               '<div class="pr-seg">' +
                 '<button data-r="6">6个月</button>' +
                 '<button data-r="12" class="on">12个月</button>' +
