@@ -21494,3 +21494,77 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 }
 #userPanel .ug-last{ line-height: 1.25 !important; }
 #userPanel .ug-last i{ transform: translateY(0.7px); flex: none; }  /* V168b · 0.7px 光学微调（0 偏上 ~1px，1.4 偏下 1.5px，取中值） */
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V172 · 游戏详情「统计」tab = 方案 E（对照 docs/gamepage-stats-E.png）
+     4 张统计卡 / 成就环形大卡+稀有分布 / 已获得成就条目+展开全部 /
+     Steam 好友对比条 / DLC 卡片 / 游戏徽章卡
+   ═══════════════════════════════════════════════════════════════ */
+#gdStats .gse{ display:block; }
+#gdStats .gse-h{ font-size:15px; font-weight:800; margin:0 0 10px; color:var(--text); }
+#gdStats .gse-stats{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:4px; }
+#gdStats .gse-st{ min-width:0; background:var(--surface-2); border:1px solid var(--line-soft); border-radius:13px; padding:10px 12px; }
+#gdStats .gse-st .k{ font-size:10px; color:var(--text-3); }
+#gdStats .gse-st .v{ font-size:18px; font-weight:800; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text); }
+#gdStats .gse-st .v small{ font-size:10.5px; font-weight:600; color:var(--text-3); margin-left:3px; }
+#gdStats .gse-st .s{ font-size:10px; color:var(--text-3); opacity:.8; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#gdStats .gse-sect{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; font-weight:800; margin:14px 0 8px; color:var(--text); }
+#gdStats .gse-chip{ display:inline-flex; align-items:center; gap:4px; font-size:10.5px; font-weight:600; border-radius:999px; padding:2px 9px; background:var(--surface-2); color:var(--text-2); border:0; cursor:default; }
+#gdStats .gse-chip.amber{ background:rgba(229,162,60,.14); color:#a96a12; }
+#gdStats .gse-chip.green{ background:rgba(57,165,106,.12); color:#2f8f5b; }
+#gdStats .gse-chip.gray{ color:var(--text-3); }
+#gdStats button.gse-chip.gf-tab2{ cursor:pointer; }
+#gdStats .gse-achrow{ display:flex; gap:10px; }
+#gdStats .gse-achcard{ flex:1.6; min-width:0; display:flex; gap:12px; align-items:center; background:var(--surface-2); border:1px solid var(--line-soft); border-radius:13px; padding:11px 13px; }
+#gdStats .gse-ring{ width:52px; height:52px; border-radius:50%; position:relative; flex:none;
+  background:conic-gradient(var(--rc, #e5a23c) var(--p, 0%), color-mix(in srgb, var(--text-3) 22%, transparent) 0); }
+#gdStats .gse-ring::before{ content:''; position:absolute; inset:6px; border-radius:50%; background:var(--surface); }
+#gdStats .gse-ring span{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:var(--text-2); }
+#gdStats .gse-achmid{ flex:1; min-width:0; }
+#gdStats .gse-achlab{ font-size:11px; color:var(--text-3); }
+#gdStats .gse-bar{ height:6px; border-radius:6px; background:var(--surface-3); overflow:hidden; margin-top:6px; }
+#gdStats .gse-bar i{ display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,#f0b429,#e58b1a); }
+#gdStats .gse-achsub{ font-size:10.5px; color:var(--text-3); margin-top:6px; }
+#gdStats .gse-rare{ flex:1; min-width:0; background:var(--surface-2); border:1px solid var(--line-soft); border-radius:13px; padding:11px 13px; }
+#gdStats .gse-rare .k{ font-size:10px; color:var(--text-3); }
+#gdStats .gse-rarechips{ display:flex; gap:5px; flex-wrap:wrap; margin-top:7px; }
+#gdStats .gse-tiles{ display:flex; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap; }
+#gdStats .gse-atile{ display:flex; align-items:center; gap:8px; border:1px solid var(--line-soft); border-radius:12px; padding:7px 10px; background:var(--surface); min-width:0; }
+#gdStats .gse-atile img{ width:30px; height:30px; border-radius:8px; object-fit:cover; flex:none; }
+#gdStats .gse-atile .ph{ width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg,#f5c14e,#e78b2a); flex:none; }
+#gdStats .gse-atile .t{ font-size:12px; font-weight:700; color:var(--text); }
+#gdStats .gse-atile .s{ font-size:10px; color:var(--text-3); margin-top:2px; }
+#gdStats .gse-achnone{ font-size:11px; color:var(--text-3); }
+#gdStats .gse-achall{ border:0; background:none; color:var(--accent-2); font-size:12px; font-weight:700; cursor:pointer; padding:0; margin-left:6px; }
+#gdStats .gse-allach{ display:none; margin-top:10px; }
+#gdStats .gse-allach.open{ display:block; }
+#gdStats .gse-avs{ display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:4px 0 6px; }
+#gdStats .gse-avs img{ width:26px; height:26px; border-radius:50%; object-fit:cover; border:2px solid var(--surface); margin-left:-6px; background:var(--surface-3); }
+#gdStats .gse-avs img:first-child{ margin-left:0; }
+#gdStats .gse-avmore{ font-size:10.5px; color:var(--text-3); margin-left:6px; }
+#gdStats .gse-fbars{ margin-top:2px; }
+#gdStats .gse-fbar{ display:flex; align-items:center; gap:8px; margin-top:8px; font-size:10.5px; color:var(--text-2); }
+#gdStats .gse-fbar b{ width:96px; flex:none; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#gdStats .gse-fbar .track{ flex:1; height:8px; background:var(--surface-3); border-radius:6px; overflow:hidden; }
+#gdStats .gse-fbar .track i{ display:block; height:100%; border-radius:6px; background:color-mix(in srgb, var(--accent-2) 45%, transparent); }
+#gdStats .gse-fbar.me .track i{ background:linear-gradient(90deg,#2f86ff,#39a56a); }
+#gdStats .gse-fbar .num{ width:70px; text-align:right; font-weight:700; color:var(--text-2); flex:none; }
+#gdStats .gse-fbar .tag{ width:56px; text-align:right; color:var(--text-3); flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#gdStats .gse-dlcs{ margin-top:2px; }
+#gdStats .gse-dlc{ display:flex; align-items:center; gap:10px; border:1px solid var(--line-soft); border-radius:12px; padding:8px 10px; margin-top:8px; background:var(--surface); }
+#gdStats .gse-dlc .im{ width:46px; height:28px; border-radius:6px; object-fit:cover; flex:none; background:var(--surface-3); }
+#gdStats .gse-dlc .nm{ flex:1; min-width:0; font-size:12px; font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#gdStats .gse-dlc .st{ flex:none; font-size:10.5px; color:var(--text-3); background:var(--surface-2); border-radius:999px; padding:2px 8px; }
+#gdStats .gse-badge{ display:flex; align-items:center; gap:12px; border:1px solid var(--line-soft); border-radius:12px; padding:10px 12px; margin-top:8px; background:var(--surface); }
+#gdStats .gse-badge .bi{ width:46px; height:46px; border-radius:12px; background:var(--surface-2); display:flex; align-items:center; justify-content:center; color:var(--text-3); font-size:20px; flex:none; object-fit:cover; }
+#gdStats .gse-badge .in{ flex:1; min-width:0; }
+#gdStats .gse-badge .nm{ font-size:13px; font-weight:700; color:var(--text); }
+#gdStats .gse-badge .sub{ font-size:10px; color:var(--text-3); margin-top:3px; }
+#gdStats .gse-badge .cards{ flex:none; margin-left:auto; text-align:right; font-size:10.5px; color:var(--text-3); }
+#gdStats .gse-badge .cards b{ display:block; font-size:14px; color:var(--text-2); }
+@media (max-width: 700px){
+  #gdStats .gse-stats{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #gdStats .gse-achrow{ flex-direction:column; }
+  #gdStats .gse-fbar .tag{ display:none; }
+}
