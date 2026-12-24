@@ -23006,3 +23006,33 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 #gdSheet.pr-light .firm-cards .ov .nm{ color: #1c1c1e; font-size: 12px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #gdSheet.pr-light .firm-cards .ov .pr{ color: #8e8e93; font-size: 10.5px; margin-top: 3px; }
 #gdSheet.pr-light .firm-cards .cv .sh-score{ background: #ff9f43; color: #fff; font-size: 10px; padding: 3px 6px; border-radius: 7px; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V220 · 价格页：版本菜单不空白、去趋势大价行、tooltip 不裁切、精选卡片改回封面叠字
+   ═══════════════════════════════════════════════════════════════ */
+/* 版本下拉菜单：宽度贴合文字，右对齐到按钮（不再一大片空白） */
+#gdSheet.pr-light .pr-vermenu{ min-width: 0 !important; width: max-content; right: 0; left: auto; padding: 4px; }
+#gdSheet.pr-light .pr-vermenu .it{ padding: 7px 14px; }
+
+/* 趋势头部大价行去掉（按要求去掉），分段靠右 */
+#gdSheet.pr-light .pr-trend-top{ justify-content: flex-end; }
+#gdSheet.pr-light .pr-trend-top .pr-bigwrap{ display: none !important; }
+
+/* tooltip 不裁切：宽度自适应、去掉 104px 固定宽与 ellipsis */
+#gdSheet.pr-light .pr-tip{ width: auto !important; max-width: 240px; min-height: 0 !important; padding: 6px 10px !important; }
+#gdSheet.pr-light .pr-tip .p{ overflow: visible !important; text-overflow: clip !important; gap: 4px !important; }
+#gdSheet.pr-light .pr-tip .p i{ margin-left: 0 !important; flex: none; }
+#gdSheet.pr-light .pr-tip .c{ overflow: visible !important; text-overflow: clip !important; }
+#gdSheet.pr-light .pr-tip .p b{ flex: none; }
+
+/* 精选卡片：封面 3:4 铺满 + 底部渐变遮罩 + 白色标题/价格叠在图上（参考图 2） */
+#gdSheet.pr-light .firm-cards{ align-items: flex-start; }
+#gdSheet.pr-light .firm-cards .fcard{ flex: 0 0 140px; background: transparent !important; box-shadow: none !important; overflow: visible !important; }
+#gdSheet.pr-light .firm-cards .cv{ position: relative; aspect-ratio: 3 / 4 !important; height: auto !important; overflow: hidden !important; border-radius: 14px; background: #dfe3ea; box-shadow: none !important; }
+#gdSheet.pr-light .firm-cards .cv img{ display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0 !important; }
+#gdSheet.pr-light .firm-cards .cv .shade{ display: block !important; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 42%, rgba(0,0,0,.80) 100%); }
+#gdSheet.pr-light .firm-cards .cv .ov{ position: absolute !important; left: 10px; right: 10px; bottom: 10px; padding: 0; color: #fff; }
+#gdSheet.pr-light .firm-cards .ov .nm{ color: #fff; font-size: 12px; font-weight: 800; line-height: 1.3; }
+#gdSheet.pr-light .firm-cards .ov .pr{ color: rgba(255,255,255,.88); font-size: 10.5px; margin-top: 2px; }
+#gdSheet.pr-light .firm-cards .cv .sh-score{ top: 8px; right: 8px; }
