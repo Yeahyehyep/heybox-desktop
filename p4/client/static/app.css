@@ -22723,3 +22723,117 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   cursor: pointer;
 }
 #gamePanelInner .gd-more:hover{ background: color-mix(in srgb, var(--accent-2, #0a84ff) 8%, transparent) !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V216 · 方案 T-A 标签 / F1 厂商·DLC·媒体评分（浅色 iOS）/ R1 游戏评价
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── T-A 标签分组 ── */
+#gamePanelInner .gd-echips{ display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
+#gamePanelInner .gd-tagrow{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#gamePanelInner .gd-tlab{ font-size: 9.5px; font-weight: 700; letter-spacing: .5px; color: var(--text-3); margin-right: 2px; white-space: nowrap; }
+#gamePanelInner .gd-echips .gd-echip{ font-size: 11px; font-weight: 600; border-radius: 999px; padding: 5px 11px; background: #eef0f4; color: #5b6678; border: 0; }
+#gamePanelInner .gd-echips .gd-echip.hot{ background: #fff5e5; color: #a96a12; }
+#gamePanelInner .gd-echips .gd-feat{ display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 5px 11px; background: #eaf3ff; color: #0a66d8; border: 0; }
+#gamePanelInner .gd-echips .gd-feat.ok{ background: #e9f6ee; color: #1f8a4c; }
+#gamePanelInner .gd-echips img{ width: 22px; height: 22px; border-radius: 50%; background: #1b2838; padding: 3px; box-sizing: border-box; object-fit: contain; }
+
+/* ── F1：厂商页 / DLC / 媒体评分（#gdSheet.pr-light）── */
+#gdSheet.pr-light .firm-head{
+  position: relative; overflow: hidden; border-radius: 16px; padding: 16px; color: #fff;
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--brand, #7b1e1e) 72%, #120606) 0%,
+    var(--brand, #b03a2e) 55%,
+    color-mix(in srgb, var(--brand, #b03a2e) 55%, #fff) 100%);
+}
+#gdSheet.pr-light .firm-head .bg{ display: none; }
+#gdSheet.pr-light .firm-head .row{ display: flex; align-items: center; gap: 12px; }
+#gdSheet.pr-light .firm-head .logo{ width: 52px; height: 52px; border-radius: 50%; background: #fff; object-fit: contain; padding: 8px; box-sizing: border-box; flex: none; }
+#gdSheet.pr-light .firm-head .nm{ font-size: 20px; font-weight: 800; color: #fff; }
+#gdSheet.pr-light .firm-head .ds{ font-size: 10.5px; opacity: .85; margin-top: 2px; line-height: 1.5; color: #fff; }
+#gdSheet.pr-light .firm-head .fs{ font-size: 10px; opacity: .8; margin-top: 3px; color: #fff; }
+#gdSheet.pr-light .firm-sub{ font-size: 12px; font-weight: 800; color: #1c1c1e; margin: 12px 2px 6px; }
+#gdSheet.pr-light .firm-cards{ display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+#gdSheet.pr-light .firm-cards .fcard{ flex: 0 0 108px; min-width: 0; }
+#gdSheet.pr-light .firm-cards .cv{ position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: #dfe3ea; }
+#gdSheet.pr-light .firm-cards .cv img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+#gdSheet.pr-light .firm-cards .cv .shade{ position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0,0,0,.72)); }
+#gdSheet.pr-light .firm-cards .cv .ov{ position: absolute; left: 8px; right: 8px; bottom: 8px; color: #fff; z-index: 2; }
+#gdSheet.pr-light .firm-cards .ov .nm{ font-size: 10.5px; font-weight: 800; line-height: 1.25; }
+#gdSheet.pr-light .firm-cards .ov .pr{ font-size: 9.5px; opacity: .85; margin-top: 2px; }
+#gdSheet.pr-light .firm-cards .cv .sh-score{ position: absolute; top: 6px; right: 6px; z-index: 3; background: #ff9f43; color: #fff; border-radius: 6px; font-size: 9px; font-weight: 800; padding: 2px 5px; }
+#gdSheet.pr-light .firm-cards .fcard .tg{ font-size: 9px; color: #8e8e93; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gdSheet.pr-light .firm-tabs{ display: inline-flex; background: #e9ebf0; border-radius: 999px; padding: 3px; margin: 10px 0 8px; gap: 2px; }
+#gdSheet.pr-light .firm-tabs button{ border: 0; background: transparent; font-size: 11px; font-weight: 700; padding: 5px 14px; border-radius: 999px; color: #6b7280; cursor: pointer; }
+#gdSheet.pr-light .firm-tabs button.on{ background: #fff; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+#gdSheet.pr-light .firm-list,
+#gdSheet.pr-light .fr-list{ background: #fff; border-radius: 16px; padding: 0 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+#gdSheet.pr-light .fr-row{ display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0f0f4; cursor: pointer; }
+#gdSheet.pr-light .fr-row:last-child{ border-bottom: 0; }
+#gdSheet.pr-light .fr-row .cov{ width: 84px; height: 48px; border-radius: 8px; overflow: hidden; position: relative; flex: none; background: #e9ebf0; }
+#gdSheet.pr-light .fr-row .cov img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+#gdSheet.pr-light .fr-row .cov .off{ position: absolute; left: 0; top: 0; background: #e0503f; color: #fff; font-size: 9px; padding: 1px 5px; border-radius: 0 0 6px 0; }
+#gdSheet.pr-light .fr-row .in{ flex: 1; min-width: 0; }
+#gdSheet.pr-light .fr-row .nm{ font-size: 12px; font-weight: 700; color: #1c1c1e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gdSheet.pr-light .fr-row .pr{ font-size: 10px; color: #8e8e93; margin-top: 2px; }
+#gdSheet.pr-light .fr-count{ font-size: 12px; font-weight: 800; color: #1c1c1e; margin: 12px 2px 6px; }
+#gdSheet.pr-light .sh-score{ flex: none; font-size: 13px; font-weight: 800; color: #ff8f1f; background: rgba(255,143,31,.12); border-radius: 8px; padding: 4px 7px; }
+#gdSheet.pr-light .sh-noscore{ flex: none; font-size: 10px; font-weight: 700; color: #8e8e93; background: rgba(120,130,150,.14); border-radius: 999px; padding: 4px 8px; }
+#gdSheet.pr-light .sh-price{ font-weight: 800; color: #1c1c1e; font-size: 12px; }
+#gdSheet.pr-light .sh-off{ color: #1f8a4c; font-size: 10.5px; font-weight: 800; background: #e9f6ee; border-radius: 999px; padding: 2px 6px; margin-left: 4px; }
+#gdSheet.pr-light .sh-free{ color: #1f8a4c; font-weight: 700; }
+#gdSheet.pr-light .sh-list{ display: flex; flex-direction: column; gap: 8px; }
+#gdSheet.pr-light .sh-row{ background: #fff; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); cursor: pointer; }
+#gdSheet.pr-light .sh-row img{ width: 84px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; }
+#gdSheet.pr-light .sh-row .in{ flex: 1; min-width: 0; }
+#gdSheet.pr-light .sh-row .nm{ font-size: 12px; font-weight: 700; color: #1c1c1e; }
+#gdSheet.pr-light .sh-row .sub{ font-size: 10px; color: #8e8e93; margin-top: 2px; }
+#gdSheet.pr-light .sh-row .pr{ flex: none; text-align: right; }
+#gdSheet.pr-light .dlc-note{ font-size: 10px; color: #8e8e93; line-height: 1.6; margin-top: 8px; padding: 0 2px; }
+#gdSheet.pr-light .mc-head{ display: flex; align-items: center; gap: 6px; margin: 2px 2px 8px; font-size: 12px; font-weight: 800; color: #1c1c1e; }
+#gdSheet.pr-light .mc-head .logo{ width: 22px; height: 22px; border-radius: 6px; background: #ffcc00; color: #000; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; }
+#gdSheet.pr-light .mc-sum{ display: flex; align-items: center; gap: 16px; background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+#gdSheet.pr-light .mc-sum .big{ font-size: 38px; font-weight: 800; letter-spacing: -1px; line-height: 1; color: #1c1c1e; }
+#gdSheet.pr-light .mc-sum .big span{ display: block; font-size: 9.5px; font-weight: 600; color: #8e8e93; letter-spacing: 0; margin-top: 3px; }
+#gdSheet.pr-light .mc-sum .bars{ flex: 1; display: flex; flex-direction: column; gap: 5px; }
+#gdSheet.pr-light .mc-sum .brow{ display: flex; align-items: center; gap: 8px; font-size: 9.5px; color: #5b6678; }
+#gdSheet.pr-light .mc-sum .brow .lb{ width: 24px; flex: none; }
+#gdSheet.pr-light .mc-sum .brow .track{ flex: 1; height: 6px; border-radius: 999px; background: #eef0f4; overflow: hidden; }
+#gdSheet.pr-light .mc-sum .brow .track i{ display: block; height: 100%; border-radius: 999px; background: #34c759; }
+#gdSheet.pr-light .mc-sum .brow .track i.n{ background: #ffcc00; }
+#gdSheet.pr-light .mc-sum .brow .track i.g{ background: #ff453a; }
+#gdSheet.pr-light .mc-sum .brow b{ width: 30px; text-align: right; font-weight: 700; }
+#gdSheet.pr-light .mc-thead{ display: none !important; }
+#gdSheet.pr-light .mc-list{ background: #fff; border-radius: 16px; padding: 0 14px; margin-top: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+#gdSheet.pr-light .mc-item{ border-bottom: 1px solid #f0f0f4; }
+#gdSheet.pr-light .mc-item:last-child{ border-bottom: 0; }
+#gdSheet.pr-light .mc-line{ display: flex; align-items: center; gap: 8px; padding: 10px 0; font-size: 11px; }
+#gdSheet.pr-light .mc-line img{ width: 18px; height: 18px; border-radius: 4px; }
+#gdSheet.pr-light .mc-line .nm{ flex: 1; font-weight: 600; color: #1c1c1e; }
+#gdSheet.pr-light .mc-line .sc{ font-weight: 800; color: #1c1c1e; }
+#gdSheet.pr-light .mc-line .sc i{ font-style: normal; font-size: 9px; color: #8e8e93; font-weight: 600; }
+#gdSheet.pr-light .mc-line .dt{ font-size: 9.5px; color: #8e8e93; }
+#gdSheet.pr-light .mc-txt{ font-size: 11px; color: #3a4658; line-height: 1.6; padding-bottom: 10px; }
+#gdSheet.pr-light .mc-note{ font-size: 10px; color: #8e8e93; margin-top: 8px; }
+
+/* ── R1：游戏评价 ── */
+#gamePanelInner #gdReview .gv-big{
+  flex: none; width: 72px; height: 72px; padding: 0; border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #ff9f43, #f06a1e); color: #fff; text-align: center;
+}
+#gamePanelInner #gdReview .gv-big b{ display: block; font-size: 26px; font-weight: 800; line-height: 1; }
+#gamePanelInner #gdReview .gv-big span{ display: block; margin-top: 3px; font-size: 8.5px; opacity: .92; }
+#gamePanelInner #gdReview .gv-publish{
+  border: 1px dashed rgba(120,130,150,.45); background: transparent; border-radius: 14px;
+  display: flex; align-items: center; justify-content: space-between; text-align: left; padding: 12px 14px;
+}
+#gamePanelInner #gdReview .gv-publish .t{ font-size: 11px; color: var(--text-3); }
+#gamePanelInner #gdReview .gv-publish .st{ margin-top: 0; gap: 4px; }
+#gamePanelInner #gdReview .gv-publish .st span{ width: 18px; height: 18px; }
+#gamePanelInner #gdReview .gv-tabs button{ border-radius: 999px; }
+#gamePanelInner #gdReview .gv-tabs button.on{ background: #e9ebf0; color: #1c1c1e; }
+#gamePanelInner #gdReview .gv-sorts{ border-bottom: 0; gap: 16px; padding: 6px 0 4px; }
+#gamePanelInner #gdReview .gv-filters .gv-chip{ background: #fff; border: 1px solid #e8e8ed; border-radius: 999px; padding: 5px 10px; color: #4b5563; }
+#gamePanelInner #gdReview .gv-item{ background: #fff; border: 0; border-radius: 14px; padding: 12px 14px; margin-top: 10px; }

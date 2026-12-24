@@ -9181,8 +9181,23 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<button type="button" class="gd-eppill" id="gdToPrice">全区价格 / 趋势</button>' +
           '</div>' +
           '<div class="gd-ehr"></div>' +
-          '<div class="gd-echips">' + plats + feats + chips.map(c =>
-            '<span class="gd-echip">' + esc(c) + '</span>').join('') + '</div>' +
+          (() => {
+            /* V216 · 方案 T-A：分组两行（支持 | 类型 | 热） */
+            const hotRe = /热门|热销|热卖|促销|史低|新品/;
+            const hotChips = chips.filter(c => hotRe.test(c));
+            const typeChips = chips.filter(c => !hotRe.test(c));
+            return '<div class="gd-echips">' +
+              '<div class="gd-tagrow"><span class="gd-tlab">支持</span>' + plats + feats + '</div>' +
+              (typeChips.length
+                ? '<div class="gd-tagrow"><span class="gd-tlab">类型</span>' +
+                  typeChips.map(c => '<span class="gd-echip">' + esc(c) + '</span>').join('') + '</div>'
+                : '') +
+              (hotChips.length
+                ? '<div class="gd-tagrow"><span class="gd-tlab">热</span>' +
+                  hotChips.map(c => '<span class="gd-echip hot">' + esc(c) + '</span>').join('') + '</div>'
+                : '') +
+              '</div>';
+          })() +
         '</div></div>' +
 
         /* ── 数据格子：旧的保留但隐藏（data-sheet 弹层仍可被按钮触发）；显示用 E1-A 2×2 玻璃卡 ── */
@@ -9407,6 +9422,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       /* ── DLC ── */
       const showDlc = async () => {
         openSheet('DLC');
+        sheet.classList.add('pr-light');
         try {
           const d = await get('/api/gamedlc?appid=' +
             encodeURIComponent(String(g.steam_appid || g.appid || appid)), 20000);
@@ -9445,6 +9461,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       /* ── 媒体评分 ── */
       const showMc = async () => {
         openSheet('媒体评分');
+        sheet.classList.add('pr-light');
         try {
           const d = await get('/api/mc?appid=' +
             encodeURIComponent(String(g.steam_appid || g.appid || appid)), 15000);
@@ -9549,6 +9566,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const label = kind === 'dev' ? '开发商' : kind === 'pub' ? '发行商' : '系列';
         const isFr = kind === 'fr';
         openSheet(label + ' · ' + name);
+        sheet.classList.add('pr-light');
         try {
           const qs = dv ? '&dvpid=' + encodeURIComponent(dv) : (fid ? '&fid=' + encodeURIComponent(fid) : '');
           if (!qs){
