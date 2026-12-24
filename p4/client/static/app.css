@@ -23140,3 +23140,22 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   border-radius: 7px !important; letter-spacing: .2px;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V226 · 精选卡片：名字下移、折扣胶囊荧光绿渐变（更显眼）、胶囊数字视觉居中
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .firm-cards .cv .ov{ bottom: 6px !important; }
+#gdSheet.pr-light .firm-cards .ov .nm{ line-height: 1.2; }
+#gdSheet.pr-light .firm-cards .ov .pr{ margin-top: 1px !important; }
+
+#gdSheet.pr-light .firm-cards .ov .pr .sh-off{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  height: 17px; padding: 0 8px !important; box-sizing: border-box;
+  background: linear-gradient(135deg, #c6ff3d 0%, #4ff04a 45%, #0aa63f 100%) !important;
+  color: #04300f !important; opacity: 1 !important; border-radius: 999px !important;
+  font-size: 10.5px !important; font-weight: 800 !important; line-height: 1 !important;
+  text-align: center; letter-spacing: .2px; white-space: nowrap;
+  box-shadow: 0 1px 6px rgba(60,255,120,.45), inset 0 1px 0 rgba(255,255,255,.55);
+  text-shadow: none !important;
+}
