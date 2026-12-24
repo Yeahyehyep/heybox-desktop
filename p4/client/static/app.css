@@ -22922,3 +22922,52 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 .viewer .viewer-nav:hover{ background: rgba(255,255,255,.22) !important; transform: translateY(-50%) scale(1.06); }
 .viewer .viewer-nav.prev{ left: 16px !important; }
 .viewer .viewer-nav.next{ right: 16px !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V218 · 游戏页价格折扣胶囊 / 价格页中文化 / 厂商页卡片 & 列表 / sheet 关闭动画
+   ═══════════════════════════════════════════════════════════════ */
+/* 游戏页 免费/价格行：折扣做绿色胶囊，原价不再划横线，基线对齐 */
+#gamePanelInner .gd-eprice{ align-items: center; gap: 8px; }
+#gamePanelInner .gd-epmain{ line-height: 1; }
+#gamePanelInner .gd-epwas{ font-size: 12px; color: var(--text-3); text-decoration: none; }
+#gamePanelInner .gd-epoff{
+  display: inline-flex; align-items: center; font-style: normal;
+  background: #e7f6ec; color: #1f8a4c; border-radius: 999px;
+  padding: 2px 8px; font-size: 10.5px; font-weight: 800; line-height: 1.25;
+}
+
+/* 价格页：原价不划横线；底栏居中；史低胶囊放折扣后面（结构已在 JS 调） */
+#gdSheet.pr-light .pr-head .was b{ text-decoration: none !important; }
+#gdSheet.pr-light .pr-foot{ justify-content: center !important; }
+#gdSheet.pr-light .pr-foot em{ color: #1f8a4c; }
+
+/* 厂商页：精选卡片更大、去掉 fcard 旧底盒（那层“阴影”） */
+#gdSheet.pr-light .firm-cards{ gap: 12px; scroll-snap-type: none; }
+#gdSheet.pr-light .firm-cards .fcard{
+  flex: 0 0 148px; background: transparent !important; box-shadow: none !important;
+  overflow: visible !important; border-radius: 14px;
+}
+#gdSheet.pr-light .firm-cards .cv{ border-radius: 14px; box-shadow: 0 2px 8px rgba(20,30,50,.10); }
+#gdSheet.pr-light .firm-cards .cv .shade{ background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.80) 100%); }
+#gdSheet.pr-light .firm-cards .ov .nm{ font-size: 12px; line-height: 1.3; }
+#gdSheet.pr-light .firm-cards .ov .pr{ font-size: 10.5px; }
+
+/* 厂商页：列表改独立白卡（去大容器白边，顶底不再缺边） */
+#gdSheet.pr-light .firm-list,
+#gdSheet.pr-light .fr-list{
+  background: transparent !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important;
+}
+#gdSheet.pr-light .fr-row{
+  background: #fff; border-radius: 14px; padding: 10px 12px !important;
+  margin-top: 8px; border-bottom: 0 !important; box-shadow: 0 1px 2px rgba(0,0,0,.05);
+}
+#gdSheet.pr-light .fr-row:first-child{ margin-top: 0; }
+#gdSheet.pr-light .firm-list.fadein{ animation: gdFirmIn .26s cubic-bezier(.22,1,.36,1); }
+@keyframes gdFirmIn{ from{ opacity: 0; transform: translateY(6px); } to{ opacity: 1; transform: none; } }
+
+/* sheet 关闭动画：面板下滑 + 遮罩淡出 */
+@keyframes gdSheetDown{ from{ transform: translateY(0); } to{ transform: translateY(100%); } }
+@keyframes gdSheetFadeOut{ from{ opacity: 1; } to{ opacity: 0; } }
+.gd-sheet.closing .gd-sheet-body{ animation: gdSheetDown .22s cubic-bezier(.4,0,.6,1) forwards !important; }
+.gd-sheet.closing .gd-sheet-back{ animation: gdSheetFadeOut .22s ease forwards !important; }

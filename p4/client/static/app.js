@@ -9110,22 +9110,17 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
     const steamUrl = g.steam_appid ? 'https://store.steampowered.com/app/' + g.steam_appid + '/' : '';
     const buyUrl = g.purchase_url || '';
     const plist = arr(g.platforms_list);
+    /* V218 · 只保留能跳转的 Steam 图标（其它平台没有可用链接，按要求去掉） */
     const plats = (plist.length
-      ? plist.slice(0, 4).map(pf => {
-          /* 只有 Steam 能拼出可用的商店页；purchase_url 是项目内 JSON 接口，
-             window.open 打开会显示一坨报错，所以其它平台一律不给链接 */
-          const url = pf.platf === 'steam' ? steamUrl : '';
-          const t = pf.platf === 'steam' ? '在 Steam 商店查看'
-                  : (pf.name || '') + '（暂无可用商店链接）';
-          return '<img class="gplat' + (url ? ' gplat-steam' : '') + '"' +
-            (url ? ' data-shop="' + esc(url) + '" title="' + esc(t) + '"' : '') +
-            ' src="' + imgU(pf.img_url || '') + '" loading="lazy" alt="' + esc(pf.name || '') +
-            '" onerror="imgFallback(this)">';
-        }).join('')
-      : arr(g.platforms_icon).slice(0, 4)
-          .map(u => '<img class="gplat' + (steamUrl ? ' gplat-steam' : '') + '"' +
-            (steamUrl ? ' data-shop="' + esc(steamUrl) + '" title="在 Steam 商店查看"' : '') +
-            ' src="' + imgU(u) + '" loading="lazy" alt="" onerror="imgFallback(this)">').join(''));
+      ? plist.slice(0, 4).filter(pf => pf.platf === 'steam' && steamUrl).map(pf =>
+          '<img class="gplat gplat-steam" data-shop="' + esc(steamUrl) + '" title="在 Steam 商店查看"' +
+            ' src="' + imgU(pf.img_url || '') + '" loading="lazy" alt="' + esc(pf.name || 'Steam') +
+            '" onerror="imgFallback(this)">'
+        ).join('')
+      : (steamUrl
+          ? arr(g.platforms_icon).slice(0, 1).map(u => '<img class="gplat gplat-steam" data-shop="' + esc(steamUrl) + '" title="在 Steam 商店查看"' +
+              ' src="' + imgU(u) + '" loading="lazy" alt="Steam" onerror="imgFallback(this)">').join('')
+          : ''));
     inner.innerHTML =
       '<div class="panel-bar"><button class="btn-back icon-only" onclick="closeGame()" title="关闭">' +
         '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>' +
@@ -9187,7 +9182,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               : (pr.current
                 ? '<span class="gd-epmain">¥' + esc(String(pr.current)) + '</span>' +
                   (Number(pr.discount) > 0 && pr.initial && String(pr.initial) !== String(pr.current)
-                    ? '<s class="gd-epwas">¥' + esc(String(pr.initial)) + '</s><span class="gd-epoff">-' + esc(String(pr.discount)) + '%</span>' : '')
+                    ? '<span class="gd-epwas">¥' + esc(String(pr.initial)) + '</span><i class="gd-epoff">-' + esc(String(pr.discount)) + '%</i>' : '')
                 : '')) +
             '<button type="button" class="gd-eppill" id="gdToPrice">全区价格 / 趋势</button>' +
           '</div>' +
@@ -9396,18 +9391,27 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<span class="t"></span><button class="x" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>' +
           '</div><div class="gd-sheet-cnt"></div></div>';
         host.appendChild(sheet);
-        sheet.querySelector('.gd-sheet-back').onclick = () => { sheet.classList.remove('show'); };
-        sheet.querySelector('.x').onclick = (ev) => { ev.stopPropagation(); sheet.classList.remove('show'); };
+        sheet.querySelector('.gd-sheet-back').onclick = () => { window.__closeSheetEl(sheet); };
+        sheet.querySelector('.x').onclick = (ev) => { ev.stopPropagation(); window.__closeSheetEl(sheet); };
       }
       const titleEl = sheet.querySelector('.t');
       const cntEl = sheet.querySelector('.gd-sheet-cnt');
 
       window.closeSheet = () => {
         /* V217 · 关掉当前所有打开着的 sheet（页面栈恢复后旧闭包也指向当前 DOM） */
-        document.querySelectorAll('.gd-sheet.show, #gdSheet.show').forEach(s2 => s2.classList.remove('show'));
+        document.querySelectorAll('.gd-sheet.show, #gdSheet.show').forEach(s2 => window.__closeSheetEl(s2));
       };
+      /* V218 · sheet 关闭动画（下滑 + 遮罩淡出） */
+      if (!window.__closeSheetEl){
+        window.__closeSheetEl = (s2) => {
+          if (!s2 || !s2.classList.contains('show') || s2.classList.contains('closing')) return;
+          s2.classList.add('closing');
+          setTimeout(() => { s2.classList.remove('show'); s2.classList.remove('closing'); }, 230);
+        };
+      }
       const openSheet = (title) => {
         sheet.classList.remove('pr-light');
+        sheet.classList.remove('closing');
         titleEl.textContent = title;
         const oldVer = sheet.querySelector('.gd-sheet-bar .pr-verwrap');
         if (oldVer) oldVer.remove();
@@ -9704,6 +9708,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               renderList(listEl, list,
                 f === 'discount' ? '暂无可折扣的游戏' : f === 'newest' ? '暂无即将推出的游戏' : '暂无作品');
               listEl.classList.remove('switching');
+              listEl.classList.remove('fadein');
+              void listEl.offsetWidth;
+              listEl.classList.add('fadein');
             };
             loadTab('all', cntEl.querySelector('#firmTabs button'));
             cntEl.querySelectorAll('#firmTabs button').forEach(b => {
@@ -9884,20 +9891,22 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           const pts = hist.filter(x => !span || (now - x.t) <= span);
           if (pts.length < 2){ host.innerHTML = '<div class="pr-empty">这段时间没有价格记录</div>'; return; }
 
-          const cur = (pts[pts.length - 1].cur || d2.currency || 'CNY');
+          /* V218 · 所有区服趋势统一换成人民币展示（用 rmb 字段，符号 ¥） */
+          const cur = 'CNY';
+          const P = x => Number(x.rmb) || Number(x.p) || 0;
           const box = host.querySelector('.pr-chart');
           const W = Math.max(60, Math.round(box.clientWidth));
           const H = Math.max(40, Math.round(box.clientHeight));
           const PADT = 8, PADB = 8;
-          const ps = pts.map(x => x.p);
+          const ps = pts.map(P);
           const mn = Math.min.apply(null, ps), mx = Math.max.apply(null, ps);
           const y = v => mx === mn ? H / 2 : PADT + (H - PADT - PADB) - (v - mn) / (mx - mn) * (H - PADT - PADB);
           const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
           const x = t => t1 === t0 ? 0 : (t - t0) / (t1 - t0) * W;
 
-          let dp = 'M' + x(t0).toFixed(1) + ',' + y(pts[0].p).toFixed(1);
+          let dp = 'M' + x(t0).toFixed(1) + ',' + y(P(pts[0])).toFixed(1);
           for (let i2 = 1; i2 < pts.length; i2++)
-            dp += ' H' + x(pts[i2].t).toFixed(1) + ' V' + y(pts[i2].p).toFixed(1);
+            dp += ' H' + x(pts[i2].t).toFixed(1) + ' V' + y(P(pts[i2])).toFixed(1);
           dp += ' H' + W;
 
           const fmtN = v => v >= 10000 ? Math.round(v).toLocaleString('en-US')
@@ -9906,8 +9915,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             /* 当前时间点（最后一个）不画点 */
             if (i2 === pts.length - 1) return '';
             const prev = pts[i2 - 1], next = pts[i2 + 1];
-            const isLow = (!prev || p2.p <= prev.p) && (!next || p2.p <= next.p);
-            return isLow ? '<circle cx="' + x(p2.t).toFixed(1) + '" cy="' + y(p2.p).toFixed(1) +
+            const isLow = (!prev || P(p2) <= P(prev)) && (!next || P(p2) <= P(next));
+            return isLow ? '<circle cx="' + x(p2.t).toFixed(1) + '" cy="' + y(P(p2)).toFixed(1) +
               '" r="3" class="pr-dot"/>' : '';
           }).join('');
 
@@ -9945,14 +9954,14 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           let lows = 0;
           pts.forEach((p2, i2) => {
             if (i2 === pts.length - 1) return;
-            if (p2.p === mn) lows++;
+            if (P(p2) === mn) lows++;
           });
           const spanTxt = range === '6' ? '半年内史低 ' : range === '12' ? '一年内史低 ' : '累计史低 ';
           host.querySelector('.pr-foot').innerHTML =
             '<em>史低价格 ' + esc(cur) + ' ' + esc(fmtN(mn)) + '</em>' +
             '<span>' + spanTxt + lows + ' 次</span>';
           /* V209 · 史低标签：当前价 == 所选区间人民币最低时显示（跟随 6个月/12个月/全部 切换） */
-          const _mnR = Math.min.apply(null, pts.map(x => Number(x.rmb) || Number(x.p) || 0));
+          const _mnR = Math.min.apply(null, arr(d2.history).map(x => Number(x.rmb) || Number(x.p) || 0));
           const _tw = host.closest ? host.closest('.pr-trend') : null;
           const _cny = Number(_tw && _tw.dataset.curcny) || 0;
           const _tag = _tw ? _tw.querySelector('.pr-lowtag') : null;
@@ -9968,23 +9977,23 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             const tt = t0 + (px / W) * (t1 - t0);
             let best = pts[0], bd = Infinity;
             pts.forEach(p2 => { const dd2 = Math.abs(p2.t - tt); if (dd2 < bd){ bd = dd2; best = p2; } });
-            const bx = x(best.t), by = y(best.p);
+            const bx = x(best.t), by = y(P(best));
             cross.setAttribute('x1', bx); cross.setAttribute('x2', bx);
             cross.style.display = '';
             const dt = new Date(best.t * 1000);
             const ds = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') +
                        '-' + String(dt.getDate()).padStart(2, '0');
             tip.innerHTML = '<div class="d">' + ds + '</div>' +
-              '<div class="p">' + esc(curSym(cur)) + esc(String(best.p)) +
+              '<div class="p">' + esc(curSym(cur)) + esc(String(Math.round(P(best) * 100) / 100)) +
                 (best.d ? '<i>-' + best.d + '%</i>' : '') + '</div>' +
-              '<div class="c">' + esc(cur) + ' ' + esc(String(best.p)) + '</div>';
+              '<div class="c">' + esc(cur) + ' ' + esc(String(Math.round(P(best) * 100) / 100)) + '</div>';
             tip.hidden = false;
             tip.style.display = '';
             const tw = tip.offsetWidth;
             let left = bx - tw / 2;
             left = Math.max(2, Math.min(W - tw - 2, left));
             tip.style.left = left + 'px';
-            tip.style.top = Math.max(0, by - tip.offsetHeight - 10) + 'px';
+            tip.style.top = Math.max(0, by - tip.offsetHeight - 18) + 'px';
           };
           const hideTip = () => { tip.hidden = true; tip.style.display = 'none'; cross.style.display = 'none'; };
           svg.onmouseleave = hideTip;
@@ -10051,8 +10060,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           wrap.innerHTML =
             '<div class="pr-trend-top"><span class="pr-bigwrap"><b class="pr-big">' +
                 (_rg0.current ? '¥' + esc(String(_rg0.current)) : '—') + '</b>' +
-                '<em class="pr-lowtag" style="display:' + (_low0 ? '' : 'none') + '">史低</em>' +
                 (_rg0.disc ? '<em class="pr-offtxt">-' + esc(String(_rg0.disc)) + '%</em>' : '') +
+                '<em class="pr-lowtag" style="display:' + (_low0 ? '' : 'none') + '">史低</em>' +
               '</span>' +
               '<div class="pr-seg"><span class="pr-seg-thumb"></span>' +
                 '<button data-r="6">6个月</button>' +
@@ -10670,6 +10679,11 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const all = [...strip.querySelectorAll('.gd-shot')];
         const i2 = all.indexOf(el);
         if (i2 >= 0) hcount.textContent = (i2 + 1) + ' / ' + all.length;
+        /* V218 · 让当前缩略图滚到可视区中间 */
+        try{
+          const left = el.offsetLeft - Math.max(0, (strip.clientWidth - el.offsetWidth) / 2);
+          strip.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+        } catch(e){}
       };
       strip.querySelectorAll('.gd-shot').forEach(el => {
         el.onclick = () => {
@@ -10828,7 +10842,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           const fx2 = pv.length > 1 ? idx / (pv.length - 1) : 0.5;
           const fy2 = mx === mn ? 0.5 : 1 - (pv[idx].v - mn) / (mx - mn);
           dot.style.left = (fx2 * 100) + '%';
-          dot.style.top = ((4 + (46 - 8) * (1 - fy2)) / 46 * 100) + '%';
+          dot.style.top = ((4 + (46 - 8) * fy2) / 46 * 100) + '%';
           const tw = tip.offsetWidth, th = tip.offsetHeight;
           const hx = r3.left - host.getBoundingClientRect().left + r3.width * (idx / (pv.length - 1));
           tip.style.left = Math.max(4, Math.min(host.clientWidth - tw - 4, hx - tw / 2)) + 'px';
@@ -10872,16 +10886,19 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             tip2.style.display = 'none';
             host.appendChild(tip2);
             bwrap.querySelectorAll('.gd-ptb').forEach((bEl, bi) => {
-              bEl.onmouseenter = () => {
+              const barI = bEl.querySelector('i');
+              if (!barI) return;
+              barI.style.cursor = 'pointer';
+              barI.onmouseenter = () => {
                 bwrap.classList.add('hovering');
                 bEl.classList.add('on');
                 tip2.textContent = String(tab[bi].h) + ' 小时';
                 tip2.style.display = '';
-                const hr3 = host.getBoundingClientRect(), br3 = bEl.getBoundingClientRect();
+                const hr3 = host.getBoundingClientRect(), br3 = barI.getBoundingClientRect();
                 tip2.style.left = Math.max(4, Math.min(host.clientWidth - tip2.offsetWidth - 4, br3.left - hr3.left + br3.width / 2 - tip2.offsetWidth / 2)) + 'px';
                 tip2.style.top = Math.max(0, br3.top - hr3.top - tip2.offsetHeight - 6) + 'px';
               };
-              bEl.onmouseleave = () => { bwrap.classList.remove('hovering'); bEl.classList.remove('on'); tip2.style.display = 'none'; };
+              barI.onmouseleave = () => { bwrap.classList.remove('hovering'); bEl.classList.remove('on'); tip2.style.display = 'none'; };
             });
           }
         }

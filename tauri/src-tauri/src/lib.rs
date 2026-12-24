@@ -46,7 +46,10 @@ fn open_external(url: String) -> Value {
     }
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("cmd").args(["/C", "start", "", &url])
+            .creation_flags(0x08000000)   /* V218 · CREATE_NO_WINDOW：别闪一下命令行窗口 */
+            .spawn();
     }
     json!({"ok": true})
 }
