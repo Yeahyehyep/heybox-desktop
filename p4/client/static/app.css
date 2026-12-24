@@ -23256,3 +23256,28 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   color: #fff !important; font-size: 10.5px !important; font-weight: 800 !important;
   line-height: 1 !important; font-variant-numeric: tabular-nums;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V233 · 精选卡片：封面自带大字 logo 会和叠字标题打架 →
+          底部改为「深色遮罩带」（几乎不透明），把封面下部的字压掉；
+          名字/价格/免费字都更亮更清晰
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .firm-cards .cv .shade{
+  display: block !important; position: absolute; inset: 0; z-index: 2;
+  background: linear-gradient(180deg,
+    rgba(10,11,14,0) 40%,
+    rgba(10,11,14,.62) 58%,
+    rgba(10,11,14,.90) 78%,
+    rgba(10,11,14,.97) 100%) !important;
+}
+#gdSheet.pr-light .firm-cards .cv .ov{ z-index: 3; }
+#gdSheet.pr-light .firm-cards .ov .nm{ font-weight: 800 !important; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+#gdSheet.pr-light .firm-cards .ov .pr{ margin-top: 2px !important; }
+#gdSheet.pr-light .firm-cards .ov .pr .sh-free{
+  display: inline-flex; align-items: center; height: 17px; padding: 0 7px;
+  border-radius: 999px; background: rgba(255,255,255,.22);
+  color: #fff !important; font-size: 10.5px !important; font-weight: 700 !important;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.32);
+}
