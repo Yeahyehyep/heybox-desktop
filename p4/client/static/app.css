@@ -23108,3 +23108,35 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   text-shadow: 0 1px 4px rgba(0,0,0,.75);
 }
 #gdSheet.pr-light .firm-cards .ov .sh-free{ font-size: 12px !important; font-weight: 600 !important; opacity: .92; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V225 · 精选卡片：折扣胶囊可读（深色半透明药丸）、名字/价格贴紧左下角、
+          评分数字在角标里垂直水平居中
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .firm-cards .cv .ov{
+  left: 8px !important; right: 8px !important; bottom: 8px !important;
+  text-align: left !important;
+}
+#gdSheet.pr-light .firm-cards .ov .nm{ text-align: left !important; }
+#gdSheet.pr-light .firm-cards .ov .pr{
+  justify-content: flex-start !important; text-align: left !important; align-items: center !important;
+  gap: 4px !important;
+}
+/* 折扣胶囊：深色半透明 + 白字，任何封面上都能看清 */
+#gdSheet.pr-light .firm-cards .ov .pr .sh-off{
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.55) !important; color: #fff !important; opacity: 1 !important;
+  padding: 1px 7px !important; border-radius: 999px !important;
+  font-size: 10.5px !important; font-weight: 800 !important; line-height: 1.35 !important;
+  text-shadow: none !important; white-space: nowrap;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+/* 评分角标：flex 居中、固定高度、line-height 1 避免数字偏上 */
+#gdSheet.pr-light .firm-cards .cv .sh-score{
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  height: 21px; min-width: 34px; padding: 0 7px !important; box-sizing: border-box;
+  font-size: 10.5px !important; line-height: 1 !important; font-weight: 800 !important;
+  border-radius: 7px !important; letter-spacing: .2px;
+  font-variant-numeric: tabular-nums;
+}
