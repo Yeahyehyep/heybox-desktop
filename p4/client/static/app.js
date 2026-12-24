@@ -9986,7 +9986,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             const dt = new Date(best.t * 1000);
             const ds = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') +
                        '-' + String(dt.getDate()).padStart(2, '0');
-            const _isLowPt = _allMin > 0 && Math.abs(P(best) - _allMin) < 0.02;
+            /* V221 · 史低按当前所选区间的最低（与底部「史低价格」一致）判断 */
+            const _isLowPt = mn > 0 && Math.abs(P(best) - mn) < 0.02;
             tip.innerHTML = '<div class="d">' + ds + '</div>' +
               '<div class="p"><b>' + esc(curSym(cur)) + esc(String(Math.round(P(best) * 100) / 100)) + '</b>' +
                 (best.d ? '<i>-' + best.d + '%</i>' : '') +

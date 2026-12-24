@@ -23036,3 +23036,20 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 #gdSheet.pr-light .firm-cards .ov .nm{ color: #fff; font-size: 12px; font-weight: 800; line-height: 1.3; }
 #gdSheet.pr-light .firm-cards .ov .pr{ color: rgba(255,255,255,.88); font-size: 10.5px; margin-top: 2px; }
 #gdSheet.pr-light .firm-cards .cv .sh-score{ top: 8px; right: 8px; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V221 · 价格 tooltip：史低按区间最低判断 + 无折扣时价格居中；精选卡片文字回到封面内
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .pr-tip .p{ justify-content: center; }
+
+/* V219 的 bottom:auto!important 压住了 V220 的 bottom:10px → 文字被挤到封面下方裁掉；这里用 !important 拉回封面内 */
+#gdSheet.pr-light .firm-cards .cv .ov{
+  position: absolute !important;
+  left: 10px !important; right: 10px !important;
+  top: auto !important; bottom: 10px !important;
+  padding: 0 !important; color: #fff !important;
+  z-index: 2;
+}
+#gdSheet.pr-light .firm-cards .ov .nm{ color: #fff !important; }
+#gdSheet.pr-light .firm-cards .ov .pr{ color: rgba(255,255,255,.88) !important; }
