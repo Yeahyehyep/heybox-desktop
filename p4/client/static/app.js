@@ -9041,10 +9041,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             (s ? '<div class="s">' + s + '</div>' : '') +
           '</div>'
         : '';
-      return cell('当前在线', cur && info(cur), trend ? esc(String(trend.desc || '')) + ' ▸' : '', 'online')
-        + cell('全语言好评率', good && info(good), peak ? esc(String(peak.desc || '')) + ' ' + esc(info(peak)) : '', '')
-        + cell('小黑盒玩家数', hb && info(hb), sales ? esc(String(sales.desc || '')) + ' ' + esc(info(sales)) : '', '')
-        + cell('平均游戏时间', avg && info(avg), low ? esc(String(low.desc || '')) + ' ' + esc(info(low)) + ' ▸' : '', 'playtime');
+      return cell('当前在线', cur && info(cur), '', 'online')
+        + cell('全语言好评率', good && info(good), '', '')
+        + cell('小黑盒玩家数', hb && info(hb), '', '')
+        + cell('平均游戏时间', avg && info(avg), '', '');
     })();
 
     /* 折扣剩余天数 */
@@ -9188,6 +9188,13 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         /* ── 数据格子：旧的保留但隐藏（data-sheet 弹层仍可被按钮触发）；显示用 E1-A 2×2 玻璃卡 ── */
         (statCells ? '<div class="gd-statgrid gd-statgrid-old">' + statCells + '</div>' : '') +
         (e1aStats ? '<div class="gd-sec"><div class="gd-e1stats">' + e1aStats + '</div></div>' : '') +
+        /* V213 · 方案 T4：时长统计内嵌在 4 张统计卡下面（数据后填） */
+        (e1aStats
+          ? '<div class="gd-sec-t gd-sec-t-pt">时长统计</div>' +
+            '<div class="gd-ecard gd-ptcard" id="gdPtCard"><div class="gd-loading"><div class="spinner"></div></div></div>' +
+            '<div class="gd-ptsec" id="gdHltbHead" hidden><b>通关时长</b><span>数据来源 HowLongToBeat</span></div>' +
+            '<div class="gd-htb" id="gdHltb" hidden></div>'
+          : '') +
 
         /* ── 游戏简介 + 获奖 ── */
         (g.about_the_game
@@ -10692,6 +10699,45 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       const __tb = inner.querySelector('.gd-tabs button[data-gtab="' + (pendingTab || startTab) + '"]');
       if (__tb) __tb.click();
     }
+
+    /* V213 · 方案 T4：内嵌「时长统计」（/api/playtime：平均时长+排名 / 时长分布 / 通关时长 HLTB） */
+    (async () => {
+      const host = inner.querySelector('#gdPtCard');
+      if (!host) return;
+      try{
+        const d = await get('/api/playtime?appid=' + encodeURIComponent(String(g.steam_appid || g.appid || appid)), 15000);
+        if (!d || d.status !== 'ok'){ host.innerHTML = '<div class="gd-pt-empty">暂无时长数据</div>'; return; }
+        const sm = arr(d.summary), tab = arr(d.table), hl = d.hltb || {};
+        const avg = sm.find(x => String(x.k || '').indexOf('平均时长') >= 0 && String(x.k || '').indexOf('排名') < 0) || {};
+        const rank = sm.find(x => String(x.k || '').indexOf('排名') >= 0) || {};
+        const bars = tab.map(x => {
+          const v = Math.max(0, Math.min(100, Number(x.v) || 0));
+          return '<div class="gd-ptb"><i style="height:' + (v || 4) + '%"></i></div>';
+        }).join('');
+        const hLabels = tab.length
+          ? '<div class="gd-ptx"><span>0h</span><span>' + esc(String(tab[0].h)) + 'h</span>' +
+            '<span>' + esc(String(tab[Math.floor((tab.length - 1) / 2)].h)) + 'h</span>' +
+            '<span>' + esc(String(tab[tab.length - 1].h)) + 'h</span></div>'
+          : '';
+        host.innerHTML =
+          '<div class="gd-pth">' +
+            '<div class="gd-ptbig"><b>' + esc(String(avg.v || '—')) + '</b><span>' + esc(String(avg.k || '平均时长')) + '</span></div>' +
+            (rank.v ? '<span class="gd-ptpill">排名 ' + esc(String(rank.v)) + '</span>' : '') +
+          '</div>' +
+          (bars ? '<div class="gd-ptbars">' + bars + '</div>' + hLabels : '');
+        const hr = arr(hl.rows);
+        if (hr.length){
+          const hh = inner.querySelector('#gdHltbHead'), hb2 = inner.querySelector('#gdHltb');
+          if (hh) hh.hidden = false;
+          if (hb2){
+            hb2.hidden = false;
+            hb2.innerHTML = hr.map(x => '<div class="gd-htbc"><b>' + esc(String(x.v || '—')) + '</b><span>' + esc(String(x.k || '')) + '</span></div>').join('');
+          }
+        }
+      } catch(e){
+        host.innerHTML = '<div class="gd-pt-empty">暂无时长数据</div>';
+      }
+    })();
     inner.querySelectorAll('[data-shop]').forEach(el => {
       el.style.cursor = 'pointer';
       el.onclick = () => { try{ window.open(el.dataset.shop, '_blank'); }catch(err){ toast('打不开这个链接'); } };
