@@ -23053,3 +23053,26 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 }
 #gdSheet.pr-light .firm-cards .ov .nm{ color: #fff !important; }
 #gdSheet.pr-light .firm-cards .ov .pr{ color: rgba(255,255,255,.88) !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V222 · 精选卡片：去掉那层“阴影”渐变，文字用投影保证可读；
+          卡片内价格/折扣统一白色（原来被 pr-light 的深色字压住）
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .firm-cards .cv .shade{ display: none !important; }
+#gdSheet.pr-light .firm-cards .cv .ov{ z-index: 3; }
+#gdSheet.pr-light .firm-cards .ov .nm,
+#gdSheet.pr-light .firm-cards .ov .pr,
+#gdSheet.pr-light .firm-cards .ov .pr span,
+#gdSheet.pr-light .firm-cards .ov .sh-price,
+#gdSheet.pr-light .firm-cards .ov .sh-free{
+  color: #fff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.5);
+}
+#gdSheet.pr-light .firm-cards .ov .pr{ display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+#gdSheet.pr-light .firm-cards .ov .sh-off{
+  background: rgba(255,255,255,.24) !important; color: #fff !important;
+  border-radius: 999px !important; padding: 1px 6px !important;
+  font-size: 10px !important; font-weight: 800 !important; margin-left: 0 !important;
+  text-shadow: none !important;
+}
