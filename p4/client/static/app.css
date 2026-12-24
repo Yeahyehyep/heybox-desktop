@@ -22687,3 +22687,39 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   margin-left: 14px !important;
   margin-right: 14px !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V215 · 标题数字对齐 / 在线图表 hover 提示 / 展开全部按钮描边
+   ═══════════════════════════════════════════════════════════════ */
+/* 标题用系统字体（HB Helvetica 缺数字字形 → 2 会掉到别的字体导致不齐） */
+#gamePanelInner .gd-etitle b,
+#gamePanelInner .gd-etitle i{
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-variant-numeric: lining-nums;
+}
+
+/* 在线统计 hover 提示 */
+#gamePanelInner .gd-oncard{ position: relative; }
+#gamePanelInner .gd-ontip{
+  position: absolute; z-index: 3; pointer-events: none;
+  display: inline-flex; align-items: baseline; gap: 6px;
+  background: rgba(28,28,30,.92); color: #fff; border-radius: 8px;
+  padding: 4px 9px; font-size: 10.5px; white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0,0,0,.18);
+}
+#gamePanelInner .gd-ontip .d{ opacity: .72; font-size: 9.5px; }
+#gamePanelInner .gd-ontip b{ font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* 展开全部 / 收起按钮加描边 */
+#gamePanelInner .gd-more{
+  border: 1px solid var(--line, #dfe6f0) !important;
+  border-radius: 999px !important;
+  padding: 5px 14px !important;
+  background: transparent !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: var(--accent-2, #0a84ff) !important;
+  cursor: pointer;
+}
+#gamePanelInner .gd-more:hover{ background: color-mix(in srgb, var(--accent-2, #0a84ff) 8%, transparent) !important; }

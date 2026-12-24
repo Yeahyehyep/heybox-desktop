@@ -5081,7 +5081,7 @@ async function openAct(kind, fromEl){
         if (e.target.closest('[data-user]')) return;
         const u = el.dataset.web;
         if (!u) return;
-        try{ window.open(u, '_blank'); }catch(err){ toast('打不开这个链接'); }
+        try{ if (window.__openExternal) window.__openExternal(u); else window.open(u, '_blank'); }catch(err){ toast('打不开这个链接'); }
       };
     });
   };
@@ -9178,7 +9178,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                   (Number(pr.discount) > 0 && pr.initial && String(pr.initial) !== String(pr.current)
                     ? '<s class="gd-epwas">¥' + esc(String(pr.initial)) + '</s><span class="gd-epoff">-' + esc(String(pr.discount)) + '%</span>' : '')
                 : '')) +
-            '<button type="button" class="gd-eppill" id="gdToPrice">全区价格 / 趋势 ▸</button>' +
+            '<button type="button" class="gd-eppill" id="gdToPrice">全区价格 / 趋势</button>' +
           '</div>' +
           '<div class="gd-ehr"></div>' +
           '<div class="gd-echips">' + plats + feats + chips.map(c =>
@@ -10741,6 +10741,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           '<div class="gd-onbig"><b>' + esc(txt(cur) || '—') + '</b><span>当前在线</span></div>' +
           '<div class="gd-onstats">' +
             '<div class="r"><span>今日峰值</span><b>' + fmt(pv[pv.length - 1].v) + '</b></div>' +
+            (peak.value ? '<div class="r"><span>昨日峰值</span><b>' + esc(txt(peak)) + '</b></div>' : '') +
             '<div class="r"><span>15 日最高</span><b>' + fmt(mx) + '</b></div>' +
             '<div class="r"><span>15 日最低</span><b>' + fmt(mn) + '</b></div>' +
           '</div>' +
@@ -10753,8 +10754,35 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<path d="' + d3 + '" fill="none" stroke="#0a84ff" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
           '</svg></div>' +
         '</div>' +
-        '<div class="gd-onaxis"><span>' + esc(ts(pv[0].t)) + '</span><span>' + esc(ts(pv[pv.length - 1].t)) + '</span></div>' +
-        (peak.value ? '<div class="gd-onfoot">昨日峰值 <b>' + esc(txt(peak)) + '</b></div>' : '');
+        '<div class="gd-onaxis"><span>' + esc(ts(pv[0].t)) + '</span><span>' + esc(ts(pv[pv.length - 1].t)) + '</span></div>';
+
+      /* V215 · 图表悬停：显示对应时间点的在线数 */
+      const plot = host.querySelector('.gd-onplot');
+      if (plot){
+        const tip = document.createElement('div');
+        tip.className = 'gd-ontip';
+        tip.style.display = 'none';
+        host.appendChild(tip);
+        const fmtDate = t => {
+          const d4 = new Date(Number(t) * 1000);
+          return (d4.getMonth() + 1) + '月' + d4.getDate() + '日 ' +
+            String(d4.getHours()).padStart(2, '0') + ':' + String(d4.getMinutes()).padStart(2, '0');
+        };
+        plot.querySelector('svg').onmousemove = (ev) => {
+          const r3 = plot.getBoundingClientRect();
+          if (!r3.width) return;
+          const fr = Math.max(0, Math.min(1, (ev.clientX - r3.left) / r3.width));
+          const idx = Math.round(fr * (pv.length - 1));
+          const pt2 = pv[idx];
+          tip.innerHTML = '<span class="d">' + fmtDate(pt2.t) + '</span><b>' + fmt(pv[idx].v) + '</b>';
+          tip.style.display = '';
+          const tw = tip.offsetWidth, th = tip.offsetHeight;
+          const hx = r3.left - host.getBoundingClientRect().left + r3.width * (idx / (pv.length - 1));
+          tip.style.left = Math.max(4, Math.min(host.clientWidth - tw - 4, hx - tw / 2)) + 'px';
+          tip.style.top = Math.max(0, r3.top - host.getBoundingClientRect().top - th - 6) + 'px';
+        };
+        plot.querySelector('svg').onmouseleave = () => { tip.style.display = 'none'; };
+      }
     })();
 
     /* V213 · 方案 T4：内嵌「时长统计」（/api/playtime：平均时长+排名 / 时长分布 / 通关时长 HLTB） */
@@ -10797,7 +10825,12 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
     })();
     inner.querySelectorAll('[data-shop]').forEach(el => {
       el.style.cursor = 'pointer';
-      el.onclick = () => { try{ window.open(el.dataset.shop, '_blank'); }catch(err){ toast('打不开这个链接'); } };
+      el.onclick = () => {
+        try{
+          if (window.__openExternal) window.__openExternal(el.dataset.shop);
+          else window.open(el.dataset.shop, '_blank');
+        }catch(err){ toast('打不开这个链接'); }
+      };
     });
     /* 简介展开/收起 */
     const ab = inner.querySelector('.gd-about');
