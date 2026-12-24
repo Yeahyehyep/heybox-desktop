@@ -23320,3 +23320,12 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 #gdSheet.pr-light .firm-cards .ov .sh-free{
   text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.55) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V236 · 精选卡片遮罩减到最小（只留底部一丢丢），文字靠阴影
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .firm-cards .cv .shade{
+  height: 16% !important;
+  background: linear-gradient(180deg, rgba(10,11,14,0) 0%, rgba(10,11,14,.40) 100%) !important;
+}
