@@ -9041,7 +9041,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             (s ? '<div class="s">' + s + '</div>' : '') +
           '</div>'
         : '';
-      return cell('当前在线', cur && info(cur), '', 'online')
+      return cell('当前在线', cur && info(cur), '', '')
         + cell('全语言好评率', good && info(good), '', '')
         + cell('小黑盒玩家数', hb && info(hb), '', '')
         + cell('平均游戏时间', avg && info(avg), '', '');
@@ -9188,6 +9188,11 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         /* ── 数据格子：旧的保留但隐藏（data-sheet 弹层仍可被按钮触发）；显示用 E1-A 2×2 玻璃卡 ── */
         (statCells ? '<div class="gd-statgrid gd-statgrid-old">' + statCells + '</div>' : '') +
         (e1aStats ? '<div class="gd-sec"><div class="gd-e1stats">' + e1aStats + '</div></div>' : '') +
+        /* V214 · 当前在线统计（内嵌在 4 张统计卡下面、时长统计上面） */
+        (e1aStats
+          ? '<div class="gd-sec-t gd-on-t">当前在线统计</div>' +
+            '<div class="gd-ecard gd-oncard" id="gdOnCard"></div>'
+          : '') +
         /* V213 · 方案 T4：时长统计内嵌在 4 张统计卡下面（数据后填） */
         (e1aStats
           ? '<div class="gd-sec-t gd-sec-t-pt">时长统计</div>' +
@@ -10699,6 +10704,58 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       const __tb = inner.querySelector('.gd-tabs button[data-gtab="' + (pendingTab || startTab) + '"]');
       if (__tb) __tb.click();
     }
+
+    /* V214 · 内嵌「当前在线统计」：当前在线大数字 + 今日峰值/15日最高/15日最低 + 15日趋势 + 昨日峰值 */
+    (() => {
+      const host = inner.querySelector('#gdOnCard');
+      if (!host) return;
+      const gd = arr((g.user_num || {}).game_data);
+      const pick = d2 => gd.find(x => String(x.desc || '').indexOf(d2) >= 0) || {};
+      const txt = x => {
+        const a2 = arr((x.hb_rich_text || {}).attrs);
+        return a2.length ? a2.map(y => String(y.text || '')).join('') : String(x.value || '');
+      };
+      const cur = pick('当前在线');
+      const peak = pick('峰值');
+      const trend = gd.find(x => String(x.desc || '').indexOf('趋势') >= 0) || {};
+      const pv = arr(trend.peak_values).map(p2 => ({ t: Number(p2.time) || 0, v: Number(p2.peak_value) || 0 }));
+      if (!pv.length){ host.innerHTML = '<div class="gd-pt-empty">暂无在线数据</div>'; return; }
+      const mn = Math.min.apply(null, pv.map(p2 => p2.v));
+      const mx = Math.max.apply(null, pv.map(p2 => p2.v));
+      const W = 100, H = 46;
+      const pts = pv.map((p2, i2) => [
+        i2 / (pv.length - 1) * W,
+        mx === mn ? H / 2 : 4 + (H - 8) - (p2.v - mn) / (mx - mn) * (H - 8)
+      ]);
+      let d3 = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
+      for (let i2 = 1; i2 < pts.length; i2++){
+        const p0 = pts[i2 - 1], p1 = pts[i2];
+        const cx = (p0[0] + p1[0]) / 2;
+        d3 += ' C' + cx.toFixed(1) + ',' + p0[1].toFixed(1) + ' ' + cx.toFixed(1) + ',' + p1[1].toFixed(1) +
+              ' ' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1);
+      }
+      const area = d3 + ' L' + W + ',' + H + ' L0,' + H + ' Z';
+      const fmt = n2 => n2 >= 10000 ? (n2 / 10000).toFixed(1) + '万' : String(n2);
+      host.innerHTML =
+        '<div class="gd-onhead">' +
+          '<div class="gd-onbig"><b>' + esc(txt(cur) || '—') + '</b><span>当前在线</span></div>' +
+          '<div class="gd-onstats">' +
+            '<div class="r"><span>今日峰值</span><b>' + fmt(pv[pv.length - 1].v) + '</b></div>' +
+            '<div class="r"><span>15 日最高</span><b>' + fmt(mx) + '</b></div>' +
+            '<div class="r"><span>15 日最低</span><b>' + fmt(mn) + '</b></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gd-onchart">' +
+          '<span class="gd-ony gd-ony1">' + fmt(mx) + '</span>' +
+          '<span class="gd-ony gd-ony2">' + fmt(mn) + '</span>' +
+          '<div class="gd-onplot"><svg viewBox="0 0 100 ' + H + '" preserveAspectRatio="none">' +
+            '<path d="' + area + '" class="gd-onfill" stroke="none"/>' +
+            '<path d="' + d3 + '" fill="none" stroke="#0a84ff" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
+          '</svg></div>' +
+        '</div>' +
+        '<div class="gd-onaxis"><span>' + esc(ts(pv[0].t)) + '</span><span>' + esc(ts(pv[pv.length - 1].t)) + '</span></div>' +
+        (peak.value ? '<div class="gd-onfoot">昨日峰值 <b>' + esc(txt(peak)) + '</b></div>' : '');
+    })();
 
     /* V213 · 方案 T4：内嵌「时长统计」（/api/playtime：平均时长+排名 / 时长分布 / 通关时长 HLTB） */
     (async () => {

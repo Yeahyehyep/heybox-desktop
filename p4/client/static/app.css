@@ -22649,3 +22649,41 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 #gamePanelInner .gd-pt-empty{ font-size: 11.5px; color: var(--text-3); text-align: center; padding: 10px 0; }
 #gamePanelInner .gd-htb[hidden], #gamePanelInner .gd-ptsec[hidden]{ display: none !important; }
 #gamePanelInner .gd-ptcard .gd-loading{ padding: 8px 0; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V214 · ① 游戏页内嵌「当前在线统计」（4 卡下面、时长统计上面）
+          ② 时长统计 / 通关时长 / 详情 / 评价 与其它板块左右对齐（统一 14px 内缩）
+   ═══════════════════════════════════════════════════════════════ */
+#gamePanelInner .gd-on-t{ margin: 16px 14px 8px; }
+#gamePanelInner .gd-oncard{ margin-left: 14px; margin-right: 14px; padding: 14px 16px; }
+#gamePanelInner .gd-onhead{ display: flex; align-items: center; gap: 14px; }
+#gamePanelInner .gd-onbig{ min-width: 0; }
+#gamePanelInner .gd-onbig b{ display: block; font-size: 28px; font-weight: 800; letter-spacing: -.6px; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--text); }
+#gamePanelInner .gd-onbig span{ display: block; font-size: 10.5px; color: var(--text-3); margin-top: 3px; font-weight: 600; }
+#gamePanelInner .gd-onstats{ margin-left: auto; min-width: 0; }
+#gamePanelInner .gd-onstats .r{ display: flex; align-items: baseline; gap: 14px; padding: 2.5px 0; }
+#gamePanelInner .gd-onstats .r span{ font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+#gamePanelInner .gd-onstats .r b{ font-size: 12.5px; font-weight: 800; margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+#gamePanelInner .gd-onchart{ position: relative; height: 84px; margin-top: 12px; padding-left: 36px; }
+#gamePanelInner .gd-onplot{ position: relative; height: 100%; border-radius: 10px; overflow: hidden; }
+#gamePanelInner .gd-onplot svg{ display: block; width: 100%; height: 100%; }
+#gamePanelInner .gd-onfill{ fill: rgba(10,132,255,.14); }
+#gamePanelInner .gd-ony{ position: absolute; left: 0; font-size: 9px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+#gamePanelInner .gd-ony1{ top: 0; }
+#gamePanelInner .gd-ony2{ bottom: 0; }
+#gamePanelInner .gd-onaxis{ display: flex; justify-content: space-between; margin: 4px 0 0 36px; font-size: 9.5px; color: var(--text-3); }
+#gamePanelInner .gd-onfoot{ margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: 10.5px; color: var(--text-3); }
+#gamePanelInner .gd-onfoot b{ color: var(--text); font-weight: 800; margin-left: 4px; }
+
+/* 与 4 宫格 / 简介 对齐：统一 14px 左右内缩 */
+#gamePanelInner .gd-pane[data-pane="game"] > .gd-sec-t-pt,
+#gamePanelInner .gd-pane[data-pane="game"] > .gd-sec-t-info,
+#gamePanelInner .gd-pane[data-pane="game"] > #gdPtCard,
+#gamePanelInner .gd-pane[data-pane="game"] > #gdHltb,
+#gamePanelInner .gd-pane[data-pane="game"] > #gdHltbHead,
+#gamePanelInner .gd-pane[data-pane="game"] > .gd-info2,
+#gamePanelInner .gd-pane[data-pane="game"] > .gd-review{
+  margin-left: 14px !important;
+  margin-right: 14px !important;
+}
