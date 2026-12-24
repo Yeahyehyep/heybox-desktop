@@ -23281,3 +23281,23 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   border: 1px solid rgba(255,255,255,.32);
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V234 · 精选卡片叠字与封面自带 logo 冲突的根治：
+          .shade 原来被旧规则 height:58% 限住（不是整块 216px），
+          现改成底部 46% 高的「实色遮罩带」——标题所在区域近乎不透明，
+          封面下方的印刷字被盖住，上方 54% 封面图仍完整可见
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .firm-cards .cv .shade{
+  display: block !important;
+  position: absolute !important;
+  left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
+  height: 46% !important;
+  z-index: 2 !important;
+  background: linear-gradient(180deg,
+    rgba(10,11,14,0) 0%,
+    rgba(10,11,14,.86) 26%,
+    rgba(10,11,14,.985) 46%,
+    rgba(10,11,14,.995) 100%) !important;
+}
