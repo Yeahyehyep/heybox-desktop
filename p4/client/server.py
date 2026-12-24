@@ -1085,8 +1085,12 @@ def handle_api(c, route, q):
                 _cache.pop(k, None)
         d = api(c, "/bbs/app/feeds",
                 {"pull": g("pull", "0"), "offset": g("offset", "0"), "dw": "844"}, 20)
-        return {"status": d.get("status"),
-                "links": _slim_links((d.get("result") or {}).get("links") or [])}
+        _links = (d.get("result") or {}).get("links") or []
+        if not _links:
+            # V230 · 零点上游每日重置时可能短暂返回空列表：不要把空结果缓存住
+            for k in [k for k in list(_cache) if "/bbs/app/feeds" in k]:
+                _cache.pop(k, None)
+        return {"status": d.get("status"), "links": _slim_links(_links)}
 
     if route == "/api/topic":
         p = {"topic_id": g("id"), "offset": g("offset", "0"), "limit": g("limit", "10")}

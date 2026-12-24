@@ -305,7 +305,12 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 ("dw".into(), "844".into()),
             ];
             let d = api(&c, "/bbs/app/feeds", &p, 20, "GET").await;
-            return json!({"status": d.get("status"), "links": slim_links(d.pointer("/result/links").unwrap_or(&Value::Null))});
+            let _links = d.pointer("/result/links").cloned().unwrap_or(Value::Null);
+            if v_arr(&_links).is_empty() {
+                /* V230 · 零点上游每日重置可能返回空：别缓存空结果 */
+                crate::client::clear_cache_containing("/bbs/app/feeds");
+            }
+            return json!({"status": d.get("status"), "links": slim_links(&_links)});
         }
         "/api/topic" => {
             let mut p = vec![

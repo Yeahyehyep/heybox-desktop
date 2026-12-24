@@ -2259,11 +2259,31 @@ async function loadMore(box){
     }
     spin.remove();
     if(!items.length){
+      /* V230 · 零点上游每日重置时可能短暂返回空列表：
+         首页 feeds / news / community / topics 第一页空结果自动重试（0.9s,1.8s,2.7s,3.6s），
+         重试用完才显示空态，而且不把 state.done 写死（下滑还能再试） */
+      if (state.offset === 0 && (state.tab === 'feeds' || state.tab === 'news' || state.tab === 'community' || state.tab === 'topics')){
+        const tries = (state.emptyRetry = (state.emptyRetry || 0) + 1);
+        if (tries <= 4){
+          spin.remove();
+          state.loading = false;
+          setTimeout(() => { try { loadMore(); } catch(e){} }, 900 * tries);
+          return;
+        }
+      }
+      if (state.offset === 0 && (state.tab === 'feeds' || state.tab === 'news' || state.tab === 'community' || state.tab === 'topics')){
+        /* 重试完仍空：不写死 done，给个提示，下滑还会再试 */
+        state.failAt = Date.now();
+        state.emptyRetry = 0;
+        stage.insertAdjacentHTML('beforeend', '<div class="end-tip" id="loadFailTip">加载失败，继续下滑重试</div>');
+        return;
+      }
       state.done=true;
       if(state.offset===0) stage.innerHTML='<div class="empty">这里还没有内容</div>';
       else stage.insertAdjacentHTML('beforeend','<div class="end-tip">— 到底了 —</div>');
       return;
     }
+    state.emptyRetry = 0;
     state.failAt = 0;
     const failTip = document.getElementById('loadFailTip');
     if (failTip) failTip.remove();
