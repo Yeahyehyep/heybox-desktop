@@ -22837,3 +22837,88 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 #gamePanelInner #gdReview .gv-sorts{ border-bottom: 0; gap: 16px; padding: 6px 0 4px; }
 #gamePanelInner #gdReview .gv-filters .gv-chip{ background: #fff; border: 1px solid #e8e8ed; border-radius: 999px; padding: 5px 10px; color: #4b5563; }
 #gamePanelInner #gdReview .gv-item{ background: #fff; border: 0; border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V217 · 封面上一张/下一张 · Steam 图标 · 在线圆点 · 柱状 hover · 展开动画 · 厂商页修正
+   ═══════════════════════════════════════════════════════════════ */
+#gamePanel .gd-hero-wrap{ position: relative; }
+#gamePanel .gd-hero-nav{
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 4;
+  width: 34px; height: 34px; border: 0; border-radius: 50%; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; background: rgba(0,0,0,.32);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: .45; cursor: pointer; transition: opacity .18s ease, background .18s ease;
+}
+#gamePanel .gd-hero-nav:hover{ opacity: .95; background: rgba(0,0,0,.5); }
+#gamePanel .gd-hero-nav.prev{ left: 10px; }
+#gamePanel .gd-hero-nav.next{ right: 10px; }
+#gamePanel .gd-hero-nav svg{ display: block; }
+
+/* Steam 图标：去掉黑底圆（原图标自己就是圆形 logo） */
+#gamePanelInner .gd-echips img{ width: 22px; height: 22px; border-radius: 50%; background: transparent; padding: 0; object-fit: contain; }
+
+/* 在线曲线 hover 小圆点 */
+#gamePanelInner .gd-onplot{ position: relative; }
+#gamePanelInner .gd-ondot{
+  position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%;
+  background: #0a84ff; border: 2px solid #fff; box-sizing: content-box;
+  box-shadow: 0 1px 4px rgba(0,0,0,.25); pointer-events: none; z-index: 2;
+}
+
+/* 时长分布柱 hover */
+#gamePanelInner .gd-ptcard{ position: relative; }
+#gamePanelInner .gd-ptbars .gd-ptb i{ transition: opacity .15s ease, transform .15s ease; transform-origin: bottom center; }
+#gamePanelInner .gd-ptbars.hovering .gd-ptb i{ opacity: .32; }
+#gamePanelInner .gd-ptbars.hovering .gd-ptb.on i{ opacity: 1; transform: scaleY(1.02); }
+#gamePanelInner .gd-pttip{
+  position: absolute; z-index: 3; pointer-events: none; white-space: nowrap;
+  background: rgba(28,28,30,.92); color: #fff; border-radius: 8px; padding: 4px 9px;
+  font-size: 10.5px; box-shadow: 0 4px 12px rgba(0,0,0,.18);
+}
+
+/* 厂商页：去掉头像白圆框 */
+#gdSheet.pr-light .firm-head .logo{ background: transparent; padding: 0; border-radius: 50%; object-fit: contain; width: 54px; height: 54px; }
+
+/* 厂商页：精选卡片放大 + 内容排版 */
+#gdSheet.pr-light .firm-cards{ gap: 10px; }
+#gdSheet.pr-light .firm-cards .fcard{ flex: 0 0 132px; }
+#gdSheet.pr-light .firm-cards .fcard .tg{ display: none; }
+#gdSheet.pr-light .firm-cards .cv .ov{ left: 9px; right: 9px; bottom: 9px; }
+#gdSheet.pr-light .firm-cards .ov .nm{
+  font-size: 11.5px; font-weight: 800; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#gdSheet.pr-light .firm-cards .ov .pr{ font-size: 10px; opacity: .9; margin-top: 3px; }
+#gdSheet.pr-light .firm-cards .cv .sh-score{ font-size: 10px; padding: 3px 6px; border-radius: 7px; }
+
+/* 厂商页 tabs：去黑线 + 切换过渡 */
+#gdSheet.pr-light .firm-tabs{ border-bottom: 0 !important; }
+#gdSheet.pr-light .firm-tabs button.on::after{ display: none !important; }
+#gdSheet.pr-light .firm-tabs button{ transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
+#gdSheet.pr-light .firm-list.switching{ opacity: .4; }
+#gdSheet.pr-light .firm-list{ transition: opacity .18s ease; min-height: 120px; }
+
+/* 媒体评分：行用 5 列网格（图标 | 名称 | 分数 | 日期 | 箭头），箭头对齐前面内容 */
+#gdSheet.pr-light .mc-line{
+  display: grid !important;
+  grid-template-columns: 18px minmax(0,1fr) auto auto 14px !important;
+  column-gap: 10px !important; align-items: center !important;
+}
+#gdSheet.pr-light .mc-line .nm{ min-width: 0; }
+#gdSheet.pr-light .mc-line .sc{ text-align: right; white-space: nowrap; }
+#gdSheet.pr-light .mc-line .dt{ text-align: right; white-space: nowrap; }
+#gdSheet.pr-light .mc-line .ar{ text-align: center; line-height: 1; }
+
+/* 图片查看器：上一个/下一个改成圆形玻璃按钮 */
+.viewer .viewer-nav{
+  width: 42px !important; height: 42px !important; border-radius: 50% !important;
+  background: rgba(255,255,255,.12) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: 0 4px 14px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.2);
+  transition: background .18s ease, transform .18s ease;
+}
+.viewer .viewer-nav:hover{ background: rgba(255,255,255,.22) !important; transform: translateY(-50%) scale(1.06); }
+.viewer .viewer-nav.prev{ left: 16px !important; }
+.viewer .viewer-nav.next{ right: 16px !important; }

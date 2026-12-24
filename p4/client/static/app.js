@@ -7491,6 +7491,10 @@ function zoomViewer(dir){
 }
 function openViewer(src,list){
   vList=(list&&list.length?list:[src]);
+  const _multi = vList.length > 1;
+  const _b1 = document.getElementById('viewerPrev'), _b2 = document.getElementById('viewerNext');
+  if (_b1) _b1.style.display = _multi ? '' : 'none';
+  if (_b2) _b2.style.display = _multi ? '' : 'none';
   vIdx=Math.max(0,vList.indexOf(src));
   vScale=1;
   vPanX=0; vPanY=0;
@@ -9150,8 +9154,15 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             : '';
           if (!cover && !strip) return '';
           return '<div class="gd-cover-card">' +
+            '<div class="gd-hero-wrap">' +
             '<div class="gd-hero-media" id="gdHero">' +
               (cover ? '<img class="gd-cover" src="' + cover + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
+            '</div>' +
+            /* V217 · 封面媒体 上一个 / 下一个（低透明度） */
+            '<button type="button" class="gd-hero-nav prev" id="gdHeroPrev" title="上一个" aria-label="上一个">' +
+              '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 4.5 7.5 12 15 19.5"/></svg></button>' +
+            '<button type="button" class="gd-hero-nav next" id="gdHeroNext" title="下一个" aria-label="下一个">' +
+              '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 4.5 16.5 12 9 19.5"/></svg></button>' +
             '</div>' +
             /* 徽章放在 hero 外面 —— 切视频时会重写 hero 的 innerHTML，放里面会被清掉 */
             '<span class="gd-hcount" id="gdHCount">1 / ' + Math.max(1, shots.length + (cover ? 1 : 0)) + '</span>' +
@@ -9385,14 +9396,15 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<span class="t"></span><button class="x" title="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>' +
           '</div><div class="gd-sheet-cnt"></div></div>';
         host.appendChild(sheet);
-        sheet.querySelector('.gd-sheet-back').onclick = () => closeSheet();
-        sheet.querySelector('.x').onclick = () => closeSheet();
+        sheet.querySelector('.gd-sheet-back').onclick = () => { sheet.classList.remove('show'); };
+        sheet.querySelector('.x').onclick = (ev) => { ev.stopPropagation(); sheet.classList.remove('show'); };
       }
       const titleEl = sheet.querySelector('.t');
       const cntEl = sheet.querySelector('.gd-sheet-cnt');
 
       window.closeSheet = () => {
-        sheet.classList.remove('show');
+        /* V217 · 关掉当前所有打开着的 sheet（页面栈恢复后旧闭包也指向当前 DOM） */
+        document.querySelectorAll('.gd-sheet.show, #gdSheet.show').forEach(s2 => s2.classList.remove('show'));
       };
       const openSheet = (title) => {
         sheet.classList.remove('pr-light');
@@ -9679,7 +9691,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             /* 接口按官方 sort key 再拉一次（service 端目前忽略该参数，所以再本地兜底过滤） */
             const loadTab = async (f, btn) => {
               cntEl.querySelectorAll('#firmTabs button').forEach(x2 => x2.classList.toggle('on', x2 === btn));
-              listEl.innerHTML = '<div class="spinner"></div>';
+              listEl.classList.add('switching');
               let list = games;
               try{
                 const qs2 = (dv ? '&dvpid=' + encodeURIComponent(dv) : '') +
@@ -9691,6 +9703,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               if (f === 'newest') list = list.filter(x => !x.free && !x.now);
               renderList(listEl, list,
                 f === 'discount' ? '暂无可折扣的游戏' : f === 'newest' ? '暂无即将推出的游戏' : '暂无作品');
+              listEl.classList.remove('switching');
             };
             loadTab('all', cntEl.querySelector('#firmTabs button'));
             cntEl.querySelectorAll('#firmTabs button').forEach(b => {
@@ -10667,7 +10680,20 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           else showImage(url, el);
         };
       });
-
+      /* V217 · 封面上一个 / 下一个按钮 */
+      (() => {
+        const go = (d) => {
+          const all = [...strip.querySelectorAll('.gd-shot')];
+          if (!all.length) return;
+          let cur = all.findIndex(x => x.classList.contains('on'));
+          if (cur < 0) cur = 0;
+          const nx = (cur + d + all.length) % all.length;
+          all[nx].click();
+        };
+        const pv = inner.querySelector('#gdHeroPrev'), nx2 = inner.querySelector('#gdHeroNext');
+        if (pv) pv.onclick = (ev) => { ev.stopPropagation(); go(-1); };
+        if (nx2) nx2.onclick = (ev) => { ev.stopPropagation(); go(1); };
+      })();
 
       /* 关闭面板 / 切页时调用：彻底停掉视频与 HLS，避免后台还在出声 */
       window.__gdStopMedia = () => {
@@ -10781,6 +10807,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         tip.className = 'gd-ontip';
         tip.style.display = 'none';
         host.appendChild(tip);
+        const dot = document.createElement('span');
+        dot.className = 'gd-ondot';
+        dot.style.display = 'none';
+        plot.appendChild(dot);
         const fmtDate = t => {
           const d4 = new Date(Number(t) * 1000);
           return (d4.getMonth() + 1) + '月' + d4.getDate() + '日 ' +
@@ -10794,12 +10824,17 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           const pt2 = pv[idx];
           tip.innerHTML = '<span class="d">' + fmtDate(pt2.t) + '</span><b>' + fmt(pv[idx].v) + '</b>';
           tip.style.display = '';
+          dot.style.display = '';
+          const fx2 = pv.length > 1 ? idx / (pv.length - 1) : 0.5;
+          const fy2 = mx === mn ? 0.5 : 1 - (pv[idx].v - mn) / (mx - mn);
+          dot.style.left = (fx2 * 100) + '%';
+          dot.style.top = ((4 + (46 - 8) * (1 - fy2)) / 46 * 100) + '%';
           const tw = tip.offsetWidth, th = tip.offsetHeight;
           const hx = r3.left - host.getBoundingClientRect().left + r3.width * (idx / (pv.length - 1));
           tip.style.left = Math.max(4, Math.min(host.clientWidth - tw - 4, hx - tw / 2)) + 'px';
           tip.style.top = Math.max(0, r3.top - host.getBoundingClientRect().top - th - 6) + 'px';
         };
-        plot.querySelector('svg').onmouseleave = () => { tip.style.display = 'none'; };
+        plot.querySelector('svg').onmouseleave = () => { tip.style.display = 'none'; dot.style.display = 'none'; };
       }
     })();
 
@@ -10828,6 +10863,28 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             (rank.v ? '<span class="gd-ptpill">排名 ' + esc(String(rank.v)) + '</span>' : '') +
           '</div>' +
           (bars ? '<div class="gd-ptbars">' + bars + '</div>' + hLabels : '');
+        /* V217 · 时长分布柱 hover：高亮 + 提示该区间小时数 */
+        if (tab.length){
+          const bwrap = host.querySelector('.gd-ptbars');
+          if (bwrap){
+            const tip2 = document.createElement('div');
+            tip2.className = 'gd-pttip';
+            tip2.style.display = 'none';
+            host.appendChild(tip2);
+            bwrap.querySelectorAll('.gd-ptb').forEach((bEl, bi) => {
+              bEl.onmouseenter = () => {
+                bwrap.classList.add('hovering');
+                bEl.classList.add('on');
+                tip2.textContent = String(tab[bi].h) + ' 小时';
+                tip2.style.display = '';
+                const hr3 = host.getBoundingClientRect(), br3 = bEl.getBoundingClientRect();
+                tip2.style.left = Math.max(4, Math.min(host.clientWidth - tip2.offsetWidth - 4, br3.left - hr3.left + br3.width / 2 - tip2.offsetWidth / 2)) + 'px';
+                tip2.style.top = Math.max(0, br3.top - hr3.top - tip2.offsetHeight - 6) + 'px';
+              };
+              bEl.onmouseleave = () => { bwrap.classList.remove('hovering'); bEl.classList.remove('on'); tip2.style.display = 'none'; };
+            });
+          }
+        }
         const hr = arr(hl.rows);
         if (hr.length){
           const hh = inner.querySelector('#gdHltbHead'), hb2 = inner.querySelector('#gdHltb');
@@ -10854,9 +10911,34 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
     const ab = inner.querySelector('.gd-about');
     const moreBtn = inner.querySelector('.gd-more');
     if (ab && moreBtn){
+      /* V217 · 展开/收起 高度动画 */
       moreBtn.onclick = () => {
         const folded = ab.dataset.fold === '1';
-        ab.dataset.fold = folded ? '0' : '1';
+        const lh = parseFloat(getComputedStyle(ab).lineHeight) || 20;
+        const startH = Math.round(ab.getBoundingClientRect().height);
+        if (folded){
+          ab.dataset.fold = '0';
+          const full = ab.scrollHeight;
+          ab.style.transition = 'none';
+          ab.style.height = startH + 'px';
+          ab.getBoundingClientRect();
+          requestAnimationFrame(() => {
+            ab.style.transition = 'height .3s cubic-bezier(.22,1,.36,1)';
+            ab.style.height = full + 'px';
+            setTimeout(() => { ab.style.height = ''; ab.style.transition = ''; }, 330);
+          });
+        } else {
+          const full = ab.scrollHeight;
+          const target = Math.round(lh * 3);
+          ab.style.transition = 'none';
+          ab.style.height = full + 'px';
+          ab.getBoundingClientRect();
+          requestAnimationFrame(() => {
+            ab.style.transition = 'height .3s cubic-bezier(.22,1,.36,1)';
+            ab.style.height = target + 'px';
+            setTimeout(() => { ab.dataset.fold = '1'; ab.style.height = ''; ab.style.transition = ''; }, 330);
+          });
+        }
         moreBtn.textContent = folded ? '收起' : '展开全部';
       };
     }
