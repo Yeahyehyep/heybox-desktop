@@ -415,6 +415,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                     "avatar": v_str(&u, "avatar"),
                     "level": n0(u.get("level_info").map(|li| li.get("level").unwrap_or(&Value::Null)).unwrap_or(&Value::Null)),
                     "medal": u.get("medal").cloned().unwrap_or(json!([])),
+                    "play_state": v_str(&x, "play_state"),
                 }));
             }
             Some(json!({"status": d.get("status"), "list": out,

@@ -3092,6 +3092,7 @@ def handle_api(c, route, q):
                 "avatar": u.get("avatar") or "",
                 "level": (u.get("level_info") or {}).get("level") or 0,
                 "medal": u.get("medal") or [],
+                "play_state": x.get("play_state") or "",
             })
         return {"status": d.get("status"), "list": out,
                 "tabs": r.get("tabs") or [], "tags": r.get("semantic_tags") or [],

@@ -23370,3 +23370,88 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   height: 17px !important; line-height: 1 !important;
 }
 #gdSheet.pr-light .firm-cards .ov .pr .sh-off{ height: 17px !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V240 · 游戏评价区按选定方案 V2（docs/review-redesign-V2.png）
+     ① 官方范围「拥有/想玩/全部」→ 分段控件
+     ② 去掉「评分趋势」页签（只保留 评分统计 / 印象评分）
+     ③ 发布评论：浅蓝输入框 + 五星 + 提示 + 渐变「发布评价」
+     ④ 评论区排序：推荐 / 最新 / 有用 / 欢乐（胶囊分段）
+     ⑤ 筛选：评分 / 游戏时长 / 发布时间 / 评论长度 / 是否拥有游戏
+     ⑥ 评论卡：总时长 + 评价时 胶囊、修改时间、四个 emoji 方框按钮
+   ═══════════════════════════════════════════════════════════════ */
+#gdReview .gv-scope-seg{
+  display: inline-flex; align-items: center; gap: 2px; margin-left: 6px;
+  background: #e9ebf0; border-radius: 999px; padding: 3px;
+}
+#gdReview .gv-scope-seg button{
+  border: 0; background: transparent; font: inherit; font-size: 11px; font-weight: 700;
+  color: #6b7280; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+}
+#gdReview .gv-scope-seg button.on{
+  background: #fff; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0,0,0,.12);
+}
+
+/* ③ 发布评论 */
+#gdReview .gv-publish{
+  display: flex !important; align-items: flex-start; gap: 10px;
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  padding: 0 !important; margin-top: 12px; cursor: pointer;
+}
+#gdReview .gv-publish .gv-pub-av{
+  width: 28px; height: 28px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, #9ab4e0, #33507f);
+}
+#gdReview .gv-pub-main{ flex: 1; min-width: 0; }
+#gdReview .gv-pub-box{ background: #eef3fb; border: 1px solid #dbe7fb; border-radius: 12px; padding: 10px 12px; }
+#gdReview .gv-pub-stars{ color: #ff9f0a; font-size: 13px; letter-spacing: 2px; line-height: 1; margin-bottom: 4px; }
+#gdReview .gv-pub-ph{ font-size: 11.5px; color: #8e8e93; }
+#gdReview .gv-pub-row{ display: flex; align-items: center; margin-top: 8px; }
+#gdReview .gv-pub-hint{ font-size: 10px; color: #a1a6b2; }
+#gdReview .gv-pub-btn{
+  margin-left: auto; background: linear-gradient(135deg, #2f86ff, #1467e8);
+  color: #fff; border-radius: 999px; padding: 6px 16px; font-size: 11.5px; font-weight: 700;
+}
+
+/* ④ 排序：胶囊分段 */
+#gdReview .gv-sorts{
+  display: inline-flex; align-items: center; gap: 2px; background: #e9ebf0;
+  border-radius: 999px; padding: 3px; margin-top: 14px; border: 0 !important;
+}
+#gdReview .gv-sorts button{
+  border: 0 !important; background: transparent !important; font: inherit; font-size: 11px; font-weight: 700;
+  color: #6b7280; padding: 5px 12px; border-radius: 999px; cursor: pointer; margin: 0 !important;
+}
+#gdReview .gv-sorts button.on{
+  background: #fff !important; color: #1c1c1e !important; box-shadow: 0 1px 3px rgba(0,0,0,.12);
+}
+
+/* ⑤ 筛选：白色描边胶囊 */
+#gdReview .gv-filters{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#gdReview .gv-filters .gv-drop{ position: relative; }
+#gdReview .gv-filters .gv-chip{
+  display: inline-flex; align-items: center; gap: 3px;
+  background: #fff !important; border: 1px solid #e6e8ee !important; border-radius: 999px !important;
+  padding: 5px 10px !important; font-size: 10.5px !important; font-weight: 600 !important; color: #4b5563 !important;
+}
+#gdReview .gv-filters .gv-chip b{ font-weight: 800; color: #1c1c1e; }
+
+/* ⑥ 评论卡 */
+#gdReview .gv-item{ position: relative; }
+#gdReview .gv-item .gv-u{ display: flex; align-items: center; gap: 8px; }
+#gdReview .gv-item .gv-u .nm{ font-size: 12.5px; font-weight: 800; }
+#gdReview .gv-ustar{ margin-left: auto; display: inline-flex; align-items: center; }
+#gdReview .gv-tline{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+#gdReview .gv-tchip{
+  display: inline-flex; align-items: center; height: 17px; padding: 0 8px;
+  border-radius: 999px; background: #f2f4f8; color: #5b6678; font-size: 9.5px; font-weight: 600;
+}
+#gdReview .gv-item .tm{ font-size: 10px; color: #8e8e93; }
+#gdReview .gv-acts{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#gdReview .gv-acts .gv-act{
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px;
+  border: 1px solid #e3e7ee; border-radius: 8px; background: #fff;
+  font-size: 10.5px; font-weight: 600; color: #5b6678; line-height: 1;
+}
+#gdReview .gv-acts .gv-act i{ font-style: normal; font-size: 12px; line-height: 1; }

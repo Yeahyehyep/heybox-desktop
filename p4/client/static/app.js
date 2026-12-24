@@ -9279,18 +9279,14 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         '<div class="gd-sec gd-review" id="gdReview">' +
           '<div class="gv-head">' +
             '<span class="gv-title">游戏评价</span>' +
-            '<div class="gv-drop gv-scope" data-f="comtype">' +
-              '<span class="gv-chip" id="gvScope">拥有 ▾</span>' +
-              '<div class="gv-menu" hidden>' +
-                '<div class="it on" data-v="">全部</div>' +
-                '<div class="it" data-v="1">拥有（玩过）</div>' +
-                '<div class="it" data-v="0">想玩</div>' +
-              '</div>' +
+            '<div class="gv-scope-seg" id="gvScopeSeg">' +
+              '<button class="on" data-v="1">拥有</button>' +
+              '<button data-v="0">想玩</button>' +
+              '<button data-v="">全部</button>' +
             '</div>' +
             '<div class="gv-tabs" id="gvTabs">' +
               '<button class="on" data-t="stat">评分统计</button>' +
               '<button data-t="impress">印象评分</button>' +
-              '<button data-t="trend">评分趋势</button>' +
             '</div>' +
           '</div>' +
           '<div class="gv-score">' +
@@ -9305,8 +9301,15 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             }).join('') + '</div>' +
           '</div>' +
           '<div class="gv-publish" id="gvPublish">' +
-            '<div class="t">点击发布评价</div>' +
-            '<div class="st">' + '<span></span>'.repeat(5) + '</div>' +
+            '<div class="gv-pub-av"></div>' +
+            '<div class="gv-pub-main">' +
+              '<div class="gv-pub-box">' +
+                '<div class="gv-pub-stars">★★★★★</div>' +
+                '<div class="gv-pub-ph">说说你对这款游戏的看法…（可以写优缺点、游玩时长、推荐给谁）</div>' +
+              '</div>' +
+              '<div class="gv-pub-row"><span class="gv-pub-hint">发布后出现在最上面</span>' +
+                '<span class="gv-pub-btn">发布评价</span></div>' +
+            '</div>' +
           '</div>' +
           '<div class="gv-pane" id="gvImpress" hidden></div>' +
           '<div class="gv-pane" id="gvTrend" hidden></div>' +
@@ -9314,11 +9317,18 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<button class="on" data-sort="recommend">推荐</button>' +
             '<button data-sort="new">最新</button>' +
             '<button data-sort="useful">有用</button>' +
+            '<button data-sort="happy">欢乐</button>' +
           '</div>' +
           '<div class="gv-filters" id="gvFilters">' +
             '<div class="gv-drop" data-f="score"><span class="gv-chip">评分 <b>全部</b> ▾</span>' +
               '<div class="gv-menu" hidden>' +
                 [['0','全部'],['5','5 星'],['4','4 星'],['3','3 星'],['2','2 星'],['1','1 星']].map(
+                  ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
+                ).join('') +
+              '</div></div>' +
+            '<div class="gv-drop" data-f="dur"><span class="gv-chip">游戏时长 <b>全部</b> ▾</span>' +
+              '<div class="gv-menu" hidden>' +
+                [['0','全部'],['lt10','10 小时以内'],['10-50','10~50 小时'],['50-100','50~100 小时'],['100-500','100~500 小时'],['gt500','500 小时以上']].map(
                   ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
                 ).join('') +
               '</div></div>' +
@@ -9328,16 +9338,16 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                   ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
                 ).join('') +
               '</div></div>' +
-            '<div class="gv-drop" data-f="hot"><span class="gv-chip">评价热度 <b>全部</b> ▾</span>' +
-              '<div class="gv-menu" hidden>' +
-                [['0','全部'],['100','有用 ≥ 100'],['500','有用 ≥ 500'],['1000','有用 ≥ 1000']].map(
-                  ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
-                ).join('') +
-              '</div></div>' +
-            '<div class="gv-drop" data-f="len"><span class="gv-chip">评价长度 <b>全部</b> ▾</span>' +
+            '<div class="gv-drop" data-f="len"><span class="gv-chip">评论长度 <b>全部</b> ▾</span>' +
               '<div class="gv-menu" hidden>' +
                 [['0','全部'],['short','短评（<50 字）'],['mid','中等（50~200 字）'],['long','长评（>200 字）']].map(
                   ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
+                ).join('') +
+              '</div></div>' +
+            '<div class="gv-drop" data-f="comtype"><span class="gv-chip" id="gvComtypeChip">是否拥有游戏 <b>拥有</b> ▾</span>' +
+              '<div class="gv-menu" hidden>' +
+                [['','全部'],['1','拥有'],['0','想玩']].map(
+                  ([v, t], i2) => '<div class="it' + (v === '1' ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
                 ).join('') +
               '</div></div>' +
           '</div>' +
@@ -10197,10 +10207,27 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         return '<span class="gv-rstar">' + '<i class="on"></i>'.repeat(k) + '<i></i>'.repeat(5 - k) + '</span>';
       };
       let curSort2 = 'recommend';
-      const filter = { score: '0', time: '0', len: '0', hot: '0' };
+      const filter = { score: '0', time: '0', len: '0', dur: '0' };
+      /* play_state 形如 "总时长 696.5h(评价时 176.5h)"：解析总时长（小时） */
+      const parseDur = x => {
+        const m = String(x.play_state || '').match(/总时长\s*([\d.]+)\s*h/i);
+        return m ? Number(m[1]) : -1;
+      };
       const applyFilter = list => {
         let out = list.slice();
         if (filter.score !== '0') out = out.filter(x => Math.round(Number(x.score) || 0) === Number(filter.score));
+        if (filter.dur && filter.dur !== '0'){
+          out = out.filter(x => {
+            const h = parseDur(x);
+            if (h < 0) return false;
+            if (filter.dur === 'lt10') return h < 10;
+            if (filter.dur === '10-50') return h >= 10 && h < 50;
+            if (filter.dur === '50-100') return h >= 50 && h < 100;
+            if (filter.dur === '100-500') return h >= 100 && h < 500;
+            if (filter.dur === 'gt500') return h >= 500;
+            return true;
+          });
+        }
         if (filter.time !== '0'){
           const cut = (Date.now() / 1000) - Number(filter.time) * 86400;
           out = out.filter(x => Number(x.modify_at || x.create_at) >= cut);
@@ -10228,20 +10255,27 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           const when = r2.modify_at ? '修改于 ' + ts(r2.modify_at) : ts(r2.create_at);
           const txt = String(r2.text || '');
           const long = txt.length > 160;
+          /* 总时长 / 评价时 时长（play_state） */
+          const psm = String(r2.play_state || '').match(/总时长\s*([\d.]+\s*h)\s*[（(]\s*评价时\s*([\d.]+\s*h)/i);
+          const durHtml = psm
+            ? '<span class="gv-tchip">总时长 ' + esc(psm[1]) + '</span>' +
+              '<span class="gv-tchip">评价时 ' + esc(psm[2]) + '</span>'
+            : '';
           return '<div class="gv-item" data-lid="' + esc(String(r2.linkid || '')) + '">' +
             '<div class="gv-u">' +
               (r2.avatar ? '<img src="' + imgU(r2.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
               '<span class="nm">' + esc(String(r2.username || '匿名玩家')) + '</span>' +
+              '<span class="gv-ustar">' + stars(r2.score) + '</span>' +
             '</div>' +
-            '<div class="gv-meta">' + stars(r2.score) +
+            '<div class="gv-tline">' + durHtml +
               '<span class="tm">' + esc(when) + '</span></div>' +
             '<div class="gv-text' + (long ? ' fold' : '') + '">' + emojiText(esc(txt)) + '</div>' +
             (long ? '<button class="gv-more">查看全文</button>' : '') +
             '<div class="gv-acts">' +
-              '<span>有用 ' + r2.up + '</span>' +
-              '<span>没用 ' + r2.down + '</span>' +
-              '<span>欢乐 ' + r2.happy + '</span>' +
-              '<span>讨论 ' + r2.cmt + '</span>' +
+              '<span class="gv-act"><i>👍</i>有用 ' + r2.up + '</span>' +
+              '<span class="gv-act"><i>👎</i>没用 ' + r2.down + '</span>' +
+              '<span class="gv-act"><i>😄</i>欢乐 ' + r2.happy + '</span>' +
+              '<span class="gv-act"><i>💬</i>讨论 ' + r2.cmt + '</span>' +
             '</div>' +
           '</div>';
         }).join('') : '<div class="empty" style="padding:20px 0">还没有玩家评价</div>';
@@ -10298,7 +10332,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       };
       const aid = encodeURIComponent(String(g.steam_appid || g.appid || appid));
       let offset = 0, doneFlag = false, loading = false, rounds = 0;
-      let comtype = '';         /* '' 全部 / '1' 玩过 / '0' 想玩 */
+      let comtype = '1';         /* '' 全部 / '1' 玩过(拥有) / '0' 想玩 */
       let starFilter = '';      /* '' 全部 / '1'~'5' */
       let sortType = '';        /* '' 默认推荐 / '1' 最新 / '2' 有用 / '4' 欢乐 */
       const resetLoad = async () => {
@@ -10546,29 +10580,25 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           curSort2 = curSort;
           inner.querySelectorAll('#gvSorts button').forEach(x => x.classList.toggle('on', x === b));
           /* 交给接口排序，才能覆盖全部评价（本地只排已加载的几十条） */
-          sortType = curSort === 'new' ? '1' : curSort === 'useful' ? '2' : '';
+          sortType = curSort === 'new' ? '1' : curSort === 'useful' ? '2' : curSort === 'happy' ? '4' : '3';
           await resetLoad();
         };
       });
 
-      /* 拥有范围：全部 / 拥有（玩过）/ 想玩 —— 走接口的 filter_comtype */
+      /* 拥有范围：拥有 / 想玩 / 全部 —— 分段控件（走接口 filter_comtype） */
+      const syncScopeUI = () => {
+        const seg = inner.querySelector('#gvScopeSeg');
+        if (seg) seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v || '') === comtype));
+        const cchip = inner.querySelector('#gvComtypeChip');
+        if (cchip) cchip.innerHTML = '是否拥有游戏 <b>' + (comtype === '1' ? '拥有' : comtype === '0' ? '想玩' : '全部') + '</b> ▾';
+      };
       (() => {
-        const dropEl = inner.querySelector('.gv-scope');
-        if (!dropEl) return;
-        const chip = dropEl.querySelector('.gv-chip');
-        const menu = dropEl.querySelector('.gv-menu');
-        chip.onclick = (ev) => {
-          ev.stopPropagation();
-          inner.querySelectorAll('#gvFilters .gv-menu, .gv-scope .gv-menu').forEach(m => { if (m !== menu) m.hidden = true; });
-          menu.hidden = !menu.hidden;
-        };
-        menu.querySelectorAll('.it').forEach(it => {
-          it.onclick = async (ev) => {
-            ev.stopPropagation();
-            menu.hidden = true;
-            menu.querySelectorAll('.it').forEach(x => x.classList.toggle('on', x === it));
-            comtype = it.dataset.v || '';
-            chip.textContent = (comtype === '1' ? '拥有' : comtype === '0' ? '想玩' : '全部') + ' ▾';
+        const seg = inner.querySelector('#gvScopeSeg');
+        if (!seg) return;
+        seg.querySelectorAll('button').forEach(b => {
+          b.onclick = async () => {
+            comtype = b.dataset.v || '';
+            syncScopeUI();
             await resetLoad();
           };
         });
@@ -10596,6 +10626,13 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               /* 评分走接口的 filter_star，重载列表才能拿到全部数据 */
               starFilter = (it.dataset.v === '0' ? '' : it.dataset.v);
               chip.classList.toggle('active', !!starFilter);
+              resetLoad();
+              return;
+            }
+            if (field === 'comtype'){
+              /* 是否拥有游戏 → 接口 filter_comtype（与顶部拥有/想玩/全部同步） */
+              comtype = it.dataset.v || '';
+              syncScopeUI();
               resetLoad();
               return;
             }
