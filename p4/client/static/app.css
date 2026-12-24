@@ -23301,3 +23301,22 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
     rgba(10,11,14,.985) 46%,
     rgba(10,11,14,.995) 100%) !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V235 · 精选卡片遮罩减淡：封面露出来，文字靠 text-shadow 保证可读
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .firm-cards .cv .shade{
+  height: 34% !important;
+  background: linear-gradient(180deg,
+    rgba(10,11,14,0) 0%,
+    rgba(10,11,14,.38) 45%,
+    rgba(10,11,14,.74) 100%) !important;
+}
+#gdSheet.pr-light .firm-cards .ov .nm,
+#gdSheet.pr-light .firm-cards .ov .pr,
+#gdSheet.pr-light .firm-cards .ov .pr b,
+#gdSheet.pr-light .firm-cards .ov .sh-price,
+#gdSheet.pr-light .firm-cards .ov .sh-free{
+  text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.55) !important;
+}
