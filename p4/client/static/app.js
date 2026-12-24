@@ -9182,7 +9182,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               : (pr.current
                 ? '<span class="gd-epmain">¥' + esc(String(pr.current)) + '</span>' +
                   (Number(pr.discount) > 0 && pr.initial && String(pr.initial) !== String(pr.current)
-                    ? '<span class="gd-epwas">¥' + esc(String(pr.initial)) + '</span><i class="gd-epoff">-' + esc(String(pr.discount)) + '%</i>' : '')
+                    ? '<span class="gd-epwas">¥' + esc(String(pr.initial)) + '</span><i class="gd-epoff">-' + esc(String(pr.discount)) + '%</i>' +
+                      (Number(pr.is_lowest) === 1 ? '<em class="gd-eplow">史低</em>' : '') : '')
                 : '')) +
             '<button type="button" class="gd-eppill" id="gdToPrice">全区价格 / 趋势</button>' +
           '</div>' +
@@ -9893,7 +9894,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
 
           /* V218 · 所有区服趋势统一换成人民币展示（用 rmb 字段，符号 ¥） */
           const cur = 'CNY';
+          const curLocal = (pts[pts.length - 1].cur || d2.currency || 'CNY');
           const P = x => Number(x.rmb) || Number(x.p) || 0;
+          const _allMin = Math.min.apply(null, arr(d2.history).map(P));
           const box = host.querySelector('.pr-chart');
           const W = Math.max(60, Math.round(box.clientWidth));
           const H = Math.max(40, Math.round(box.clientHeight));
@@ -9983,10 +9986,12 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             const dt = new Date(best.t * 1000);
             const ds = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') +
                        '-' + String(dt.getDate()).padStart(2, '0');
+            const _isLowPt = _allMin > 0 && Math.abs(P(best) - _allMin) < 0.02;
             tip.innerHTML = '<div class="d">' + ds + '</div>' +
-              '<div class="p">' + esc(curSym(cur)) + esc(String(Math.round(P(best) * 100) / 100)) +
-                (best.d ? '<i>-' + best.d + '%</i>' : '') + '</div>' +
-              '<div class="c">' + esc(cur) + ' ' + esc(String(Math.round(P(best) * 100) / 100)) + '</div>';
+              '<div class="p"><b>' + esc(curSym(cur)) + esc(String(Math.round(P(best) * 100) / 100)) + '</b>' +
+                (best.d ? '<i>-' + best.d + '%</i>' : '') +
+                (_isLowPt ? '<em class="pr-tiplow">史低</em>' : '') + '</div>' +
+              '<div class="c">' + esc(curLocal) + ' ' + esc(String(best.p)) + '</div>';
             tip.hidden = false;
             tip.style.display = '';
             const tw = tip.offsetWidth;
@@ -10061,7 +10066,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<div class="pr-trend-top"><span class="pr-bigwrap"><b class="pr-big">' +
                 (_rg0.current ? '¥' + esc(String(_rg0.current)) : '—') + '</b>' +
                 (_rg0.disc ? '<em class="pr-offtxt">-' + esc(String(_rg0.disc)) + '%</em>' : '') +
-                '<em class="pr-lowtag" style="display:' + (_low0 ? '' : 'none') + '">史低</em>' +
               '</span>' +
               '<div class="pr-seg"><span class="pr-seg-thumb"></span>' +
                 '<button data-r="6">6个月</button>' +

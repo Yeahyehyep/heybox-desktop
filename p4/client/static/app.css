@@ -22971,3 +22971,38 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 @keyframes gdSheetFadeOut{ from{ opacity: 1; } to{ opacity: 0; } }
 .gd-sheet.closing .gd-sheet-body{ animation: gdSheetDown .22s cubic-bezier(.4,0,.6,1) forwards !important; }
 .gd-sheet.closing .gd-sheet-back{ animation: gdSheetFadeOut .22s ease forwards !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V219 · 价格行对齐/原价划线/史低胶囊 · tooltip 史低+本币 · 精选卡片改版
+   ═══════════════════════════════════════════════════════════════ */
+/* 游戏页价格行：三项居中对齐，原价划线，史低胶囊 */
+#gamePanelInner .gd-eprice{ align-items: center; }
+#gamePanelInner .gd-epwas{ text-decoration: line-through; text-decoration-thickness: 1px; }
+#gamePanelInner .gd-eplow{
+  display: inline-flex; align-items: center; font-style: normal;
+  background: #e9f6ee; color: #1f8a4c; border-radius: 999px;
+  padding: 2px 8px; font-size: 10.5px; font-weight: 800; line-height: 1.25;
+}
+
+/* 价格页：大价行里折扣胶囊与价格视觉居中对齐 */
+#gdSheet.pr-light .pr-bigwrap{ align-items: center; }
+#gdSheet.pr-light .pr-offtxt{ align-self: center; }
+#gdSheet.pr-light .pr-tip .p{ display: flex; align-items: center; gap: 5px; }
+#gdSheet.pr-light .pr-tip .p b{ font-weight: 800; }
+#gdSheet.pr-light .pr-tip .pr-tiplow{
+  display: inline-flex; align-items: center; font-style: normal;
+  background: #e9f6ee; color: #1f8a4c; border-radius: 999px;
+  padding: 1px 6px; font-size: 9.5px; font-weight: 800; line-height: 1.3;
+}
+
+/* 精选卡片：封面在上，文字在下（无蒙层/无阴影） */
+#gdSheet.pr-light .firm-cards{ align-items: flex-start; }
+#gdSheet.pr-light .firm-cards .fcard{ flex: 0 0 128px; background: transparent !important; box-shadow: none !important; overflow: visible !important; border-radius: 0; }
+#gdSheet.pr-light .firm-cards .cv{ aspect-ratio: auto !important; height: auto !important; overflow: visible !important; background: transparent !important; box-shadow: none !important; }
+#gdSheet.pr-light .firm-cards .cv img{ display: block; width: 100%; aspect-ratio: 3 / 4; height: auto; object-fit: cover; border-radius: 12px; box-shadow: none !important; }
+#gdSheet.pr-light .firm-cards .cv .shade{ display: none !important; }
+#gdSheet.pr-light .firm-cards .cv .ov{ position: static !important; left: auto !important; right: auto !important; bottom: auto !important; padding: 7px 2px 0; color: #1c1c1e; }
+#gdSheet.pr-light .firm-cards .ov .nm{ color: #1c1c1e; font-size: 12px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#gdSheet.pr-light .firm-cards .ov .pr{ color: #8e8e93; font-size: 10.5px; margin-top: 3px; }
+#gdSheet.pr-light .firm-cards .cv .sh-score{ background: #ff9f43; color: #fff; font-size: 10px; padding: 3px 6px; border-radius: 7px; }
