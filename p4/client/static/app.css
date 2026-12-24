@@ -23076,3 +23076,16 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   font-size: 10px !important; font-weight: 800 !important; margin-left: 0 !important;
   text-shadow: none !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V223 · 精选卡片价格行：原价 <s> 不再挤到第二行被裁掉（隐藏），价格+折扣一行居中对齐
+   ═══════════════════════════════════════════════════════════════ */
+#gdSheet.pr-light .firm-cards .ov .pr{
+  display: flex; flex-wrap: nowrap !important; align-items: center !important; gap: 5px;
+  overflow: hidden;
+}
+#gdSheet.pr-light .firm-cards .ov .pr > s{ display: none !important; }   /* 划掉的原价（无 class 的 <s>） */
+#gdSheet.pr-light .firm-cards .ov .pr > span:not(.sh-price):not(.sh-free):not(.sh-off){ display: none !important; }
+#gdSheet.pr-light .firm-cards .ov .sh-price{ font-size: 12px !important; font-weight: 800 !important; white-space: nowrap; }
+#gdSheet.pr-light .firm-cards .ov .sh-off{ flex: none; white-space: nowrap; }
