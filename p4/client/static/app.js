@@ -9445,9 +9445,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       const priceHtml2 = x => {
         if (x.free) return '<span class="sh-free">免费</span>';
         if (!x.now) return '';
+        /* V237 · 划线原价放折扣胶囊前面：¥现价 <s>¥原价</s> -xx% */
         return '<span class="sh-price">¥' + esc(String(x.now)) + '</span>' +
-          (x.disc ? '<span class="sh-off">-' + x.disc + '%</span>' : '') +
-          (x.was && x.disc ? '<s>¥' + esc(String(x.was)) + '</s>' : '');
+          (x.was && x.disc ? '<s>¥' + esc(String(x.was)) + '</s>' : '') +
+          (x.disc ? '<span class="sh-off">-' + x.disc + '%</span>' : '');
       };
       const scoreHtml = sc => {
         const n = Number(sc);
