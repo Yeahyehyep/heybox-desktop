@@ -139,10 +139,19 @@ function richText(t, link){
   if(!t) return '';
   let arr=null;
   for(let i=0;i<2;i++){ try{ const p=JSON.parse(t); if(Array.isArray(p)){arr=p;break;} t=p; }catch(e){ break; } }
-  const fix = h => cleanHtml(h).replace(/<img([^>]*?)>/gi,(m,a)=>{
-    const u=(a.match(/data-original="([^"]+)"/i)||[])[1]||(a.match(/data-src="([^"]+)"/i)||[])[1]||(a.match(/src="([^"]+)"/i)||[])[1]||'';
-    return u?IMG(u):'';
-  });
+  const fix = h => cleanHtml(h)
+    /* V278 · 正文 HTML 里的游戏卡片（<img class="mention-game" data-gameid="..." data-type="game_card">）→ 占位，交给 hydrateGameCards 补全 */
+    .replace(/<img\b[^>]*>/gi, (m) => {
+      if (/mention-game/i.test(m) || /data-type=["']game_card["']/i.test(m)){
+        const id = (m.match(/data-gameid=["']([^"']+)["']/i) || [])[1] || '';
+        return id ? '<div class="pc-gamecard" data-appid="' + esc(id) + '"></div>' : '';
+      }
+      return m;
+    })
+    .replace(/<img([^>]*?)>/gi,(m,a)=>{
+      const u=(a.match(/data-original="([^"]+)"/i)||[])[1]||(a.match(/data-src="([^"]+)"/i)||[])[1]||(a.match(/src="([^"]+)"/i)||[])[1]||'';
+      return u?IMG(u):'';
+    });
   /* 帖主的段落靠 \n 分隔 —— 原文里这些换行被 HTML 直接吞掉，
      整篇会压成一坨。这里按行拆开包 <p>，恢复原本的排版；
      空行保留成一个空段落，避免段间距被吃掉。 */
@@ -184,7 +193,7 @@ function richText(t, link){
       if (x.live_url){
         out.push('<span class="live-wrap" data-live="' + esc(x.live_url) + '">' +
           '<img src="' + imgU(x.url) + '" loading="lazy" decoding="async" data-src="' + esc(x.url) + '" data-live-keep="1" onerror="imgFallback(this)">' +
-          '<span class="live-badge">实况</span><video class="live-v" muted playsinline loop preload="none"></video></span>');
+          '<span class="live-badge" title="实况照片" aria-label="实况照片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg></span><video class="live-v" muted playsinline loop preload="none"></video></span>');
       } else {
         out.push(IMG(x.url));
       }
@@ -212,7 +221,8 @@ function hydrateLive(root){
     const url = w.dataset.live || '';
     if (!v || !url) return;
     const start = () => {
-      if (!v.getAttribute('src')) v.setAttribute('src', '/live?url=' + encodeURIComponent(url));
+      /* V278 · Tauri 下 /live 也要走 17871 本地服务（同 __MEDIA_ORIGIN__）；预览下为空 → 相对 /live */
+      if (!v.getAttribute('src')) v.setAttribute('src', (window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(url));
       try { v.currentTime = 0; } catch(e){}
       const p = v.play(); if (p && p.catch) p.catch(()=>{});
       w.classList.add('playing');
