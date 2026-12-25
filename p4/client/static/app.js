@@ -478,14 +478,15 @@ function applyCfg(){
     const q = new URLSearchParams(location.search).get('theme');
     if (q === 'light' || q === 'dark') cfg.theme = q;
   }catch(e){}
-  const mode = cfg.theme === 'glass' ? 'glass'
-    : cfg.theme === 'light' ? 'light'
+  /* V294 · 液态玻璃主题已移除：旧配置里的 glass 统一回落到深色 */
+  if (cfg.theme === 'glass'){ cfg.theme = 'dark'; try{ saveCfg(); }catch(e){} }
+  const mode = cfg.theme === 'light' ? 'light'
     : cfg.theme === 'auto'
       ? (!window.matchMedia('(prefers-color-scheme: light)').matches ? 'dark' : 'light')
       : 'dark';
   document.documentElement.dataset.theme = mode;
   document.documentElement.style.background =
-    mode === 'glass' ? '#080b14' : (mode === 'light' ? '#fafbfc' : '#1e2026');
+    mode === 'light' ? '#fafbfc' : '#1e2026';
   document.documentElement.style.colorScheme = mode === 'light' ? 'light' : 'dark';
   if (document.body) document.body.style.background = document.documentElement.style.background;
   document.documentElement.style.setProperty('--fs', cfg.fontSize+'px');
@@ -12731,12 +12732,12 @@ function iosBind(host, opts){
   const MOON = '<path d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.8 6.8 0 0 0 9.7 9.7z"/>';
   const DROP = '<path d="M12 3.1c3.5 4.3 5.8 7.3 5.8 9.9a5.8 5.8 0 1 1-11.6 0C6.2 10.4 8.5 7.4 12 3.1z"/>'
              + '<path d="M9.4 13.4a2.7 2.7 0 0 0 2.4 2.8" opacity=".55"/>';
-  const NAME = { dark:'深色', light:'浅色', glass:'液态玻璃' };
-  const NEXT = { dark:'light', light:'glass', glass:'dark' };
+  const NAME = { dark:'深色', light:'浅色' };
+  const NEXT = { dark:'light', light:'dark' };   /* V294 · 去掉液态玻璃，只剩 深/浅 两态 */
   const cur = () => document.documentElement.getAttribute('data-theme') || 'dark';
   const paint = () => {
     const m = cur();
-    icon.innerHTML = m === 'light' ? SUN : (m === 'glass' ? DROP : MOON);  /* V159 · 图标对应当前主题（深色=月亮，浅色=太阳） */
+    icon.innerHTML = m === 'light' ? SUN : MOON;  /* V159 · 图标对应当前主题（深色=月亮，浅色=太阳）；V294 去掉液态玻璃 */
     btn.title = '当前：' + (NAME[m] || m) + ' — 点击切换到' + (NAME[NEXT[m]] || '');
     btn.dataset.mode = m;
   };
