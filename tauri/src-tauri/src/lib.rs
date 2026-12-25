@@ -419,7 +419,7 @@ async fn live_transcode(src: &str) -> Option<Vec<u8>> {
         let mut cmd = std::process::Command::new(&ff2);
         cmd.args(["-y", "-loglevel", "error", "-i", mov2.to_str().unwrap_or(""),
                   "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-pix_fmt", "yuv420p",
-                  "-vf", "scale=540:-2:force_original_aspect_ratio=decrease",
+                  "-vf", "scale='min(540,iw)':-2",
                   "-c:a", "aac", "-b:a", "96k", "-threads", "0",
                   "-movflags", "+faststart", tmp2.to_str().unwrap_or("")]);
         /* V279 · 隐藏 ffmpeg 控制台窗口 */

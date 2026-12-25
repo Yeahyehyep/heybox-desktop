@@ -3837,7 +3837,7 @@ def live_mp4(src):
         tmp = out + ".tmp.mp4"
         cmd = [ff, "-y", "-loglevel", "error", "-i", mov,
                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-pix_fmt", "yuv420p",
-               "-vf", "scale=540:-2:force_original_aspect_ratio=decrease",
+               "-vf", "scale='min(540,iw)':-2",
                "-c:a", "aac", "-b:a", "96k", "-threads", "0",
                "-movflags", "+faststart", tmp]
         # V279 · Windows 隐藏 ffmpeg 控制台窗口

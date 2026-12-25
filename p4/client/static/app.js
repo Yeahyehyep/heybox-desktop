@@ -552,28 +552,49 @@ function vApplyProgress(v, url){
 /* V150 · 带 link_id 时也把列表里拿到的直链带过去：代理优先用直链（省一次 link/tree 解析）；
    直链过期再回退到按 link_id 现取 */
 /* V286 · 列表里只要有实况缩略图，就排队后台预热 /live（转码一次后缓存），点开时基本秒播 */
-function queueLiveWarm(u){
-  if (!u) return;
+function queueLiveWarm(cands){
+  if (!cands || !cands.length) return;
+  const key = cands[0];
   window.__liveWarmed = window.__liveWarmed || new Set();
   window.__liveWarmQ = window.__liveWarmQ || [];
-  if (window.__liveWarmed.has(u) || window.__liveWarmQ.indexOf(u) >= 0) return;
+  if (window.__liveWarmed.has(key)) return;
+  if (window.__liveWarmQ.some(function(x){ return x[0] === key; })) return;
   if (window.__liveWarmed.size >= 12) return;
-  window.__liveWarmQ.push(u);
+  window.__liveWarmQ.push(cands);
   if (window.__liveWarmTimer) return;
   const tick = function(){
     if (!window.__liveWarmQ.length){ clearInterval(window.__liveWarmTimer); window.__liveWarmTimer = null; return; }
-    const x = window.__liveWarmQ.shift();
-    window.__liveWarmed.add(x);
-    try { fetch((window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(x)).catch(function(){}); } catch(e){}
+    const list = window.__liveWarmQ.shift();
+    window.__liveWarmed.add(list[0]);
+    /* V288 · 候选依次试：404 就换下一个（jpeg/webp × mov/mp4），命中即已转码缓存 */
+    (function tryAt(i){
+      if (i >= list.length) return;
+      try {
+        fetch((window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(list[i]))
+          .then(function(r){ if (!r.ok) tryAt(i + 1); })
+          .catch(function(){});
+      } catch(e){}
+    })(0);
   };
   window.__liveWarmTimer = setInterval(tick, 350);
-  tick();   /* 第一个立刻开始预热，不等 350ms */
+  tick();
 }
 /* V285 · 从实况缩略图 URL 推出 live .mov 地址（列表接口只给 thumbs/imgs 没有 live_url） */
+function liveCandidatesFromThumb(u){
+  /* V288 · 实况缩略图/视频有多种目录与后缀：/live/<date>/<hash>/thumb.{webp,jpeg}、/live/<date>/<hash>.webp；
+     视频可能是 <dir>/video.mov 或 <dir>/video.mp4（webp / jpeg 两种目录都见过）→ 返回候选列表按序试 */
+  const m = String(u || '').match(/\/live\/(\d{4}\/\d{2}\/\d{2}\/[0-9a-f]+)(?:\/|\.(webp|jpeg|jpg))/i);
+  if (!m) return [];
+  const base = 'https://imgheybox.max-c.com/live/' + m[1];
+  const isWebp = /^\.webp$/i.test((u || '').match(/\.[a-z0-9]+(?:\?|$)/i) || '') || /\/webp\//i.test(u || '') || /\.webp/i.test(u || '');
+  const dirs = isWebp ? ['webp', 'jpeg'] : ['jpeg', 'webp'];
+  const out = [];
+  dirs.forEach(d => { ['video.mov', 'video.mp4'].forEach(e => out.push(base + '/' + d + '/' + e)); });
+  return out;
+}
 function liveUrlFromThumb(u){
-  /* V287 · 两种缩略图形式：/live/<date>/<hash>/thumb.webp 和 /live/<date>/<hash>.webp 都要认 */
-  const m = String(u || '').match(/\/live\/(\d{4}\/\d{2}\/\d{2}\/[0-9a-f]+)(?:\/|\.webp)/i);
-  return m ? ('https://imgheybox.max-c.com/live/' + m[1] + '/webp/video.mov') : '';
+  const c = liveCandidatesFromThumb(u);
+  return c.length ? c[0] : '';
 }
 const vidU = (u, lid) => (window.__VID_BASE__ || '/video') + (lid
   ? '?link_id=' + encodeURIComponent(String(lid))
@@ -892,8 +913,9 @@ function mediaHtml(it){
       /* onerror 兜底：缩略图挂掉先换原图，原图也挂就标记为失效。
          实测有些老帖子的 thumbs 给的是 /web/bbs/xxx 这种缺 /thumb.jpeg
          后缀的不完整地址，源站直接 404。 */
-      const liveU = liveUrlFromThumb(u) || liveUrlFromThumb(full);
-      if (liveU) queueLiveWarm(liveU);
+      const liveCands = liveCandidatesFromThumb(u);
+      const liveU = liveCands.length ? liveCands[0] : liveUrlFromThumb(full);
+      if (liveU) queueLiveWarm(liveCands.length ? liveCands : [liveU]);
       const liveBadge = liveU ? '<span class="pc-live-badge" title="实况照片" aria-label="实况照片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg></span>' : '';
       return `<span class="pc-mcell"><img src="${imgU(showSrc)}" loading="lazy" decoding="async" data-src="${esc(showSrc)}" data-full="${esc(full)}"${animated?' data-anim="1"':''}${ar?` style="aspect-ratio:${ar};--ar:${ar}"`:''} data-try="0" onerror="imgFallback(this)" alt="">${liveBadge}</span>`;
     }).join('')}</div>`;
@@ -8296,7 +8318,8 @@ function viewerLiveSync(raw){
       const im = document.getElementById('viewerImg'); if (im) im.style.visibility = '';
     };
     const play = () => {
-      const cur = window.__viewerLiveCur || '';
+      const cs = window.__viewerLiveCands || [];
+      const cur = cs.length ? cs[Math.min(window.__viewerLiveIdx || 0, cs.length - 1)] : (window.__viewerLiveCur || '');
       if (!cur) return;
       const src = (window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(cur);
       if (v.getAttribute('src') !== src) v.setAttribute('src', src);
@@ -8308,7 +8331,14 @@ function viewerLiveSync(raw){
       const im = document.getElementById('viewerImg'); if (im) im.style.visibility = 'hidden';
     };
     v.addEventListener('ended', stop);
-    v.addEventListener('error', stop);
+    v.addEventListener('error', () => {
+      /* V288 · 该候选 URL 不存在时依次试下一个（jpeg/webp × mov/mp4） */
+      const cs = window.__viewerLiveCands || [];
+      if ((window.__viewerLiveIdx || 0) + 1 < cs.length){
+        window.__viewerLiveIdx = (window.__viewerLiveIdx || 0) + 1;
+        play();
+      } else { stop(); }
+    });
     badge.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); play(); });
     snd.addEventListener('click', (e) => {
       e.stopPropagation(); e.preventDefault();
@@ -8320,8 +8350,12 @@ function viewerLiveSync(raw){
     v.__viewerStop = stop;
   }
   const map = window.__liveMap || {};
-  const live = map[raw] || map[vSrc(raw)] || liveUrlFromThumb(raw) || '';
+  let live = map[raw] || map[vSrc(raw)] || '';
+  let cands = [];
+  if (!live){ cands = liveCandidatesFromThumb(raw); live = cands.length ? cands[0] : ''; }
   window.__viewerLiveCur = live;
+  window.__viewerLiveCands = live ? (cands.length ? cands : [live]) : [];
+  window.__viewerLiveIdx = 0;
   const badge = document.getElementById('viewerLiveBadge');
   const snd = document.getElementById('viewerLiveSnd');
   try { if (v.__viewerStop) v.__viewerStop(); else { v.pause(); v.hidden = true; snd.hidden = true; } } catch(e){}
