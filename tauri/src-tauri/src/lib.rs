@@ -387,7 +387,7 @@ fn live_find_ffmpeg() -> String {
         if std::path::Path::new(p).exists() { return p.to_string(); }
     }
     if let Ok(up) = std::env::var("USERPROFILE") {
-        let p = format!("{}\scoop\shims\ffmpeg.exe", up);
+        let p = format!("{}/scoop/shims/ffmpeg.exe", up);
         if std::path::Path::new(&p).exists() { return p; }
     }
     "ffmpeg".to_string()
