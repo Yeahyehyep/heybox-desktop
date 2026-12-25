@@ -923,6 +923,14 @@ function navBackCommunity(){
       .finally(() => { window.__restoring = false; });
     return;
   }
+  if (prev && prev.type === 'searchTopic'){
+    sQ = prev.q || '';
+    sType = 'topic';
+    window.__sTypeChip = '';
+    window.__sLastSQ = null;
+    switchTab('scontent');
+    return;
+  }
   if (prev) stack.push(prev);
   backToFeeds();
 }
@@ -6193,6 +6201,7 @@ async function renderSearchPage(type, box){
           '<input id="heroSearch" placeholder="搜索游戏、帖子、用户…" autocomplete="off">' +
           '<button id="heroGo">搜索</button>' +
         '</div>' +
+        '<div class="s-hero-hist" id="heroHist"></div>' +
         '<div class="s-card">' +
           '<div class="s-card-h"><b>黑盒热议</b></div>' +
           '<div id="heroHot" class="s-hot-grid"></div>' +
@@ -6430,7 +6439,7 @@ async function renderSearchPage(type, box){
     const hc1 = document.querySelector('.content-head');
     if (hc1 && hc1.parentNode) hc1.parentNode.insertBefore(srBar, hc1);
   }
-  srBar.innerHTML = '<input id="srQ" placeholder="搜索游戏、帖子、用户…" autocomplete="off" value="' + esc(sQ) + '"><button id="srGo" type="button">搜索</button>';
+  srBar.innerHTML = '<div class="sr-form"><input id="srQ" placeholder="搜索游戏、帖子、用户…" autocomplete="off" value="' + esc(sQ) + '"><button id="srGo" type="button">搜索</button></div>';
   (() => {
     const inp = srBar.querySelector('#srQ');
     const go = () => { const v = (inp.value || '').trim(); if (v) doSearch(v); };
@@ -6475,18 +6484,18 @@ function searchItemsHTML(type, d){
   if (type === 'user'){
     const users = items.filter(i => i.type === 'user' && i.info).map(i => i.info);
     if (!users.length) return '<div class="empty">没有找到用户</div>';
-    return '<div class="usr-list">' + users.map(u => {
+    return '<div class="u-cards">' + users.map(u => {
       const uid = u.userid || u.id || '';
       const lv = (u.level_info && u.level_info.level) || u.level || 0;
       const sig = u.signature || u.desc || '';
-      return '<div class="usr-row" data-uid="' + esc(String(uid)) + '">' +
-        (u.avatar ? '<img class="av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
-                  : '<span class="av"></span>') +
-        '<span class="meta">' +
-          '<span class="nm">' + esc(u.username || u.name || '') +
-            (lv ? (levelBadge(lv) || '') : '') + '</span>' +
-          '<span class="sub">' + esc(sig.slice(0, 40)) + '</span>' +
-        '</span>' +
+      return '<div class="u-card" data-uid="' + esc(String(uid)) + '">' +
+        (u.avatar ? '<img class="u-av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+                  : '<span class="u-av"></span>') +
+        '<div class="u-meta">' +
+          '<div class="u-name">' + esc(u.username || u.name || '') +
+            (lv ? (levelBadge(lv) || '') : '') + '</div>' +
+          '<div class="u-sig">' + esc(sig.slice(0, 40)) + '</div>' +
+        '</div>' +
       '</div>';
     }).join('') + '</div>';
   }
@@ -6525,7 +6534,7 @@ function searchItemsHTML(type, d){
 /* V269 · 绑定结果交互 */
 function bindSearchResults(stage, type){
   if (type === 'user'){
-    stage.querySelectorAll('.usr-row').forEach(r => {
+    stage.querySelectorAll('.u-card, .usr-row').forEach(r => {
       const uid = r.dataset.uid;
       if (uid) r.onclick = () => openUser(uid);
     });
@@ -6539,7 +6548,13 @@ function bindSearchResults(stage, type){
   }
   if (type === 'topic'){
     stage.querySelectorAll('.sg-row[data-tid]').forEach(r => {
-      r.onclick = () => { if (r.dataset.tid) openCommunity(r.dataset.tid, r.dataset.tname || ''); };
+      r.onclick = () => {
+        if (!r.dataset.tid) return;
+        /* V271 · 进分区前压一条“话题搜索结果”的返回栈，分区页标题前的返回键能回到话题列表 */
+        window.__navStack = window.__navStack || [];
+        window.__navStack.push({ type: 'searchTopic', q: sQ });
+        openCommunity(r.dataset.tid, r.dataset.tname || '');
+      };
     });
     return;
   }
@@ -8072,7 +8087,7 @@ function switchTab(tab){
     if (tab === 'following') return renderFollowing(box);
     if (tab === 'pcinfo') return renderPcInfo(box);
     if (tab === 'wallet') return renderWallet(box);
-    if (tab === 'scontent') return renderSearchPage('link', box);
+    if (tab === 'scontent') return renderSearchPage(sType || 'link', box);
     if (tab === 'rank') return renderRankPage(box);
     if (tab === 'daily') return renderDailyPage(box);
     if (tab === 'friends') return renderFriends(undefined, box);
