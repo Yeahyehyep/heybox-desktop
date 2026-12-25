@@ -47561,3 +47561,16 @@ html.v2 .content-head.searching #headTabs{
   border: 0; background: #1465e0; color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
 }
 .sr-bar .sr-form #srGo:hover{ background: #0f57c7; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V272 · 游戏结果：评分 + 价格（免费/现价/原价/折扣）；搜索历史空态提示
+   ═══════════════════════════════════════════════════════════════ */
+.sg-sub{ display: flex; align-items: center; gap: 8px; }
+.sg-sub .sg-score{ color: #e6902f; margin: 0; }
+.sg-sub .sg-genres{ color: #9aa3b2; overflow: hidden; text-overflow: ellipsis; }
+.sg-right{ flex: none; display: flex; align-items: center; gap: 6px; margin-left: 10px; }
+.sg-price{ font-size: 12.5px; font-weight: 800; color: #e0553c; }
+.sg-price.free{ color: #19a05a; }
+.sg-price-old{ font-size: 10.5px; color: #9aa3b2; text-decoration: line-through; }
+.sg-disc{ font-size: 9.5px; font-weight: 700; color: #fff; background: #e0553c; border-radius: 5px; padding: 2px 5px; }

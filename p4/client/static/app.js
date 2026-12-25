@@ -6226,12 +6226,17 @@ async function renderSearchPage(type, box){
       let hist = [];
       try { hist = JSON.parse(localStorage.getItem('xhh.search') || '[]'); } catch(e){}
       hist = Array.isArray(hist) ? hist.slice(0, 12) : [];
-      if (!hist.length){ box.style.display = 'none'; return; }
+      /* V272 · 没有历史时也显示一行提示（之前整块隐藏，看不见会以为坏了） */
+      const drawEmpty = () => {
+        box.style.display = '';
+        box.innerHTML = '<div class="s-hero-tip s-hero-tip-row">搜索历史</div>' +
+          '<div class="s-hero-empty" style="padding:2px 2px 0">暂无搜索历史，搜索过的关键词会出现在这里</div>';
+      };
       const drawHist = () => {
         let hs = [];
         try { hs = JSON.parse(localStorage.getItem('xhh.search') || '[]'); } catch(e){}
         hs = Array.isArray(hs) ? hs.slice(0, 12) : [];
-        if (!hs.length){ box.style.display = 'none'; return; }
+        if (!hs.length){ drawEmpty(); return; }
         box.style.display = '';
         box.innerHTML =
           '<div class="s-hero-tip s-hero-tip-row">搜索历史' +
@@ -6260,8 +6265,9 @@ async function renderSearchPage(type, box){
           };
         });
         const c = box.querySelector('#heroHistClear');
-        if (c) c.onclick = (e) => { e.stopPropagation(); localStorage.removeItem('xhh.search'); box.style.display = 'none'; };
+        if (c) c.onclick = (e) => { e.stopPropagation(); localStorage.removeItem('xhh.search'); drawEmpty(); };
       };
+      if (!hist.length){ drawEmpty(); return; }
       drawHist();
     })();
 
@@ -6483,7 +6489,7 @@ function searchItemsHTML(type, d){
 
   if (type === 'user'){
     const users = items.filter(i => i.type === 'user' && i.info).map(i => i.info);
-    if (!users.length) return '<div class="empty">没有找到用户</div>';
+    if (!users.length) return '<div class="empty">没有找到与「' + esc(sQ) + '」相关的用户</div>';
     return '<div class="u-cards">' + users.map(u => {
       const uid = u.userid || u.id || '';
       const lv = (u.level_info && u.level_info.level) || u.level || 0;
@@ -6502,21 +6508,41 @@ function searchItemsHTML(type, d){
 
   if (type === 'game'){
     const games = items.filter(i => i.type === 'game' && i.info).map(i => i.info);
-    if (!games.length) return '<div class="empty">没有找到游戏</div>';
+    if (!games.length) return '<div class="empty">没有找到与「' + esc(sQ) + '」相关的游戏</div>';
     return '<div class="sg-list">' + games.map(g => {
       const gid = g.steam_appid || g.appid || '';
+      /* V272 · 评分 + 价格（免费 / 现价 / 原价 / 折扣） */
+      let priceHtml = '';
+      const pr = g.price || {};
+      if (pr.current != null && pr.current !== ''){
+        const curN = Number(pr.current);
+        const initN = Number(pr.initial || 0);
+        const disc = Number(pr.discount || 0);
+        if (curN === 0){
+          priceHtml = '<span class="sg-price free">免费</span>';
+        } else {
+          priceHtml = '<span class="sg-price">¥' + esc(String(pr.current)) + '</span>';
+          if (initN > curN) priceHtml += '<span class="sg-price-old">¥' + esc(String(pr.initial)) + '</span>';
+          if (disc > 0) priceHtml += '<span class="sg-disc">-' + disc + '%</span>';
+        }
+      }
       return '<div class="sg-row" data-appid="' + esc(String(gid)) + '" data-name="' + esc(g.name || '') + '">' +
         (g.image ? '<img class="sg-pic" loading="lazy" alt="" src="' + imgU(g.image) + '">' : '<span class="sg-pic"></span>') +
-        '<div class="sg-meta"><div class="sg-name">' + esc(g.name || '') +
-          (g.score ? '<span class="sg-score">' + esc(String(g.score)) + '</span>' : '') +
-        '</div><div class="sg-sub">' + esc(arr(g.genres).slice(0, 3).join(' / ') || '') + '</div></div>' +
+        '<div class="sg-meta">' +
+          '<div class="sg-name">' + esc(g.name || '') + '</div>' +
+          '<div class="sg-sub">' +
+            (g.score ? '<span class="sg-score">评分 ' + esc(String(g.score)) + '</span>' : '') +
+            (arr(g.genres).length ? '<span class="sg-genres">' + esc(arr(g.genres).slice(0, 3).join(' / ')) + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+        (priceHtml ? '<div class="sg-right">' + priceHtml + '</div>' : '') +
       '</div>';
     }).join('') + '</div>';
   }
 
   if (type === 'topic'){
     const topics = arr(d && d.topics);
-    if (!topics.length) return '<div class="empty">没有找到话题</div>';
+    if (!topics.length) return '<div class="empty">没有找到与「' + esc(sQ) + '」相关的话题</div>';
     return '<div class="sg-list">' + topics.map(t => {
       return '<div class="sg-row" data-tid="' + esc(String(t.topic_id || '')) + '" data-tname="' + esc(t.name || '') + '">' +
         (t.pic_url ? '<img class="sg-pic round" loading="lazy" alt="" src="' + imgU(t.pic_url) + '">' : '<span class="sg-pic round"></span>') +
@@ -6527,7 +6553,7 @@ function searchItemsHTML(type, d){
   }
 
   const links = items.filter(i => i.type === 'link' && i.info && i.info.linkid).map(i => i.info);
-  if (!links.length) return '<div class="empty">没有找到内容</div>';
+  if (!links.length) return '<div class="empty">没有找到与「' + esc(sQ) + '」相关的内容，换个关键词试试</div>';
   return '<div class="post-list">' + links.map((x, i) => card(x, i)).join('') + '</div>';
 }
 
