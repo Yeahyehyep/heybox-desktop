@@ -47903,3 +47903,19 @@ html.v2 .content-head.searching #headTabs{
 /* 帖子里外链去掉下划线 */
 .post-text a, .floor-text a, .sub-row a, .post-main a, .cm-editor a{ text-decoration: none !important; }
 .post-text a:hover, .floor-text a:hover, .sub-row a:hover{ text-decoration: underline !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V286 · 放大查看器实况徽标可点且放大；外链鼠标悬停也不出下划线
+   ═══════════════════════════════════════════════════════════════ */
+.viewer .viewer-live-badge{
+  width: 40px !important; height: 40px !important; padding: 0 !important;
+  pointer-events: auto !important; cursor: pointer;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  background: rgba(0,0,0,.5) !important; color: #fff !important;
+}
+.viewer .viewer-live-badge svg{ width: 28px !important; height: 28px !important; display: block; }
+.viewer .viewer-live-badge[hidden]{ display: none !important; }
+
+/* 外链悬停也不要下划线 */
+.post-text a:hover, .floor-text a:hover, .sub-row a:hover, .post-main a:hover, .cm-editor a:hover{ text-decoration: none !important; }

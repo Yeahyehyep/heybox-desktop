@@ -401,7 +401,7 @@ async fn live_transcode(src: &str) -> Option<Vec<u8>> {
     let mut hs = std::collections::hash_map::DefaultHasher::new();
     src.hash(&mut hs);
     let key = format!("{:x}", hs.finish());
-    let out = dir.join(format!("{}-a.mp4", key));
+    let out = dir.join(format!("{}-b.mp4", key));
     if out.metadata().map(|m| m.len() > 0).unwrap_or(false) {
         return std::fs::read(&out).ok();
     }
@@ -418,9 +418,9 @@ async fn live_transcode(src: &str) -> Option<Vec<u8>> {
     let ok = tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = std::process::Command::new(&ff2);
         cmd.args(["-y", "-loglevel", "error", "-i", mov2.to_str().unwrap_or(""),
-                  "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p",
-                  "-vf", "scale=720:-2:force_original_aspect_ratio=decrease",
-                  "-c:a", "aac", "-b:a", "96k",
+                  "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-pix_fmt", "yuv420p",
+                  "-vf", "scale=540:-2:force_original_aspect_ratio=decrease",
+                  "-c:a", "aac", "-b:a", "96k", "-threads", "0",
                   "-movflags", "+faststart", tmp2.to_str().unwrap_or("")]);
         /* V279 · 隐藏 ffmpeg 控制台窗口 */
         #[cfg(windows)]

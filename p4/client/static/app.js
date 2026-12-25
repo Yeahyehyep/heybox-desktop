@@ -551,6 +551,22 @@ function vApplyProgress(v, url){
 
 /* V150 · 带 link_id 时也把列表里拿到的直链带过去：代理优先用直链（省一次 link/tree 解析）；
    直链过期再回退到按 link_id 现取 */
+/* V286 · 列表里只要有实况缩略图，就排队后台预热 /live（转码一次后缓存），点开时基本秒播 */
+function queueLiveWarm(u){
+  if (!u) return;
+  window.__liveWarmed = window.__liveWarmed || new Set();
+  window.__liveWarmQ = window.__liveWarmQ || [];
+  if (window.__liveWarmed.has(u) || window.__liveWarmQ.indexOf(u) >= 0) return;
+  if (window.__liveWarmed.size >= 12) return;
+  window.__liveWarmQ.push(u);
+  if (window.__liveWarmTimer) return;
+  window.__liveWarmTimer = setInterval(function(){
+    if (!window.__liveWarmQ.length){ clearInterval(window.__liveWarmTimer); window.__liveWarmTimer = null; return; }
+    const x = window.__liveWarmQ.shift();
+    window.__liveWarmed.add(x);
+    try { fetch((window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(x)).catch(function(){}); } catch(e){}
+  }, 650);
+}
 /* V285 · 从实况缩略图 URL 推出 live .mov 地址（列表接口只给 thumbs/imgs 没有 live_url） */
 function liveUrlFromThumb(u){
   const m = String(u || '').match(/\/live\/(\d{4}\/\d{2}\/\d{2}\/[0-9a-f]+)\//i);
@@ -874,6 +890,7 @@ function mediaHtml(it){
          实测有些老帖子的 thumbs 给的是 /web/bbs/xxx 这种缺 /thumb.jpeg
          后缀的不完整地址，源站直接 404。 */
       const liveU = liveUrlFromThumb(u) || liveUrlFromThumb(full);
+      if (liveU) queueLiveWarm(liveU);
       const liveBadge = liveU ? '<span class="pc-live-badge" title="实况照片" aria-label="实况照片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg></span>' : '';
       return `<span class="pc-mcell"><img src="${imgU(showSrc)}" loading="lazy" decoding="async" data-src="${esc(showSrc)}" data-full="${esc(full)}"${animated?' data-anim="1"':''}${ar?` style="aspect-ratio:${ar};--ar:${ar}"`:''} data-try="0" onerror="imgFallback(this)" alt="">${liveBadge}</span>`;
     }).join('')}</div>`;
@@ -3191,7 +3208,7 @@ async function openPost(id, fromEl, opts){
           pre.onload = once; pre.onerror = once;
           pre.src = src;
           if (pre.complete) once();
-          setTimeout(once, 700);   /* 兜底：慢网也不至于卡住 */
+          setTimeout(once, 300);   /* 兜底：慢网也不至于卡住 */
         } catch(e){ apply(); }
       };
       inner.querySelectorAll('.pg-nav').forEach(b => b.onclick = () => go(cur + Number(b.dataset.step)));
@@ -6871,7 +6888,7 @@ function searchItemsHTML(type, d){
         '<div class="sg-meta">' +
           '<div class="sg-name">' + esc(g.name || '') + '</div>' +
           '<div class="sg-sub">' +
-            (g.score ? '<span class="sg-score">评分 ' + esc(String(g.score)) + '</span>' : '') +
+            (g.score ? '<span class="sg-score">' + esc(String(g.score)) + '</span>' : '') +
             (arr(g.genres).length ? '<span class="sg-genres">' + esc(arr(g.genres).slice(0, 3).join(' / ')) + '</span>' : '') +
           '</div>' +
         '</div>' +
