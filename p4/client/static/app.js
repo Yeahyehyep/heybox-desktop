@@ -10282,6 +10282,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         else list.sort((a, b) => (b.up + b.cmt + b.happy) - (a.up + a.cmt + a.happy));
         box.innerHTML = list.length ? list.map(r2 => {
           const when = r2.modify_at ? '修改于 ' + ts(r2.modify_at) : ts(r2.create_at);
+          const _usp = r2.usp || {};
           const txt = String(r2.text || '');
           const long = txt.length > 160;
           /* 总时长 / 评价时 时长（play_state） */
@@ -10301,13 +10302,46 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<div class="gv-text' + (long ? ' fold' : '') + '">' + emojiText(esc(txt)) + '</div>' +
             (long ? '<button class="gv-more">查看全文</button>' : '') +
             '<div class="gv-acts">' +
-              '<span class="gv-act"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_163.png') + '" alt="" loading="lazy">有用 ' + r2.up + '</span>' +
-              '<span class="gv-act"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_162.png') + '" alt="" loading="lazy">没用 ' + r2.down + '</span>' +
-              '<span class="gv-act"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_32.png') + '" alt="" loading="lazy">欢乐 ' + r2.happy + '</span>' +
-              '<span class="gv-act"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/oa/2022/06/21/a7423566650ce7980cdc2a41170a604d.png') + '" alt="" loading="lazy">讨论 ' + r2.cmt + '</span>' +
+              '<span class="gv-act' + (Number(_usp.is_up) === 1 ? ' on' : '') + '" data-act="up"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_163.png') + '" alt="" loading="lazy">有用 <span class="n">' + r2.up + '</span></span>' +
+              '<span class="gv-act' + (Number(_usp.is_down) === 1 ? ' on' : '') + '" data-act="down"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_162.png') + '" alt="" loading="lazy">没用 <span class="n">' + r2.down + '</span></span>' +
+              '<span class="gv-act" data-act="happy"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_32.png') + '" alt="" loading="lazy">欢乐 <span class="n">' + r2.happy + '</span></span>' +
+              '<span class="gv-act" data-act="cmt"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/oa/2022/06/21/a7423566650ce7980cdc2a41170a604d.png') + '" alt="" loading="lazy">讨论 <span class="n">' + r2.cmt + '</span></span>' +
             '</div>' +
           '</div>';
         }).join('') : '<div class="empty" style="padding:20px 0">还没有玩家评价</div>';
+        /* V245 · 有用/没用：/api/gamecommentup（support_type 1/2/0）；讨论 → 打开详情；欢乐 接口未确认 */
+        box.querySelectorAll('.gv-act').forEach(a => {
+          a.onclick = async (ev) => {
+            ev.stopPropagation();
+            const act = a.dataset.act;
+            const item = a.closest('.gv-item');
+            const lid = item ? item.dataset.lid : '';
+            if (act === 'cmt'){ if (item) item.click(); return; }
+            if (act === 'happy'){ toast('欢乐操作暂未接入接口'); return; }
+            const xx = all.find(x => String(x.linkid) === String(lid));
+            if (!xx) return;
+            const usp = xx.usp || (xx.usp = {});
+            const cur = Number(usp['is_' + act] || 0) === 1;
+            const vote = cur ? 'cancel' : act;
+            try {
+              const rr = await get('/api/gamecommentup?linkid=' + encodeURIComponent(lid) + '&vote=' + vote);
+              if (rr && rr.ok){
+                usp['is_' + act] = cur ? 0 : 1;
+                if (act === 'up') xx.up = Math.max(0, (Number(xx.up) || 0) + (cur ? -1 : 1));
+                if (act === 'down') xx.down = Math.max(0, (Number(xx.down) || 0) + (cur ? -1 : 1));
+                a.classList.toggle('on', !cur);
+                const n = a.querySelector('.n');
+                if (n) n.textContent = act === 'up' ? xx.up : xx.down;
+              } else {
+                const msg = (rr && rr.msg) || '操作失败';
+                toast(msg);
+                if (rr && (rr.status === 'relogin' || /重新登录|需要登录|未登录/.test(msg))){
+                  try { if (typeof openLogin === 'function') openLogin(); } catch (e){}
+                }
+              }
+            } catch (e){ toast('操作失败'); }
+          };
+        });
         box.querySelectorAll('.gv-more').forEach(b => {
           b.onclick = (ev) => {
             ev.stopPropagation();
@@ -10367,10 +10401,16 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       let comtype = '';          /* '' 全部 / '1' 玩过(拥有) / '0' 想玩 */
       let starFilter = '';      /* '' 全部 / '1'~'5' */
       let sortType = '';        /* '' 默认推荐 / '1' 最新 / '2' 有用 / '4' 欢乐 */
-      const resetLoad = async () => {
+      const resetLoad = async (keep) => {
         all = []; offset = 0; doneFlag = false; rounds = 0;
-        box.innerHTML = '<div class="spinner"></div>';
+        if (keep){
+          /* V245 · 排序/筛选：保留旧列表半透明，新数据到了直接替换；不再清成 spinner（会「闪一下」） */
+          box.classList.add('gv-dim');
+        } else {
+          box.innerHTML = '<div class="spinner"></div>';
+        }
         await loadPage();
+        box.classList.remove('gv-dim');
       };
       const PAGE = 10;
       const loadPage = async () => {
@@ -10626,7 +10666,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           moveThumb(inner.querySelector('#gvSorts'));
           /* 交给接口排序，才能覆盖全部评价（本地只排已加载的几十条） */
           sortType = curSort === 'new' ? '1' : curSort === 'useful' ? '2' : curSort === 'happy' ? '4' : '3';
-          await resetLoad();
+          await resetLoad(true);
         };
       });
 
@@ -10678,14 +10718,14 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               /* 评分走接口的 filter_star，重载列表才能拿到全部数据 */
               starFilter = (it.dataset.v === '0' ? '' : it.dataset.v);
               chip.classList.toggle('active', !!starFilter);
-              resetLoad();
+              resetLoad(true);
               return;
             }
             if (field === 'comtype'){
               /* 是否拥有游戏 → 接口 filter_comtype（与顶部拥有/想玩/全部同步） */
               comtype = it.dataset.v || '';
               syncScopeUI();
-              resetLoad();
+              resetLoad(true);
               return;
             }
             filter[field] = it.dataset.v;
@@ -10732,6 +10772,13 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             ev.stopPropagation();
             const text = (ta.value || '').trim();
             if (!text){ toast('写点内容吧'); ta.focus(); return; }
+            /* V245 · 上游校验「有效评价字数需要超过 5 个字」（重复/相同的字会被判无效） */
+            const _uniq = new Set(text.replace(/\s+/g, '').split('')).size;
+            if (text.replace(/\s+/g, '').length < 6 || _uniq <= 5){
+              toast('有效字数需超过 5 个字（重复的字只算一次），请写点具体内容');
+              ta.focus();
+              return;
+            }
             if (btn.dataset.busy) return;
             btn.dataset.busy = '1'; btn.textContent = '发布中…';
             try {
@@ -10739,7 +10786,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               if (r && r.ok){
                 toast('已发布');
                 ta.value = ''; fit(); setStars(5);
-                await resetLoad();
+                await resetLoad(true);
               } else {
                 const msg = (r && r.msg) || '发布失败';
                 toast(msg);

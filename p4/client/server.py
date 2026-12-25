@@ -3113,12 +3113,33 @@ def handle_api(c, route, q):
                 "level": (u.get("level_info") or {}).get("level") or 0,
                 "medal": u.get("medal") or [],
                 "play_state": x.get("play_state") or "",
+                "usp": x.get("user_support_state") or {},
             })
         return {"status": d.get("status"), "list": out,
                 "tabs": r.get("tabs") or [], "tags": r.get("semantic_tags") or [],
                 "total_page": r.get("total_page") or 0,
                 "comment_num": r.get("game_comment_num") or 0,
                 "filters": r.get("filters") or []}
+
+    if route == "/api/gamecommentup":
+        # V245 · 评价卡片的 有用/没用：/bbs/app/link/game/comment/up + support_type 1/2/0
+        if not CONFIG.get("cookie"):
+            return {"ok": False, "status": "relogin", "msg": "请重新登录"}
+        lid = g("linkid")
+        if not lid:
+            return {"ok": False, "msg": "缺少 link_id"}
+        vote = g("vote", "up")
+        stp = {"up": "1", "down": "2", "cancel": "0"}.get(vote)
+        if stp is None:
+            return {"ok": False, "msg": "未知操作"}
+        try:
+            d = c.request("/bbs/app/link/game/comment/up",
+                          {"link_id": lid, "support_type": stp}, method="POST")
+        except Exception as e:
+            return {"ok": False, "msg": str(e)[:120]}
+        _cache.clear()
+        return {"ok": d.get("status") == "ok", "status": d.get("status"),
+                "msg": d.get("msg", ""), "result": d.get("result") or {}}
 
     if route == "/api/drafts":
         d = api(c, "/bbs/app/link/drafts",

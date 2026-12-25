@@ -416,6 +416,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                     "level": n0(u.get("level_info").map(|li| li.get("level").unwrap_or(&Value::Null)).unwrap_or(&Value::Null)),
                     "medal": u.get("medal").cloned().unwrap_or(json!([])),
                     "play_state": v_str(&x, "play_state"),
+                    "usp": x.get("user_support_state").cloned().unwrap_or(json!({})),
                 }));
             }
             Some(json!({"status": d.get("status"), "list": out,
@@ -424,6 +425,22 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 "total_page": r.get("total_page").cloned().unwrap_or(json!(0)),
                 "comment_num": r.get("game_comment_num").cloned().unwrap_or(json!(0)),
                 "filters": r.get("filters").cloned().unwrap_or(json!([]))}))
+        }
+        "/api/gamecommentup" => {
+            /* V245 · 评价卡片 有用/没用：/bbs/app/link/game/comment/up + support_type 1/2/0 */
+            let c = st.client();
+            let lid = g(q, "linkid", "");
+            if lid.is_empty() { return Some(json!({"ok": false, "msg": "缺少 link_id"})); }
+            let vote = g(q, "vote", "up");
+            let stp: &str = match vote.as_str() {
+                "up" => "1", "down" => "2", "cancel" => "0",
+                _ => return Some(json!({"ok": false, "msg": "未知操作"})),
+            };
+            let p = vec![("link_id".into(), lid), ("support_type".into(), stp.to_string())];
+            let d = c.request("/bbs/app/link/game/comment/up", &p, "POST").await;
+            let ok = d.get("status").and_then(|v| v.as_str()) == Some("ok");
+            crate::client::cache_map().lock().unwrap().clear();
+            Some(json!({"ok": ok, "status": d.get("status"), "msg": v_str(&d, "msg"), "result": d.get("result").cloned().unwrap_or(Value::Null)}))
         }
         "/api/myreview" => {
             let c = st.client();
