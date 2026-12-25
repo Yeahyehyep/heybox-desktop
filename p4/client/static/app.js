@@ -254,7 +254,7 @@ function hydrateLive(root){
         if (p && p.catch) p.catch((err) => {
           /* V291 · 只有真正的自动播放拦截（NotAllowedError）才降级静音；
              AbortError 是换源/重试打断上一次 play()，不能因此把声音关掉 */
-          if (err && err.name === 'AbortError') return;
+          if (err && err.name !== 'NotAllowedError') return;
           if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} }
         });
       };
@@ -3310,7 +3310,7 @@ async function openPost(id, fromEl, opts){
         try { v.currentTime = 0; } catch(e){}
         v.muted = false;
         const p = v.play();
-        if (p && p.catch) p.catch((err) => { if (err && err.name === 'AbortError') return; if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} } });
+        if (p && p.catch) p.catch((err) => { if (err && err.name !== 'NotAllowedError') return; if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} } });
         v.hidden = false; playing = true; snd.hidden = false; box.classList.add('pg-live-playing');
         syncSnd();
       };
@@ -8346,7 +8346,7 @@ function viewerLiveSync(raw){
       try { v.currentTime = 0; } catch(e){}
       v.muted = false;
       const p = v.play();
-      if (p && p.catch) p.catch((err) => { if (err && err.name === 'AbortError') return; if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} } });
+      if (p && p.catch) p.catch((err) => { if (err && err.name !== 'NotAllowedError') return; if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} } });
       try { fitViewerVid(); } catch(e){}
       v.hidden = false; snd.hidden = false; syncSnd();
       const im = document.getElementById('viewerImg'); if (im) im.style.visibility = 'hidden';
