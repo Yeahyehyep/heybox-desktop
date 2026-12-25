@@ -3783,6 +3783,71 @@ MIME = {
 }
 
 
+# ── V277 · 实况照片（iOS Live Photo）：live_url 是 HEVC(hvc1) 的 .mov，
+#    Windows Chrome/WebView2 解不了 HEVC → 用 ffmpeg 转 H.264 mp4 并按 URL 缓存 ──
+_LIVE_DIR = os.path.join(os.environ.get("TEMP") or "/tmp", "heybox_live")
+
+
+def _live_ffmpeg():
+    import shutil
+    cand = []
+    env = os.environ.get("FFMPEG_BIN")
+    if env:
+        cand.append(env)
+    for n in ("ffmpeg", "ffmpeg.exe"):
+        p = shutil.which(n)
+        if p:
+            cand.append(p)
+    cand.append(r"D:\Scoop\shims\ffmpeg.exe")
+    cand.append(os.path.expanduser(r"~\scoop\shims\ffmpeg.exe"))
+    for p in cand:
+        if p and os.path.isfile(p):
+            return p
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return ""
+
+
+def live_mp4(src):
+    """live_url → H.264 mp4 bytes（缓存）；没有 ffmpeg 或失败返回 None。"""
+    if (not src) or ("max-c.com" not in src) or ("/live/" not in src):
+        return None
+    import subprocess
+    import shutil
+    try:
+        os.makedirs(_LIVE_DIR, exist_ok=True)
+        key = hashlib.md5(src.encode("utf-8")).hexdigest()
+        out = os.path.join(_LIVE_DIR, key + ".mp4")
+        if os.path.isfile(out) and os.path.getsize(out) > 0:
+            with open(out, "rb") as f:
+                return f.read()
+        ff = _live_ffmpeg()
+        if not ff:
+            return None
+        mov = os.path.join(_LIVE_DIR, key + ".mov")
+        if not os.path.isfile(mov):
+            rq = urllib.request.Request(src, headers={
+                "User-Agent": "Mozilla/5.0", "Referer": "https://www.xiaoheihe.cn/"})
+            with urllib.request.urlopen(rq, timeout=30) as r, open(mov + ".part", "wb") as f:
+                shutil.copyfileobj(r, f)
+            os.replace(mov + ".part", mov)
+        tmp = out + ".tmp.mp4"
+        cmd = [ff, "-y", "-loglevel", "error", "-i", mov, "-an",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p",
+               "-vf", "scale=720:-2:force_original_aspect_ratio=decrease",
+               "-movflags", "+faststart", tmp]
+        subprocess.run(cmd, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if os.path.isfile(tmp) and os.path.getsize(tmp) > 0:
+            os.replace(tmp, out)
+            with open(out, "rb") as f:
+                return f.read()
+    except Exception:
+        return None
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         if os.environ.get("XHH_VERBOSE"):
@@ -3922,6 +3987,12 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 except Exception:
                     return self._send(404, b"", "text/plain")
+
+            if path == "/live":
+                data = live_mp4(q.get("url", [""])[0])
+                if data is None:
+                    return self._send(404, b"", "text/plain")
+                return self._send(200, data, "video/mp4", {"Cache-Control": "max-age=86400"})
 
             if path.startswith("/api/"):
                 tid = threading.get_ident()

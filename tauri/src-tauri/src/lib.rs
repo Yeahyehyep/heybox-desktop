@@ -368,6 +368,68 @@ fn start_video_server(){
     });
 }
 
+/* V277 · 实况照片转码：HEVC .mov（WebView2 解不了）→ H.264 mp4，缓存到临时目录 */
+fn live_find_ffmpeg() -> String {
+    if let Ok(p) = std::env::var("FFMPEG_BIN") {
+        if !p.is_empty() && std::path::Path::new(&p).exists() { return p; }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let p = dir.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" });
+            if p.exists() { return p.to_string_lossy().to_string(); }
+        }
+    }
+    /* 常见安装位置（scoop shims / winget links） */
+    for p in [
+        r"D:\Scoop\shims\ffmpeg.exe",
+        r"C:\ProgramData\chocolatey\bin\ffmpeg.exe",
+    ] {
+        if std::path::Path::new(p).exists() { return p.to_string(); }
+    }
+    if let Ok(up) = std::env::var("USERPROFILE") {
+        let p = format!("{}\scoop\shims\ffmpeg.exe", up);
+        if std::path::Path::new(&p).exists() { return p; }
+    }
+    "ffmpeg".to_string()
+}
+
+async fn live_transcode(src: &str) -> Option<Vec<u8>> {
+    if src.is_empty() || !src.contains("max-c.com") || !src.contains("/live/") { return None; }
+    use std::hash::{Hash, Hasher};
+    let dir = std::env::temp_dir().join("heybox_live");
+    let _ = std::fs::create_dir_all(&dir);
+    let mut hs = std::collections::hash_map::DefaultHasher::new();
+    src.hash(&mut hs);
+    let key = format!("{:x}", hs.finish());
+    let out = dir.join(format!("{}.mp4", key));
+    if out.metadata().map(|m| m.len() > 0).unwrap_or(false) {
+        return std::fs::read(&out).ok();
+    }
+    let ff = live_find_ffmpeg();
+    let mov = dir.join(format!("{}.mov", key));
+    if !mov.exists() {
+        let resp = video_http().get(src).header("Referer", "https://www.xiaoheihe.cn/").send().await.ok()?;
+        if resp.status().as_u16() >= 400 { return None; }
+        let bytes = resp.bytes().await.ok()?;
+        let _ = std::fs::write(&mov, &bytes);
+    }
+    let tmp = dir.join(format!("{}.tmp.mp4", key));
+    let (ff2, mov2, tmp2) = (ff.clone(), mov.clone(), tmp.clone());
+    let ok = tauri::async_runtime::spawn_blocking(move || {
+        std::process::Command::new(&ff2)
+            .args(["-y", "-loglevel", "error", "-i", mov2.to_str().unwrap_or(""), "-an",
+                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p",
+                   "-vf", "scale=720:-2:force_original_aspect_ratio=decrease",
+                   "-movflags", "+faststart", tmp2.to_str().unwrap_or("")])
+            .status().ok().map(|s| s.success()).unwrap_or(false)
+    }).await.unwrap_or(false);
+    if ok && tmp.metadata().map(|m| m.len() > 0).unwrap_or(false) {
+        let _ = std::fs::rename(&tmp, &out);
+        return std::fs::read(&out).ok();
+    }
+    None
+}
+
 fn handle_video_conn(mut stream: std::net::TcpStream){
     use std::io::{Read, Write};
     let mut buf = [0u8; 8192];
@@ -377,7 +439,8 @@ fn handle_video_conn(mut stream: std::net::TcpStream){
     let path = first.split_whitespace().nth(1).unwrap_or("").to_string();
     /* V147 · 同时支持 /media?url=（悬停卡 Steam 动态背景走同一个流式代理，Range 透传、边下边播） */
     let is_media = path.starts_with("/media");
-    if !path.starts_with("/video") && !is_media{
+    let is_live = path.starts_with("/live");
+    if !path.starts_with("/video") && !is_media && !is_live{
         let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         return;
     }
@@ -397,6 +460,23 @@ fn handle_video_conn(mut stream: std::net::TcpStream){
         }
     }
     tauri::async_runtime::block_on(async move {
+        /* V277 · /live?url= → 实况照片 HEVC .mov 转 H.264 mp4 后返回 */
+        if is_live {
+            match live_transcode(&direct).await {
+                Some(data) => {
+                    let mut h = String::new();
+                    h.push_str(&format!("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: {}\r\nAccept-Ranges: none\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: max-age=86400\r\nConnection: close\r\n\r\n", data.len()));
+                    if stream.write_all(h.as_bytes()).is_ok() {
+                        let _ = stream.write_all(&data);
+                        let _ = stream.flush();
+                    }
+                }
+                None => {
+                    let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                }
+            }
+            return;
+        }
         let mut vurl = if is_media {
             if direct.is_empty() { return; }
             direct.clone()

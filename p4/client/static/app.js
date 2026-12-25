@@ -135,7 +135,7 @@ async function loadEmojiMap(){
     if (d && Array.isArray(d.groups)) EMOJI_GROUPS = d.groups;
   }catch(e){ /* 拿不到就用第三方兜底 */ }
 }
-function richText(t){
+function richText(t, link){
   if(!t) return '';
   let arr=null;
   for(let i=0;i<2;i++){ try{ const p=JSON.parse(t); if(Array.isArray(p)){arr=p;break;} t=p; }catch(e){ break; } }
@@ -169,11 +169,25 @@ function richText(t){
   const seen = new Set();
   const out = [];
   arr.forEach(x => {
+    /* V277 · 帖子里的游戏卡片（type: game / game_card，带 appid 或 app_info） */
+    if (x && (x.type === 'game_card' || x.type === 'game')){
+      const gi = x.app_info || {};
+      const aid = gi.steam_appid || gi.appid || x.appid || '';
+      if (aid) out.push('<div class="pc-gamecard" data-appid="' + esc(String(aid)) + '"></div>');
+      return;
+    }
     if (x && x.type === 'img' && x.url){
       const k = imgKey(x.url);
       if (seen.has(k)) return;          /* 正文里已经有了，别再插一张 */
       seen.add(k);
-      out.push(IMG(x.url));
+      /* V277 · 实况照片：live_url 是 HEVC .mov（WebView2 播不了），交给服务端 /live 转 H.264 后再播 */
+      if (x.live_url){
+        out.push('<span class="live-wrap" data-live="' + esc(x.live_url) + '">' +
+          '<img src="' + imgU(x.url) + '" loading="lazy" decoding="async" data-src="' + esc(x.url) + '" data-live-keep="1" onerror="imgFallback(this)">' +
+          '<span class="live-badge">实况</span><video class="live-v" muted playsinline loop preload="none"></video></span>');
+      } else {
+        out.push(IMG(x.url));
+      }
       return;
     }
     const seg = paragraphs((x && x.text) || '');
@@ -184,8 +198,72 @@ function richText(t){
     });
     out.push(seg);
   });
+  /* V277 · 兼容老数据：帖子没把游戏卡片写进 text，而是挂在 link.game_tag 上 */
+  if (link && link.game_tag && !out.some(s => String(s).indexOf('pc-gamecard') >= 0)){
+    out.push('<div class="pc-gamecard" data-appid="' + esc(String(link.game_tag)) + '"></div>');
+  }
   return atColor(emojiText(out.join('')));
 }
+/* V277 · 实况照片 & 游戏卡片补全（MutationObserver 统一处理正文/楼层/列表的插入点） */
+function hydrateLive(root){
+  (root || document).querySelectorAll('.live-wrap').forEach(w => {
+    if (w.__liveBound) return; w.__liveBound = true;
+    const v = w.querySelector('video');
+    const url = w.dataset.live || '';
+    if (!v || !url) return;
+    const start = () => {
+      if (!v.getAttribute('src')) v.setAttribute('src', '/live?url=' + encodeURIComponent(url));
+      try { v.currentTime = 0; } catch(e){}
+      const p = v.play(); if (p && p.catch) p.catch(()=>{});
+      w.classList.add('playing');
+    };
+    const stop = () => { try { v.pause(); } catch(e){} w.classList.remove('playing'); };
+    w.addEventListener('mouseenter', start);
+    w.addEventListener('mouseleave', stop);
+    w.addEventListener('touchstart', () => { if (w.classList.contains('playing')) stop(); else start(); }, { passive: true });
+    v.addEventListener('error', () => { w.classList.add('live-fail'); });
+  });
+}
+function hydrateGameCards(root){
+  (root || document).querySelectorAll('.pc-gamecard[data-appid]').forEach(c => {
+    if (c.__gcBound) return; c.__gcBound = true;
+    const aid = c.dataset.appid || '';
+    if (!aid) return;
+    c.innerHTML = '<div class="pgc-load">游戏卡片加载中…</div>';
+    get('/api/gameinfo?appid=' + encodeURIComponent(aid), 15000).then(d => {
+      const g = (d && d.game) || d || {};
+      if (!g || !(g.name || g.appid)){ c.innerHTML = ''; return; }
+      const pic = g.image || g.icon || g.appicon || '';
+      const sc = (g.score != null && String(g.score) !== '') ? String(g.score) : '';
+      let price = '';
+      const pr = g.price || {};
+      if (pr.current != null && pr.current !== ''){
+        const cur = Number(pr.current);
+        if (cur === 0) price = '免费';
+        else {
+          price = '¥' + pr.current;
+          if (Number(pr.initial || 0) > cur) price += ' <s>¥' + pr.initial + '</s>';
+          if (Number(pr.discount || 0) > 0) price += ' <em>-' + pr.discount + '%</em>';
+        }
+      }
+      c.innerHTML = '<div class="pgc-card" data-appid="' + esc(String(g.steam_appid || g.appid || aid)) + '" data-name="' + esc(g.name || '') + '">' +
+        (pic ? '<img class="pgc-pic" src="' + imgU(pic) + '" loading="lazy" alt="">' : '<span class="pgc-pic"></span>') +
+        '<div class="pgc-meta"><div class="pgc-name">' + esc(g.name || '') + '</div>' +
+          '<div class="pgc-sub">' + (sc ? '<span class="pgc-score">' + esc(sc) + '</span>' : '') +
+            (price ? '<span class="pgc-price">' + price + '</span>' : '') + '</div></div>' +
+        '<span class="pgc-go">›</span></div>';
+      const card = c.querySelector('.pgc-card');
+      if (card) card.onclick = () => { try { openGame(card.dataset.appid, card.dataset.name || '', '', false); } catch(e){} };
+    }).catch(() => { c.innerHTML = ''; });
+  });
+}
+function hydratePostExtras(root){ hydrateLive(root); hydrateGameCards(root); }
+(function(){
+  const run = () => { try { hydratePostExtras(document); } catch(e){} };
+  const mo = new MutationObserver(() => { clearTimeout(mo._t); mo._t = setTimeout(run, 80); });
+  const go = () => { try { mo.observe(document.body, { childList: true, subtree: true }); } catch(e){} run(); };
+  if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+})();
 /* 统一 GET：带超时。
    原来直接 await fetch(u)，接口卡住时请求永远挂着，
    loading 状态解不开（系统测试发现）。
@@ -2669,7 +2747,7 @@ async function openPost(id, fromEl, opts){
        - 文章（长文 + 正文里嵌图）：图片留在正文原位，不抽出来，保持原作者的图文节奏
        - 个人动态（短文字 + 配图）：文字在上、图片在下面的大图区
        判断依据：正文里有没有内嵌图 + 纯文本长度。 */
-    const bodyHtml = richText(L.text) || '<p>' + esc(L.description||'（无正文）') + '</p>';
+    const bodyHtml = richText(L.text, L) || '<p>' + esc(L.description||'（无正文）') + '</p>';
     const gallery = [];
     const inlineImgs = (bodyHtml.match(/<img([^>]*)>/gi) || []).filter(m => !/cb-emoji/i.test(m));
     const plainLen = bodyHtml.replace(/<[^>]+>/g, '').replace(/\s/g, '').length;
@@ -2690,7 +2768,7 @@ async function openPost(id, fromEl, opts){
     } else {
       /* 动态：把正文里的图抽出来，正文只留文字 */
       textOnly = bodyHtml.replace(/<img([^>]*)>/gi, function(m, attrs){
-        if (/cb-emoji/.test(attrs)) return m;
+        if (/cb-emoji|data-live-keep/.test(attrs)) return m;
         const src = (attrs.match(/src=["']([^"']+)["']/i) || [])[1];
         if (src) gallery.push(src);
         return '';
