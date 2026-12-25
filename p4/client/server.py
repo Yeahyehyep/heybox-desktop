@@ -3819,7 +3819,8 @@ def live_mp4(src):
     try:
         os.makedirs(_LIVE_DIR, exist_ok=True)
         key = hashlib.md5(src.encode("utf-8")).hexdigest()
-        out = os.path.join(_LIVE_DIR, key + ".mp4")
+        # V279 · 带声音版本（aac），用 -a 后缀区分旧的无声缓存
+        out = os.path.join(_LIVE_DIR, key + "-a.mp4")
         if os.path.isfile(out) and os.path.getsize(out) > 0:
             with open(out, "rb") as f:
                 return f.read()
@@ -3834,11 +3835,14 @@ def live_mp4(src):
                 shutil.copyfileobj(r, f)
             os.replace(mov + ".part", mov)
         tmp = out + ".tmp.mp4"
-        cmd = [ff, "-y", "-loglevel", "error", "-i", mov, "-an",
+        cmd = [ff, "-y", "-loglevel", "error", "-i", mov,
                "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p",
                "-vf", "scale=720:-2:force_original_aspect_ratio=decrease",
+               "-c:a", "aac", "-b:a", "96k",
                "-movflags", "+faststart", tmp]
-        subprocess.run(cmd, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # V279 · Windows 隐藏 ffmpeg 控制台窗口
+        cflags = 0x08000000 if os.name == "nt" else 0
+        subprocess.run(cmd, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=cflags)
         if os.path.isfile(tmp) and os.path.getsize(tmp) > 0:
             os.replace(tmp, out)
             with open(out, "rb") as f:

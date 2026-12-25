@@ -47713,3 +47713,28 @@ html.v2 .content-head.searching #headTabs{
 .live-wrap.playing .live-badge{ background: rgba(0,0,0,.55) !important; }
 /* mention-game 占位卡片在富文本里用块级 */
 .post-text .pc-gamecard{ margin: 8px 0; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V279 · 实况照片：图标移到左上角；视频与静态图同尺寸；首见自动播一遍；点击图标重播；声音开关
+   ═══════════════════════════════════════════════════════════════ */
+/* 图标移到图片左上角 */
+.live-wrap .live-badge{ left: 8px !important; right: auto !important; top: 8px !important; }
+/* 去掉 .post-text img 的上下 margin，否则 wrap 比图高 28px、video 100% 会撑大对不上 */
+.live-wrap > img{ margin: 0 !important; display: block !important; }
+.live-wrap .live-v{ width: 100% !important; height: 100% !important; object-fit: cover !important; }
+
+/* 声音开关按钮（右下角，播放时才显示） */
+.live-snd{
+  position: absolute; right: 8px; bottom: 8px; z-index: 3;
+  width: 26px; height: 26px; border-radius: 50%;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.45); color: #fff; cursor: pointer;
+  transition: background .14s ease; backdrop-filter: blur(2px);
+}
+.live-wrap.playing .live-snd{ display: inline-flex; }
+.live-snd:hover{ background: rgba(0,0,0,.65); }
+.live-snd svg{ width: 17px; height: 17px; display: block; }
+.live-snd .mute{ display: none; }
+.live-snd.off .w1, .live-snd.off .w2{ display: none; }
+.live-snd.off .mute{ display: inline; }

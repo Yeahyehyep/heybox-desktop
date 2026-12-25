@@ -193,7 +193,9 @@ function richText(t, link){
       if (x.live_url){
         out.push('<span class="live-wrap" data-live="' + esc(x.live_url) + '">' +
           '<img src="' + imgU(x.url) + '" loading="lazy" decoding="async" data-src="' + esc(x.url) + '" data-live-keep="1" onerror="imgFallback(this)">' +
-          '<span class="live-badge" title="实况照片" aria-label="实况照片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg></span><video class="live-v" muted playsinline loop preload="none"></video></span>');
+          '<span class="live-badge" title="实况照片" aria-label="实况照片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg></span>' +
+          '<span class="live-snd" title="关闭声音" aria-label="声音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 6v12l-4.8-3.5H4z" fill="currentColor"/><path class="w1" d="M15 9.2a4 4 0 010 5.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="w2" d="M17.4 7a7.2 7.2 0 010 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="mute" d="M15.6 9.4l4.6 5.2m0-5.2l-4.6 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>' +
+          '<video class="live-v" muted playsinline preload="none"></video></span>');
       } else {
         out.push(IMG(x.url));
       }
@@ -215,23 +217,84 @@ function richText(t, link){
 }
 /* V277 · 实况照片 & 游戏卡片补全（MutationObserver 统一处理正文/楼层/列表的插入点） */
 function hydrateLive(root){
+  if (!window.__livePlayed) window.__livePlayed = new Set();
   (root || document).querySelectorAll('.live-wrap').forEach(w => {
     if (w.__liveBound) return; w.__liveBound = true;
     const v = w.querySelector('video');
     const url = w.dataset.live || '';
+    const badge = w.querySelector('.live-badge');
+    const snd = w.querySelector('.live-snd');
     if (!v || !url) return;
-    const start = () => {
-      /* V278 · Tauri 下 /live 也要走 17871 本地服务（同 __MEDIA_ORIGIN__）；预览下为空 → 相对 /live */
+    v.loop = false;
+    const src = () => {
       if (!v.getAttribute('src')) v.setAttribute('src', (window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(url));
-      try { v.currentTime = 0; } catch(e){}
-      const p = v.play(); if (p && p.catch) p.catch(()=>{});
-      w.classList.add('playing');
+    };
+    const syncSnd = () => {
+      if (!snd) return;
+      snd.classList.toggle('off', !!v.muted);
+      snd.setAttribute('title', v.muted ? '打开声音' : '关闭声音');
     };
     const stop = () => { try { v.pause(); } catch(e){} w.classList.remove('playing'); };
-    w.addEventListener('mouseenter', start);
-    w.addEventListener('mouseleave', stop);
-    w.addEventListener('touchstart', () => { if (w.classList.contains('playing')) stop(); else start(); }, { passive: true });
-    v.addEventListener('error', () => { w.classList.add('live-fail'); });
+    /* 播放一遍：默认带声音；浏览器拦截自动带声播放时降级静音播放 */
+    const start = (opts) => {
+      opts = opts || {};
+      src();
+      try { v.currentTime = 0; } catch(e){}
+      v.muted = (opts.sound === false);
+      const tryPlay = () => {
+        let p = null;
+        try { p = v.play(); } catch(e){}
+        if (p && p.catch) p.catch(() => {
+          if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} }
+        });
+      };
+      tryPlay();
+      w.classList.add('playing');
+      syncSnd();
+    };
+    v.addEventListener('ended', stop);
+    v.addEventListener('error', () => { w.classList.add('live-fail'); stop(); });
+
+    /* 首次看到：自动播放一遍（同一 live_url 只自动播放一次） */
+    const autoplayOnce = () => {
+      if (w.__liveSeen || window.__livePlayed.has(url)) return;
+      w.__liveSeen = true;
+      window.__livePlayed.add(url);
+      start({ sound: true });
+    };
+    if ('IntersectionObserver' in window){
+      const io = new IntersectionObserver((ents) => {
+        for (const en of ents){
+          if (en.isIntersecting){ try { io.disconnect(); } catch(e){} autoplayOnce(); break; }
+        }
+      }, { threshold: 0.35 });
+      io.observe(w);
+    } else {
+      setTimeout(autoplayOnce, 300);
+    }
+
+    /* 点实况图标 → 再播一遍 */
+    if (badge) badge.addEventListener('click', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      w.__liveSeen = true;
+      window.__livePlayed.add(url);
+      start({ sound: true });
+    });
+    /* 点声音图标 → 开/关声音（没在播就先播） */
+    if (snd) snd.addEventListener('click', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (!w.classList.contains('playing')){
+        w.__liveSeen = true;
+        window.__livePlayed.add(url);
+        v.muted = false;
+        start({ sound: true });
+        v.muted = false; syncSnd();
+        return;
+      }
+      v.muted = !v.muted;
+      syncSnd();
+      if (!v.muted){ try { const p = v.play(); if (p && p.catch) p.catch(()=>{}); } catch(e){} }
+    });
   });
 }
 function hydrateGameCards(root){
