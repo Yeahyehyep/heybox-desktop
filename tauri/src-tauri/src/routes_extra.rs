@@ -454,7 +454,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 ("skip".into(), "true".into()),
             ];
             let issue = g(q, "issue", "");
-            if !issue.is_empty() { p.push(("issue_key".into(), issue)); }
+            if !issue.is_empty() { p.push(("project_id".into(), issue)); }
             let d = api(&c, "/bbs/app/content_collection/menu", &p, 120, "GET").await;
             let res = d.get("result").cloned().unwrap_or(json!({}));
             let links = res.get("links").cloned().unwrap_or(json!([]));

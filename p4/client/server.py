@@ -1128,7 +1128,8 @@ def handle_api(c, route, q):
         _p = {"collection_id": cid, "offset": g("offset", "0"),
               "limit": g("limit", "30"), "skip": "true"}
         if g("issue"):
-            _p["issue_key"] = g("issue")
+            # V263 · 上游按项目(期号)取内容用的是 project_id（手机抓包：project_id=463/462…），不是 issue_key
+            _p["project_id"] = g("issue")
         d = api(c, "/bbs/app/content_collection/menu", _p, 120)
         r = d.get("result") or {}
         return {"status": d.get("status"),

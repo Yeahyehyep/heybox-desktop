@@ -5895,6 +5895,35 @@ function sPic(it){
    .s-hero-item .n{background:none!important} 压掉（字就隐形了），
    所以改成写 CSS 变量 + data 标记，颜色由样式表里的
    !important 规则来画。 */
+/* V263 · 分区解析（topic_name → topic_id / pic_url）：搜索结果不含 topic_id，用 /api/topicsearch 查一次并缓存 */
+const __topicCache = {};
+async function resolveTopic(name){
+  if (!name) return '';
+  if (__topicCache[name]) return __topicCache[name].id;
+  try{
+    const d = await get('/api/topicsearch?q=' + encodeURIComponent(name));
+    const topics = arr(d.topics);
+    const t = topics.find(x => String(x.name || '') === name) || topics[0];
+    if (t){
+      __topicCache[name] = { id: String(t.topic_id || ''), pic: String(t.pic_url || '') };
+      return __topicCache[name].id;
+    }
+  }catch(e){}
+  __topicCache[name] = { id: '', pic: '' };
+  return '';
+}
+function fillSearchTopicIcons(root){
+  const pills = [...root.querySelectorAll('.s-topic-pill')];
+  const names = [...new Set(pills.map(p => p.dataset.tname).filter(Boolean))];
+  Promise.all(names.map(n => resolveTopic(n))).then(() => {
+    pills.forEach(p => {
+      const c = __topicCache[p.dataset.tname] || {};
+      const img = p.querySelector('.ti');
+      if (!img) return;
+      if (c.pic) img.src = imgU(c.pic); else img.style.display = 'none';
+    });
+  }).catch(()=>{});
+}
 function hotRankStyleAttr(it, i){
   const c = (it && it.index_color) || {};
   if (c.start_color && c.end_color && c.start_color !== c.end_color){
@@ -6117,11 +6146,11 @@ async function renderSearchPage(type, box){
           '<span class="on" data-type="link">全部</span><span data-type="link">帖子</span><span data-type="game">游戏</span><span data-type="user">用户</span><span data-type="topic">话题</span><span data-type="wiki">Wiki</span>' +
         '</div>' +
         '<div class="s-card">' +
-          '<div class="s-card-h"><b>黑盒热议</b><em class="s-tag">热议</em><span class="r" id="heroHotR">15 条</span></div>' +
+          '<div class="s-card-h"><b>黑盒热议</b><em class="s-tag">热议</em></div>' +
           '<div id="heroHot" class="s-hot-grid"></div>' +
         '</div>' +
         '<div class="s-card">' +
-          '<div class="s-card-h"><b>每日热点</b><em class="s-tag">今日</em><span class="r" id="heroDailyR"></span></div>' +
+          '<div class="s-card-h"><b>每日热点</b><em class="s-tag">今日</em><select class="s-issue-sel" id="heroDailyIssue" aria-label="选择日期"></select></div>' +
           '<div id="heroDaily" class="s-hot-grid"></div>' +
         '</div>' +
       '</div>';
@@ -6255,32 +6284,55 @@ async function renderSearchPage(type, box){
       });
     })();
 
-    /* V262 · 每日热点（小程序 516 → collection 68c528455c6766e13a7ce675） */
+    /* V263 · 每日热点（小程序 516 → collection 68c528455c6766e13a7ce675）：日期下拉切换 + 分区标签可跳转 */
     (async () => {
       const host = stage.querySelector('#heroDaily');
-      const sub = stage.querySelector('#heroDailyR');
+      const sel = stage.querySelector('#heroDailyIssue');
       if (!host) return;
-      try{
-        const d = await get('/api/collection?cid=68c528455c6766e13a7ce675&offset=0&limit=50');
-        const links = arr(d.links);
-        const iss = arr(d.issue_filter)[0];
-        if (sub) sub.textContent = (iss && iss.val ? String(iss.val) + ' · ' : '') + links.length + ' 条';
-        if (!links.length){ host.innerHTML = '<div class="s-hero-empty">暂无每日热点</div>'; return; }
-        host.innerHTML = links.map((it, i) => {
-          const tp = String(it.topic_name || '').trim();
-          return '<div class="s-hero-item" data-lid="' + esc(String(it.linkid || '')) + '">' +
-            '<span class="n">' + (i + 1) + '</span>' +
-            '<span class="t">' + esc(String(it.title || '')) + '</span>' +
-            (tp ? '<span class="tp">' + esc(tp) + '</span>' : '') +
-          '</div>';
-        }).join('');
-        host.querySelectorAll('.s-hero-item').forEach(el => {
-          el.onclick = () => {
-            const lid = el.dataset.lid;
-            if (lid && typeof openPost === 'function') openPost(lid);
-          };
-        });
-      }catch(e){ host.innerHTML = '<div class="s-hero-empty">每日热点加载失败</div>'; }
+      let issuesReady = false;
+      const loadIssue = async (iss) => {
+        host.innerHTML = '<div class="s-hero-empty" style="padding:12px 0">加载中…</div>';
+        try{
+          const d = await get('/api/collection?cid=68c528455c6766e13a7ce675&offset=0&limit=50' + (iss ? '&issue=' + encodeURIComponent(iss) : ''));
+          const links = arr(d.links);
+          if (!issuesReady && sel){
+            issuesReady = true;
+            const issList = arr(d.issue_filter).map(x => ({ val: String(x.val || ''), key: String(x.key) }));
+            const curKey = String(d.issue_key == null ? '' : d.issue_key);
+            sel.innerHTML = issList.map(x => '<option value="' + esc(x.key) + '"' + (x.key === curKey ? ' selected' : '') + '>' + esc(x.val) + '</option>').join('');
+            sel.onchange = () => { loadIssue(sel.value); };
+          }
+          if (!links.length){ host.innerHTML = '<div class="s-hero-empty" style="padding:12px 0">这一天没有热点</div>'; return; }
+          host.innerHTML = links.map((it, i) => {
+            const tp = String(it.topic_name || '').trim();
+            return '<div class="s-hero-item s-daily-item" data-lid="' + esc(String(it.linkid || '')) + '">' +
+              '<span class="n' + (i < 3 ? ' t' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
+              '<span class="t">' + esc(String(it.title || '')) + '</span>' +
+              (tp ? '<span class="s-topic-pill" data-tname="' + esc(tp) + '" title="进入「' + esc(tp) + '」分区"><img class="ti" alt=""><span class="tn">' + esc(tp) + '</span></span>' : '') +
+            '</div>';
+          }).join('');
+          host.querySelectorAll('.s-daily-item').forEach(el => {
+            el.onclick = (ev) => {
+              if (ev.target.closest && ev.target.closest('.s-topic-pill')) return;
+              const lid = el.dataset.lid;
+              if (lid && typeof openPost === 'function') openPost(lid);
+            };
+          });
+          host.querySelectorAll('.s-topic-pill').forEach(p => {
+            p.onclick = async (ev) => {
+              ev.stopPropagation();
+              const nm = p.dataset.tname || '';
+              if (!nm) return;
+              try{
+                const tid = await resolveTopic(nm);
+                if (tid && typeof openCommunity === 'function') openCommunity(tid, nm);
+              }catch(e){}
+            };
+          });
+          try { fillSearchTopicIcons(host); } catch (e){}
+        }catch(e){ host.innerHTML = '<div class="s-hero-empty">每日热点加载失败</div>'; }
+      };
+      await loadIssue('');
     })();
     return;
   }

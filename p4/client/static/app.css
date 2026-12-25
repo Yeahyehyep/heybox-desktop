@@ -47270,3 +47270,40 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 .s-hot-grid .s-hero-item .t{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-hot-grid .s-hero-item .tp{ font-size: 9.5px; color: var(--text-3, #9aa3b2); flex: none; }
 @media (max-width: 640px){ .s-hot-grid{ grid-template-columns: 1fr; } }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V263 · 搜索页：黑盒热议去横线，每日热点卡片化（名次配色/分区标签带头像/日期切换）
+   ═══════════════════════════════════════════════════════════════ */
+/* 双列行去掉行间横线 */
+html.v2 .s-hot-grid .s-hero-item{ border-bottom: 0 !important; border-radius: 10px !important; padding: 8px 6px !important; }
+.s-hot-grid .s-hero-item:hover{ background: rgba(20,60,120,.05) !important; }
+
+/* 每日热点名次徽标（前三名金/银/铜） */
+html.v2 .s-hot-grid .s-daily-item .n{
+  width: 18px !important; height: 18px !important; border-radius: 6px !important;
+  display: inline-flex !important; align-items: center; justify-content: center;
+  font-size: 10px !important; font-weight: 800 !important;
+  background: #eef1f6 !important; color: #8b95a6 !important;
+}
+html.v2 .s-hot-grid .s-daily-item .n.t1{ background: #ff8a1f !important; color: #fff !important; }
+html.v2 .s-hot-grid .s-daily-item .n.t2{ background: #ffb03a !important; color: #fff !important; }
+html.v2 .s-hot-grid .s-daily-item .n.t3{ background: #ffd27a !important; color: #7a5300 !important; }
+
+/* 分区标签（头像 + 名字，可点击跳转） */
+.s-topic-pill{
+  display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 120px;
+  height: 20px; padding: 0 8px 0 2px; border-radius: 999px;
+  background: #f0f4fa; color: #5b6b82; font-size: 10px; font-weight: 600;
+  cursor: pointer; transition: background .14s, color .14s;
+}
+.s-topic-pill .ti{ width: 16px; height: 16px; border-radius: 50%; object-fit: cover; background: #dfe6f0; flex: none; display: block; }
+.s-topic-pill .tn{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-topic-pill:hover{ background: #e3edfb; color: #1465e0; }
+
+/* 每日热点标题行的日期下拉 */
+.s-issue-sel{
+  margin-left: auto; font-size: 10px; color: #5b6b82; font-family: inherit;
+  border: 1px solid #e4e9f1; border-radius: 999px; padding: 3px 8px; background: #fff;
+  outline: none; cursor: pointer; max-width: 150px;
+}
