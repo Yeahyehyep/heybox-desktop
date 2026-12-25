@@ -6091,6 +6091,12 @@ const S_FILTER_FALLBACK = [
     { key: '180d', desc: '半年内' }, { key: '360d', desc: '一年内' } ] },
 ];
 
+const __sCache = new Map();
+function sCacheKey(q, type){ return q + '|' + type + '|' + (sSort || 'default') + '|' + (sTime || ''); }
+function searchSkeletonHTML(){
+  const sk = '<div class="sf-skel-card"><span class="sf-sk l1"></span><span class="sf-sk l2"></span><span class="sf-sk pic"></span><span class="sf-sk l3"></span></div>';
+  return '<div class="sf-skel-list">' + sk + sk + '</div>';
+}
 function searchFilterBar(d){
   let groups = arr(d && d.filter_list);
   if (!groups.length) groups = S_FILTER_FALLBACK;
@@ -6100,23 +6106,19 @@ function searchFilterBar(d){
   const times = arr(timeGrp.filters);
   const curSort = sSort || 'default';
   const curTime = sTime || '';
-  return '<div class="s-filters">' +
-      '<div class="s-seg" role="tablist">' + sorts.map(o =>
-        '<button role="tab" class="s-seg-btn' + (String(o.key) === String(curSort) ? ' on' : '') +
-        '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') +
-      '</div>' +
-      '<div class="s-times"><span class="s-times-lab">时间</span>' + times.map(o =>
-        '<button class="s-time' + (String(o.key) === String(curTime) ? ' on' : '') +
-        '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') +
-      '</div>' +
+  return '<div class="sf-bar">' +
+      '<div class="sf-row"><span class="sf-label">排序</span>' + sorts.map(o =>
+        '<button type="button" class="sf-chip' + (String(o.key) === String(curSort) ? ' on' : '') +
+        '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') + '</div>' +
+      '<div class="sf-row"><span class="sf-label">时间</span>' + times.map(o =>
+        '<button type="button" class="sf-chip' + (String(o.key) === String(curTime) ? ' on' : '') +
+        '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') + '</div>' +
     '</div>';
 }
 
 function bindSearchFilters(stage, type){
-  const bar = stage.querySelector('.s-filters');
+  const bar = stage.querySelector('.sf-bar');
   if (!bar) return;
-  /* 排序分段：iOS 滑动块 */
-  try{ iosBind(bar.querySelector('.s-seg'), { active: '.on' }); }catch(e){}
   bar.querySelectorAll('[data-sort]').forEach(b => {
     b.onclick = () => {
       if (sSort === b.dataset.sort) return;
@@ -6139,7 +6141,10 @@ async function renderSearchPage(type, box){
   const stage = box || $('#stage');
   /* 「内容」页常驻导航栏：没有搜索词时给一个搜索首页（大搜索框 + 黑盒热搜） */
   if (!sQ){
+    const hc0 = document.querySelector('.content-head');
+    if (hc0) hc0.classList.remove('searching');
     $('#feedTitle').textContent = '';
+    $('#feedTitle').removeAttribute('title');
     $('#feedSub').textContent = '';
     const ht0 = document.querySelector('#headTabs');
     if (ht0){ ht0.innerHTML = ''; ht0.onclick = null; }
@@ -6371,23 +6376,45 @@ async function renderSearchPage(type, box){
     })();
     return;
   }
-  stage.innerHTML = '<div class="spinner"></div>';
+  /* V268 · 搜索头部：返回键排在标题左边（.content-head.searching 用 CSS order:-1），长词省略号 + tooltip */
   $('#feedTitle').textContent = '搜索「' + sQ + '」';
+  $('#feedTitle').title = sQ;
+  const headEl = document.querySelector('.content-head');
+  if (headEl) headEl.classList.add('searching');
   $('#headTabs').innerHTML =
     '<button class="back-hero" id="backHero" title="返回搜索首页" aria-label="返回搜索首页">' +
       '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
       'stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M15 18l-6-6 6-6"/></svg></button>';
+
+  const key = sCacheKey(sQ, type);
+  const cached = __sCache.get(key);
+  const sameQ = (window.__sLastSQ === sQ && window.__sLastType === type);
+  window.__sLastSQ = sQ; window.__sLastType = type;
+
+  /* 首次搜索 / 换关键词：骨架卡占位；同词切排序时间：旧结果压暗保留，避免闪屏 */
+  if (!cached) {
+    if (sameQ) {
+      const pl = stage.querySelector('.post-list');
+      if (pl) pl.classList.add('s-dim');
+    } else {
+      stage.innerHTML = searchSkeletonHTML();
+    }
+  }
   try{
-    const d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
-      (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
-      (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
+    let d = cached;
+    if (!d){
+      d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
+        (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
+        (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
+      try { __sCache.set(key, d); } catch(e2){}
+    }
     const items = arr(d.items);
 
     if (type === 'user'){
       const users = items.filter(i => i.type === 'user' && i.info).map(i => i.info);
       $('#feedSub').textContent = users.length ? users.length + ' 位用户' : '';
-      if (!users.length){ stage.innerHTML = '<div class="empty">没有找到用户</div>'; return; }
+      if (!users.length){ stage.innerHTML = '<div class="empty">没有找到用户</div>'; bindSearchBack(stage, type); return; }
       stage.innerHTML = '<div class="usr-list">' + users.map(u => {
         const uid = u.userid || u.id || '';
         const lv = (u.level_info && u.level_info.level) || u.level || 0;
@@ -6407,11 +6434,17 @@ async function renderSearchPage(type, box){
         if (uid) r.onclick = () => openUser(uid);
       });
       replayAnim(stage, 'hb-in');
+      bindSearchBack(stage, type);
       return;
     }
 
     const links = items.filter(i => i.type === 'link' && i.info && i.info.linkid).map(i => i.info);
-    if (!links.length){ stage.innerHTML = '<div class="empty">没有找到内容</div>'; return; }
+    if (!links.length){
+      stage.innerHTML = searchFilterBar(d) + '<div class="empty">没有找到内容</div>';
+      bindSearchFilters(stage, type);
+      bindSearchBack(stage, type);
+      return;
+    }
     stage.innerHTML = searchFilterBar(d) +
       '<div class="post-list">' + links.map((x, i) => card(x, i)).join('') + '</div>';
     replayAnim(stage, 'hb-in');
@@ -6419,42 +6452,51 @@ async function renderSearchPage(type, box){
     /* 搜索结果里的卡片也要挂收藏数懒加载和视频绑定，否则星标后面永远是空的 */
     watchFavour();
     bindVideos(stage);
-    /* 返回按钮委托到 #headTabs（按钮在 stage 之外，直接绑元素容易丢事件） */
-    const ht = document.querySelector('#headTabs');
-    if (ht) ht.onclick = (ev) => {
-      if (ev.target.closest && ev.target.closest('#backHero')){
-        ev.preventDefault();
-        /* 标题行（含返回按钮）和内容区一起淡出 → 换内容 → 一起淡入 */
-        const head = document.querySelector('.content-head');
-        const outT = 'opacity .18s var(--ease), transform .18s var(--ease)';
-        const inT  = 'opacity .24s var(--ease-out), transform .24s var(--ease-out)';
-        [stage, head].forEach(el => {
-          if (!el) return;
-          el.style.transition = outT;
-          el.style.opacity = '0';
-          el.style.transform = 'translateY(8px)';
-        });
-        setTimeout(() => {
-          sQ = '';
-          renderSearchPage(type, stage);
-          [stage, head].forEach(el => {
-            if (!el) return;
-            el.style.transition = inT;
-          });
-          requestAnimationFrame(() => {
-            [stage, head].forEach(el => {
-              if (!el) return;
-              el.style.opacity = '1';
-              el.style.transform = 'none';
-            });
-          });
-        }, 180);
-      }
-    };
+    bindSearchBack(stage, type);
   }catch(e){
     stage.innerHTML = '<div class="notice">搜索失败：' + esc(e.message) + '</div>';
+    bindSearchBack(stage, type);
   }
 }
+
+/* V268 · 搜索返回键（现在排在标题左边） */
+function bindSearchBack(stage, type){
+  const ht = document.querySelector('#headTabs');
+  if (!ht) return;
+  ht.onclick = (ev) => {
+    if (ev.target.closest && ev.target.closest('#backHero')){
+      ev.preventDefault();
+      const head = document.querySelector('.content-head');
+      const outT = 'opacity .18s var(--ease), transform .18s var(--ease)';
+      const inT  = 'opacity .24s var(--ease-out), transform .24s var(--ease-out)';
+      [stage, head].forEach(el => {
+        if (!el) return;
+        el.style.transition = outT;
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+      });
+      setTimeout(() => {
+        sQ = '';
+        window.__sLastSQ = null;
+        const h = document.querySelector('.content-head');
+        if (h) h.classList.remove('searching');
+        renderSearchPage(type, stage);
+        [stage, head].forEach(el => {
+          if (!el) return;
+          el.style.transition = inT;
+        });
+        requestAnimationFrame(() => {
+          [stage, head].forEach(el => {
+            if (!el) return;
+            el.style.opacity = '1';
+            el.style.transform = 'none';
+          });
+        });
+      }, 180);
+    }
+  };
+}
+
 async function loadSearch(reset){
   try{
     const d=await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${sType}&offset=${sOff}` +
@@ -7890,6 +7932,7 @@ function switchTab(tab){
   $('#feedTitle').textContent = titles[tab] || '';
   $('#headTabs').innerHTML = '';
   $('#feedSub').textContent = '';
+  { const ch = document.querySelector('.content-head'); if (ch) ch.classList.remove('searching'); }
   /* 分区栏只属于推荐页，其它页面一律不显示 */
   const cw = $('#chorusWrap');
   if (cw) cw.hidden = (tab !== 'feeds');

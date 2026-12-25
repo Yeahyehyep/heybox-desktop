@@ -47396,3 +47396,50 @@ html.v2 .s-hot-grid .s-daily-item .n.t3{ background: #fbd05a !important; color: 
 @media (prefers-reduced-motion: reduce){
   .hb-in, .hb-list-in > .s-hero-item{ animation: none !important; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V268 · 搜索结果页按 B 方案：返回键移到标题左、两行 chips 筛选、骨架加载、缓存不闪屏
+   ═══════════════════════════════════════════════════════════════ */
+/* 头部：返回键排在标题前面（#headTabs 在 DOM 里在 h1 之后，用 order:-1 提前），长关键词省略号 */
+html.v2 .content-head.searching{ gap: 10px !important; flex-wrap: nowrap !important; align-items: center !important; }
+html.v2 .content-head.searching #headTabs{ order: -1 !important; flex: none !important; display: flex !important; align-items: center !important; }
+html.v2 .content-head.searching #headTabs button{ margin: 0 !important; }
+html.v2 .content-head.searching #feedTitle{
+  flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html.v2 .content-head.searching #feedSub{ display: none !important; }
+
+/* 筛选：两行 chips（排序 / 时间），深色字 + 选中实心蓝 */
+.sf-bar{ display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; }
+.sf-row{ display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.sf-label{ font-size: 11px; color: #9aa3b2; margin-right: 2px; flex: none; }
+.sf-chip{
+  font: inherit; font-size: 11.5px; font-weight: 600; color: #3a465c;
+  background: #fff; border: 1px solid #e3e8f0; border-radius: 999px;
+  padding: 6px 13px; cursor: pointer; line-height: 1.2;
+  transition: background .14s, color .14s, border-color .14s;
+}
+.sf-chip:hover{ border-color: #bcd6f5; color: #1465e0; }
+.sf-chip.on{ background: #1465e0; border-color: #1465e0; color: #fff !important; font-weight: 700; }
+
+/* 切换筛选时旧结果压暗（等待新数据），随后 .hb-in 淡入 */
+.sf-bar ~ .post-list.s-dim{ opacity: .4; pointer-events: none; transition: opacity .12s ease; }
+
+/* 骨架卡（首次搜索占位） */
+.sf-skel-list{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px; }
+.sf-skel-card{ background: var(--surface-2, #fff); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.sf-sk{ display: block; border-radius: 8px; background: rgba(20,40,80,.09); animation: sfPulse 1.2s ease-in-out infinite; }
+.sf-sk.l1{ width: 38%; height: 16px; }
+.sf-sk.l2{ width: 74%; height: 22px; }
+.sf-sk.pic{ height: 120px; border-radius: 12px; margin-top: 2px; }
+.sf-sk.l3{ width: 52%; height: 12px; }
+@keyframes sfPulse{ 0%,100%{ opacity: 1 } 50%{ opacity: .45 } }
+@media (max-width: 760px){ .sf-skel-list{ grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce){ .sf-sk{ animation: none !important; } }
+
+
+/* V268b · #headTabs 旧样式是 position:absolute 贴右，要改回文档流才能排到标题前面 */
+html.v2 .content-head.searching #headTabs{
+  position: static !important; right: auto !important; top: auto !important; left: auto !important;
+}
