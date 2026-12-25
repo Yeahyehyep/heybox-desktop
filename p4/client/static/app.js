@@ -1791,6 +1791,9 @@ function renderCommunityHead(){
    不会覆盖新页面的内容（来回快速点 tab 时最明显）。 */
 async function switchStage(render){
   const stage=$('#stage');
+  /* V270 · 任何页面切换先清掉搜索页头部状态（否则分区页的筛选会被 order:-1 排到左边、标题跑到右边） */
+  { const hc = document.querySelector('.content-head'); if (hc) hc.classList.remove('searching');
+    const sb = document.getElementById('srSearchBar'); if (sb && sb.parentNode) sb.parentNode.removeChild(sb); }
   stage.style.transition='opacity .14s ease, transform .14s ease';
   stage.style.opacity='0'; stage.style.transform='translateY(6px)';
   await sleep(140);
@@ -6093,15 +6096,16 @@ const S_FILTER_FALLBACK = [
 
 const __sCache = new Map();
 function sCacheKey(q, type){ return q + '|' + type + '|' + (sSort || 'default') + '|' + (sTime || ''); }
+function searchLoaderHTML(){ return '<div class="sf-loading"><span class="sf-spin big"></span></div>'; }
 function searchSkeletonHTML(){
   const sk = '<div class="sf-skel-card"><span class="sf-sk l1"></span><span class="sf-sk l2"></span><span class="sf-sk pic"></span><span class="sf-sk l3"></span></div>';
   return '<div class="sf-skel-list">' + sk + sk + '</div>';
 }
 const S_TYPES = [
   { k: 'link',  t: '全部' },
-  { k: 'link',  t: '帖子' },
-  { k: 'user',  t: '用户' },
+  { k: 'link',  t: '内容' },
   { k: 'game',  t: '游戏' },
+  { k: 'user',  t: '用户' },
   { k: 'topic', t: '话题' },
 ];
 function searchFilterBar(d, type){
@@ -6175,6 +6179,7 @@ async function renderSearchPage(type, box){
   if (!sQ){
     const hc0 = document.querySelector('.content-head');
     if (hc0) hc0.classList.remove('searching');
+    { const sb0 = document.getElementById('srSearchBar'); if (sb0) sb0.remove(); }
     $('#feedTitle').textContent = '';
     $('#feedTitle').removeAttribute('title');
     $('#feedSub').textContent = '';
@@ -6416,13 +6421,30 @@ async function renderSearchPage(type, box){
       'stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M15 18l-6-6 6-6"/></svg></button>';
 
+  /* V270 · 关键词标题上方加一个搜索栏（可再次搜索） */
+  let srBar = document.getElementById('srSearchBar');
+  if (!srBar){
+    srBar = document.createElement('div');
+    srBar.id = 'srSearchBar';
+    srBar.className = 'sr-bar';
+    const hc1 = document.querySelector('.content-head');
+    if (hc1 && hc1.parentNode) hc1.parentNode.insertBefore(srBar, hc1);
+  }
+  srBar.innerHTML = '<input id="srQ" placeholder="搜索游戏、帖子、用户…" autocomplete="off" value="' + esc(sQ) + '"><button id="srGo" type="button">搜索</button>';
+  (() => {
+    const inp = srBar.querySelector('#srQ');
+    const go = () => { const v = (inp.value || '').trim(); if (v) doSearch(v); };
+    srBar.querySelector('#srGo').onclick = go;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  })();
+
   const key = sCacheKey(sQ, type);
   const cached = __sCache.get(key);
   const sameQ = (window.__sLastSQ === sQ && window.__sLastType === type);
   window.__sLastSQ = sQ; window.__sLastType = type;
 
-  /* 首次搜索 / 换关键词 / 换类型：骨架卡占位 */
-  if (!cached && !sameQ) stage.innerHTML = searchSkeletonHTML();
+  /* V270 · 首次搜索 / 换关键词 / 换类型：居中转圈加载 */
+  if (!cached && !sameQ) stage.innerHTML = searchLoaderHTML();
   try{
     let d = cached;
     if (!d){
@@ -6525,24 +6547,29 @@ function bindSearchResults(stage, type){
   try { bindVideos(stage); } catch(e){}
 }
 
-/* V269 · 点排序 / 时间：只在原列表位置刷新，带小 spinner，不整页重画（避免闪/卡） */
+/* V270 · 点排序 / 时间：列表位置换成居中转圈，返回后原位替换（轻淡入） */
 async function refreshSearchResults(stage, type){
-  const bar = stage.querySelector('.sf-bar');
   const key = sCacheKey(sQ, type);
   let d = __sCache.get(key);
+  const old = stage.querySelector('.post-list, .usr-list, .sg-list, .empty');
   if (!d){
-    setSearchBusy(bar, true);
+    if (old) old.outerHTML = '<div class="sf-loading sf-loading-hold"><span class="sf-spin big"></span></div>';
     try{
       d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
         (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
         (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
       try { __sCache.set(key, d); } catch(e2){}
-    }catch(e){ setSearchBusy(bar, false); return; }
-    setSearchBusy(bar, false);
+    }catch(e){
+      const hold = stage.querySelector('.sf-loading');
+      if (hold) hold.outerHTML = '<div class="notice">搜索失败：' + esc(e.message) + '</div>';
+      return;
+    }
   }
   const html = searchItemsHTML(type, d);
-  const old = stage.querySelector('.post-list, .usr-list, .sg-list, .empty');
-  if (old) old.outerHTML = html; else stage.insertAdjacentHTML('beforeend', html);
+  const hold = stage.querySelector('.sf-loading');
+  if (hold) hold.outerHTML = html;
+  else if (old && old.isConnected) old.outerHTML = html;
+  else stage.insertAdjacentHTML('beforeend', html);
   const nw = stage.querySelector('.post-list, .usr-list, .sg-list');
   if (nw) replayAnim(nw, 'hb-fade');
   bindSearchResults(stage, type);
@@ -8029,7 +8056,8 @@ function switchTab(tab){
   $('#feedTitle').textContent = titles[tab] || '';
   $('#headTabs').innerHTML = '';
   $('#feedSub').textContent = '';
-  { const ch = document.querySelector('.content-head'); if (ch) ch.classList.remove('searching'); }
+  { const ch = document.querySelector('.content-head'); if (ch) ch.classList.remove('searching');
+    const sb1 = document.getElementById('srSearchBar'); if (sb1) sb1.remove(); }
   /* 分区栏只属于推荐页，其它页面一律不显示 */
   const cw = $('#chorusWrap');
   if (cw) cw.hidden = (tab !== 'feeds');
