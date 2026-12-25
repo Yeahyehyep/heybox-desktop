@@ -10466,7 +10466,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         await loadPage();
         box.classList.remove('gv-dim');
       };
-      const PAGE = 10;
+      /* V249 · 上游 limit=10 时会漏掉刚发布的评价（实测 limit=30 能拿到）→ 每页改 30 */
+      const PAGE = 30;
       const loadPage = async () => {
         if (loading || doneFlag || rounds >= 60) return;
         loading = true;
