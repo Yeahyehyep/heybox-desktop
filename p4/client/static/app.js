@@ -2041,7 +2041,7 @@ async function switchStage(render){
   { const hc = document.querySelector('.content-head'); if (hc) hc.classList.remove('searching');
     const sb = document.getElementById('srSearchBar'); if (sb && sb.parentNode) sb.parentNode.removeChild(sb); }
   stage.style.transition='opacity .14s ease, transform .14s ease';
-  stage.style.opacity='0'; stage.style.transform='translateY(6px)';
+  stage.style.opacity='0'; stage.style.transform='none';
   await sleep(140);
   stage.innerHTML='';
   const box = document.createElement('div');
@@ -8745,6 +8745,7 @@ async function renderFollowFeed(box){
             return card(x, i);
           }).join('') + '</div>';
           total = list.length;
+          try { if (typeof layoutMasonry === 'function') layoutMasonry(stage); } catch(e){}
         }else{
           slot.innerHTML = '<div class="empty" style="padding:40px;text-align:center">' +
             esc(who) + ' 还没有发过帖子</div>';
@@ -8772,8 +8773,9 @@ async function renderFollowFeed(box){
         first = false;
         try{
           const mp = arr((await get('/api/myposts')).links);
-          slot.innerHTML = mp.length ? mp.map((x,i)=>card(x,i)).join('')
+          slot.innerHTML = mp.length ? '<div class="post-list">' + mp.map((x,i)=>card(x,i)).join('') + '</div>'
             : '<div class="empty" style="padding:40px;text-align:center">还没有关注任何人</div>';
+          try { if (typeof layoutMasonry === 'function') layoutMasonry(stage); } catch(e){}
           try { watchFavour(); } catch(e){}
           return;
         }catch(e){}
@@ -8787,6 +8789,8 @@ async function renderFollowFeed(box){
         }
         pl.insertAdjacentHTML('beforeend', list.map((x,i)=>card(x, total + i)).join(''));
         total += list.length;
+        /* V293 · 立刻分列（否则 70ms 后 MutationObserver 才把卡片搬进 .m-col → 卡片跳一下） */
+        try { if (typeof layoutMasonry === 'function') layoutMasonry(stage); } catch(e){}
         try { watchFavour(); } catch(e){}
       }
       if (lastval) more();
@@ -8800,8 +8804,9 @@ async function renderFollowFeed(box){
         esc(String((e && e.message) || e)) + '</div>';
     }
   };
-  await load(true);
+  /* V293 · 先填关注栏、再渲染卡片：关注栏在卡片之后才出现会把已显示的卡片整体往下推 10px（“帖子动一下”） */
   try { await renderFollowBar(); } catch(e){}
+  await load(true);
 }
 window.renderFollowFeed = renderFollowFeed;
 

@@ -47923,3 +47923,14 @@ html.v2 .content-head.searching #headTabs{
 
 /* V289 · 查看器实况视频：尺寸由 JS 对齐图片（覆盖 max-width/height 约束），仍居中 */
 .viewer .viewer-vid{ max-width: none !important; max-height: none !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V293 · 切到关注页时头像/卡片不再“动一下”：关掉关注栏骨架占位与入场动画，卡片不再位移动画
+   ═══════════════════════════════════════════════════════════════ */
+/* 关注栏：骨架（70px 竖排）跟最终胶囊（32px 横排）完全不是一个尺寸 → 数据回来替换时整条栏高度突变 38px，下面卡片跟着跳 */
+#followBar .chorus-skel{ display: none !important; }
+/* 关注栏头像/胶囊：每次 innerHTML 重写都会重放 chorusIn（scale .84→1）→ 头像“动一下” */
+#followBar .chorus-item{ animation: none !important; }
+/* 帖子卡片入场 cardIn（translateY(14px) + 淡入）→ 每次切页重渲染都重放 → 卡片“动一下” */
+.post-card{ animation: none !important; }
