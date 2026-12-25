@@ -6134,7 +6134,7 @@ function searchFilterBar(d, type){
   const curType = type || sType || 'link';
   const curLabel = (curType === 'link') ? (window.__sTypeChip || '全部')
     : ((S_TYPES.find(o => o.k === curType) || {}).t || '');
-  /* V273 · 按 F-A：类型 + 筛选项都装进一个白色框（.fbox），型用分段滑块，条件用 chips */
+  /* V274 · 类型 / 排序 / 时间 三行统一用分段滑块（同行同边框）；游戏不再显示平台筛选 */
   let h = '<div class="sf-bar fbox">';
   h += '<div class="sf-row sf-type-row"><span class="sf-label">类型</span><div class="sf-seg">' +
     S_TYPES.map(o => {
@@ -6142,20 +6142,12 @@ function searchFilterBar(d, type){
       return '<button type="button" class="sf-seg-btn' + (on ? ' on' : '') + '" data-type="' + o.k + '" data-t="' + o.t + '">' + o.t + '</button>';
     }).join('') + '</div></div>';
   if (curType === 'link'){
-    h += '<div class="sf-row"><span class="sf-label">排序</span>' + sorts.map(o =>
-      '<button type="button" class="sf-chip' + (String(o.key) === String(curSort) ? ' on' : '') +
-      '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') + '</div>';
-    h += '<div class="sf-row"><span class="sf-label">时间</span>' + times.map(o =>
-      '<button type="button" class="sf-chip' + (String(o.key) === String(curTime) ? ' on' : '') +
-      '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') + '</div>';
-  }
-  if (curType === 'game'){
-    const gts = arr(d && d.game_type_list).map(o => ({ k: String(o.value || ''), t: String(o.name || '') }))
-      .filter(o => o.t && o.k && o.k !== 'all');
-    const list = [{ k: '', t: '全部' }].concat(gts.length ? gts : GAME_TYPES.slice(1));
-    h += '<div class="sf-row"><span class="sf-label">平台</span>' + list.map(o =>
-      '<button type="button" class="sf-chip' + (String(sGType || '') === o.k ? ' on' : '') +
-      '" data-game-type="' + esc(o.k) + '">' + esc(o.t) + '</button>').join('') + '</div>';
+    h += '<div class="sf-row"><span class="sf-label">排序</span><div class="sf-seg">' + sorts.map(o =>
+      '<button type="button" class="sf-seg-btn' + (String(o.key) === String(curSort) ? ' on' : '') +
+      '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') + '</div></div>';
+    h += '<div class="sf-row"><span class="sf-label">时间</span><div class="sf-seg">' + times.map(o =>
+      '<button type="button" class="sf-seg-btn' + (String(o.key) === String(curTime) ? ' on' : '') +
+      '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') + '</div></div>';
   }
   h += '</div>';
   return h;
@@ -6484,8 +6476,16 @@ async function renderSearchPage(type, box){
   const sameQ = (window.__sLastSQ === sQ && window.__sLastType === type);
   window.__sLastSQ = sQ; window.__sLastType = type;
 
-  /* V270 · 首次搜索 / 换关键词 / 换类型：居中转圈加载 */
-  if (!cached && !sameQ) stage.innerHTML = searchLoaderHTML();
+  /* V274 · 首次搜索（不在结果页）才整页转圈；换类型/换词时保留旧内容压暗 + 居中遮罩转圈，数据回来再过渡替换 */
+  if (!cached && !sameQ) {
+    const onResults = !!stage.querySelector('.sf-bar');
+    if (onResults) {
+      const cur = stage.querySelector('.post-list, .u-cards, .sg-list, .empty');
+      if (cur) cur.classList.add('sf-busy');
+    } else {
+      stage.innerHTML = searchLoaderHTML();
+    }
+  }
   try{
     let d = cached;
     if (!d){
@@ -6615,13 +6615,13 @@ function bindSearchResults(stage, type){
   try { bindVideos(stage); } catch(e){}
 }
 
-/* V270 · 点排序 / 时间：列表位置换成居中转圈，返回后原位替换（轻淡入） */
+/* V274 · 排序/时间/类型切换：旧列表压暗 + 居中遮罩转圈，数据回来原位替换淡入（不闪不卡） */
 async function refreshSearchResults(stage, type){
   const key = sCacheKey(sQ, type);
   let d = __sCache.get(key);
-  const old = stage.querySelector('.post-list, .usr-list, .sg-list, .empty');
+  const old = stage.querySelector('.post-list, .u-cards, .sg-list, .empty');
   if (!d){
-    if (old) old.outerHTML = '<div class="sf-loading sf-loading-hold"><span class="sf-spin big"></span></div>';
+    if (old) old.classList.add('sf-busy');
     try{
       d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
         (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
@@ -6629,17 +6629,14 @@ async function refreshSearchResults(stage, type){
         (type === 'game' && sGType ? `&game_type=${encodeURIComponent(sGType)}` : ''));
       try { __sCache.set(key, d); } catch(e2){}
     }catch(e){
-      const hold = stage.querySelector('.sf-loading');
-      if (hold) hold.outerHTML = '<div class="notice">搜索失败：' + esc(e.message) + '</div>';
+      if (old) old.classList.remove('sf-busy');
       return;
     }
   }
   const html = searchItemsHTML(type, d);
-  const hold = stage.querySelector('.sf-loading');
-  if (hold) hold.outerHTML = html;
-  else if (old && old.isConnected) old.outerHTML = html;
+  if (old && old.isConnected) old.outerHTML = html;
   else stage.insertAdjacentHTML('beforeend', html);
-  const nw = stage.querySelector('.post-list, .usr-list, .sg-list');
+  const nw = stage.querySelector('.post-list, .u-cards, .sg-list');
   if (nw) replayAnim(nw, 'hb-fade');
   bindSearchResults(stage, type);
 }
