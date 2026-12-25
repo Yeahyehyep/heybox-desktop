@@ -382,18 +382,41 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             let appid = g(q, "appid", "");
             let text = q.get("text").cloned().unwrap_or_default();
             if appid.is_empty() || text.trim().is_empty() { return Some(json!({"ok": false, "msg": "缺少 appid 或正文"})); }
-            let mut b = vec![
+            let content = text.trim().to_string();
+            let c = st.client();
+            /* ① web 发游戏评价必带 topic_ids：从该游戏评价列表第一条的 topics 取 */
+            let mut topic_id = g(q, "topic_id", "");
+            if topic_id.is_empty() {
+                let tp: Vec<(String, String)> = vec![
+                    ("appid".into(), appid.clone()), ("offset".into(), "0".into()), ("limit".into(), "1".into()),
+                ];
+                let td = api(&c, "/bbs/app/link/game/comments", &tp, 300, "GET").await;
+                if let Some(links) = td.pointer("/result/links").and_then(|v| v.as_array()) {
+                    if let Some(l0) = links.first() {
+                        if let Some(tps) = l0.get("topics").and_then(|v| v.as_array()) {
+                            if let Some(t0) = tps.first() {
+                                topic_id = t0.get("topic_id").map(|v| match v { Value::String(s) => s.clone(), o => o.to_string() }).unwrap_or_default();
+                            }
+                        }
+                    }
+                }
+            }
+            /* ② web 写接口正文是富文本 JSON */
+            let rich = serde_json::to_string(&json!([{"checked": false, "text": content, "type": "text"}])).unwrap_or_default();
+            let mut b: Vec<(String, String)> = vec![
+                ("link_tag".into(), "3".into()),
                 ("appid".into(), appid),
                 ("score".into(), g(q, "score", "0")),
-                ("text".into(), text),
-                ("game_impression_post_type".into(), "2".into()),
-                ("link_tag".into(), "3".into()),
+                ("text".into(), rich),
+                ("title".into(), content.chars().take(50).collect()),
+                ("desc".into(), content.chars().take(200).collect()),
+                ("draft".into(), "0".into()),
             ];
+            if !topic_id.is_empty() { b.push(("topic_ids".into(), topic_id)); }
             if g(q, "edit", "") == "1" {
                 b.push(("edit".into(), "1".into()));
                 b.push(("link_id".into(), g(q, "link_id", "")));
             }
-            let c = st.client();
             let d = c.request("/bbs/app/api/link/post", &b, "POST").await;
             crate::client::cache_map().lock().unwrap().clear();
             Some(json!({"ok": d.get("status").and_then(|v| v.as_str()) == Some("ok"), "status": d.get("status"), "msg": ss(d.get("msg")), "result": d.get("result").cloned().unwrap_or(Value::Null)}))

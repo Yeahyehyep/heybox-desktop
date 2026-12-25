@@ -3024,13 +3024,33 @@ def handle_api(c, route, q):
         text = q.get("text", [""])[0]
         if not appid or not text.strip():
             return {"ok": False, "msg": "缺少 appid 或正文"}
+        content = text.strip()
+        # ① web 端发游戏评价必带 topic_ids：从该游戏评价列表第一条的 topics 取
+        topic_id = g("topic_id", "")
+        if not topic_id:
+            try:
+                td = api(c, "/bbs/app/link/game/comments",
+                         {"appid": appid, "offset": "0", "limit": "1"}, 300)
+                tlinks = (td.get("result") or {}).get("links") or []
+                if tlinks:
+                    tps = tlinks[0].get("topics") or []
+                    if tps:
+                        topic_id = str(tps[0].get("topic_id") or "")
+            except Exception:
+                topic_id = ""
+        # ② web 写接口正文是富文本 JSON（PR 实测通过的格式）
+        rich = json.dumps([{"checked": False, "text": content, "type": "text"}], ensure_ascii=False)
         body = {
+            "link_tag": "3",
             "appid": appid,
             "score": g("score", "0") or "0",
-            "text": text,
-            "game_impression_post_type": "2",
-            "link_tag": "3",
+            "text": rich,
+            "title": content[:50],
+            "desc": content[:200],
+            "draft": "0",
         }
+        if topic_id:
+            body["topic_ids"] = topic_id
         if g("edit") == "1":
             body["edit"] = "1"
             body["link_id"] = g("link_id")

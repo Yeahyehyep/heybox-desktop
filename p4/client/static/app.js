@@ -9316,8 +9316,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                   [1,2,3,4,5].map(i2 => '<button type="button" class="on" data-s="' + i2 + '">★</button>').join('') +
                 '</div>' +
                 '<div class="gv-pub-row">' +
-                  '<div class="gv-pub-ph">说说你对这款游戏的看法…（可以写优缺点、游玩时长、推荐给谁）</div>' +
-                  '<span class="gv-pub-btn">发布评价</span>' +
+                  '<textarea class="gv-pub-input" id="gvPubInput" rows="1" placeholder="说说你对这款游戏的看法…（可以写优缺点、游玩时长、推荐给谁）"></textarea>' +
+                  '<span class="gv-pub-btn" id="gvPubSend">发布评价</span>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -10701,22 +10701,56 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       /* 点击发布评价 */
       const pub = inner.querySelector('#gvPublish');
       if (pub){
-        pub.style.cursor = 'pointer';
-        pub.onclick = (ev) => {
-          ev.stopPropagation();
-          toast('发布评价需要在手机 App 里操作');
-        };
-        /* V242 · 五星可点选：点哪颗选到几星 */
+        /* V244 · 发布评价真的能发：输入正文 + 选星 → /api/newpost（web 写接口，RND16 签名已在客户端） */
+        pub.style.cursor = 'default';
+        const ta = inner.querySelector('#gvPubInput');
+        const btn = inner.querySelector('#gvPubSend');
         const sw = inner.querySelector('#gvPubStars');
+        const setStars = n2 => {
+          if (!sw) return;
+          sw.dataset.v = String(n2);
+          sw.querySelectorAll('button').forEach(x => x.classList.toggle('on', Number(x.dataset.s) <= n2));
+        };
         if (sw){
-          const setStars = n2 => {
-            sw.dataset.v = String(n2);
-            sw.querySelectorAll('button').forEach(x => x.classList.toggle('on', Number(x.dataset.s) <= n2));
-          };
           sw.querySelectorAll('button').forEach(x => {
             x.onclick = (ev) => { ev.stopPropagation(); setStars(Number(x.dataset.s)); };
           });
           setStars(5);
+        }
+        const fit = () => {
+          if (!ta) return;
+          ta.style.height = 'auto';
+          ta.style.height = Math.min(120, Math.max(20, ta.scrollHeight)) + 'px';
+        };
+        if (ta){
+          ta.addEventListener('input', fit);
+          ta.addEventListener('click', e => e.stopPropagation());
+        }
+        pub.onclick = (ev) => { ev.stopPropagation(); if (ta) ta.focus(); };
+        if (btn && ta){
+          btn.onclick = async (ev) => {
+            ev.stopPropagation();
+            const text = (ta.value || '').trim();
+            if (!text){ toast('写点内容吧'); ta.focus(); return; }
+            if (btn.dataset.busy) return;
+            btn.dataset.busy = '1'; btn.textContent = '发布中…';
+            try {
+              const r = await get('/api/newpost?appid=' + aid + '&score=' + Number(sw ? sw.dataset.v : 5) + '&text=' + encodeURIComponent(text));
+              if (r && r.ok){
+                toast('已发布');
+                ta.value = ''; fit(); setStars(5);
+                await resetLoad();
+              } else {
+                const msg = (r && r.msg) || '发布失败';
+                toast(msg);
+                /* 登录态失效：直接弹扫码登录 */
+                if (r && (r.status === 'relogin' || /重新登录|需要登录|未登录/.test(msg))){
+                  try { if (typeof openLogin === 'function') openLogin(); } catch (e){}
+                }
+              }
+            } catch (e){ toast('发布失败'); }
+            delete btn.dataset.busy; btn.textContent = '发布评价';
+          };
         }
       }
     })();
