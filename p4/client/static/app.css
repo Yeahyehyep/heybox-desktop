@@ -47443,3 +47443,53 @@ html.v2 .content-head.searching #feedSub{ display: none !important; }
 html.v2 .content-head.searching #headTabs{
   position: static !important; right: auto !important; top: auto !important; left: auto !important;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V269 · 搜索页：去掉返回键外框、对齐标题、类型筛选行、spinner 加载、游戏/话题结果行
+   ═══════════════════════════════════════════════════════════════ */
+/* 返回键外层 #headTabs 的方形边框/白底/阴影去掉，并与标题行垂直居中 */
+html.v2 .content-head.searching #headTabs{
+  border: 0 !important; background: transparent !important; box-shadow: none !important;
+  width: auto !important; height: auto !important; padding: 0 !important; margin: 0 !important;
+  align-self: center !important;
+}
+html.v2 .content-head.searching #headTabs #backHero,
+html.v2 .content-head.searching #headTabs .back-hero{
+  width: 30px !important; height: 30px !important; align-self: center !important;
+}
+html.v2 .content-head.searching{ align-items: center !important; }
+
+/* 筛选栏里的小 spinner */
+.sf-spin{
+  display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid #cfe1fa; border-top-color: #1465e0;
+  animation: sfRot .7s linear infinite; margin-left: 6px; vertical-align: middle;
+}
+@keyframes sfRot{ to{ transform: rotate(360deg); } }
+
+/* 列表只做不透明淡入（不位移，避免闪一下） */
+@keyframes hbFade{ from{ opacity: 0 } to{ opacity: 1 } }
+.hb-fade{ animation: hbFade .18s ease both; }
+
+/* 游戏 / 话题 搜索结果行 */
+.sg-list{ display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.sg-row{
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  background: var(--surface-2, #fff); border: 1px solid #eef1f6; border-radius: 14px;
+  cursor: pointer; transition: background .14s, border-color .14s;
+}
+.sg-row:hover{ background: #f7faff; border-color: #cfe0f7; }
+.sg-pic{ width: 96px; height: 54px; border-radius: 8px; object-fit: cover; flex: none; background: #e9edf4; display: block; }
+.sg-pic.round{ width: 46px; height: 46px; border-radius: 50%; }
+.sg-meta{ min-width: 0; flex: 1; }
+.sg-name{ font-size: 12.5px; font-weight: 700; color: var(--text, #1c1c1e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.sg-score{ font-size: 10px; color: #e6902f; font-weight: 700; flex: none; }
+.sg-sub{ font-size: 10.5px; color: #9aa3b2; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce){ .sf-spin{ animation: none !important; } .hb-fade{ animation: none !important; } }
+
+
+/* V269b · #headTabs 旧样式带 translateY(-15px)，会把返回键顶到标题上方 → 复位（复位后与标题居中对齐） */
+html.v2 .content-head.searching #headTabs{
+  transform: none !important;
+}

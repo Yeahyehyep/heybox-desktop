@@ -6097,7 +6097,14 @@ function searchSkeletonHTML(){
   const sk = '<div class="sf-skel-card"><span class="sf-sk l1"></span><span class="sf-sk l2"></span><span class="sf-sk pic"></span><span class="sf-sk l3"></span></div>';
   return '<div class="sf-skel-list">' + sk + sk + '</div>';
 }
-function searchFilterBar(d){
+const S_TYPES = [
+  { k: 'link',  t: '全部' },
+  { k: 'link',  t: '帖子' },
+  { k: 'user',  t: '用户' },
+  { k: 'game',  t: '游戏' },
+  { k: 'topic', t: '话题' },
+];
+function searchFilterBar(d, type){
   let groups = arr(d && d.filter_list);
   if (!groups.length) groups = S_FILTER_FALLBACK;
   const sortGrp = groups.find(g => g.key === 'sort_filter') || S_FILTER_FALLBACK[0];
@@ -6106,25 +6113,49 @@ function searchFilterBar(d){
   const times = arr(timeGrp.filters);
   const curSort = sSort || 'default';
   const curTime = sTime || '';
-  return '<div class="sf-bar">' +
-      '<div class="sf-row"><span class="sf-label">排序</span>' + sorts.map(o =>
-        '<button type="button" class="sf-chip' + (String(o.key) === String(curSort) ? ' on' : '') +
-        '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') + '</div>' +
-      '<div class="sf-row"><span class="sf-label">时间</span>' + times.map(o =>
-        '<button type="button" class="sf-chip' + (String(o.key) === String(curTime) ? ' on' : '') +
-        '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') + '</div>' +
-    '</div>';
+  const curType = type || sType || 'link';
+  const curLabel = (curType === 'link') ? (window.__sTypeChip || '全部')
+    : ((S_TYPES.find(o => o.k === curType) || {}).t || '');
+  let h = '<div class="sf-bar">';
+  h += '<div class="sf-row"><span class="sf-label">类型</span>' + S_TYPES.map(o => {
+    const on = (o.k === curType) && (o.t === curLabel);
+    return '<button type="button" class="sf-chip' + (on ? ' on' : '') + '" data-type="' + o.k + '" data-t="' + o.t + '">' + o.t + '</button>';
+  }).join('') + '</div>';
+  if (curType === 'link'){
+    h += '<div class="sf-row"><span class="sf-label">排序</span>' + sorts.map(o =>
+      '<button type="button" class="sf-chip' + (String(o.key) === String(curSort) ? ' on' : '') +
+      '" data-sort="' + esc(o.key) + '">' + esc(o.desc || o.key) + '</button>').join('') + '</div>';
+    h += '<div class="sf-row"><span class="sf-label">时间</span>' + times.map(o =>
+      '<button type="button" class="sf-chip' + (String(o.key) === String(curTime) ? ' on' : '') +
+      '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') + '</div>';
+  }
+  h += '</div>';
+  return h;
 }
 
 function bindSearchFilters(stage, type){
   const bar = stage.querySelector('.sf-bar');
   if (!bar) return;
+  bar.querySelectorAll('[data-type]').forEach(b => {
+    b.onclick = () => {
+      const t = b.dataset.type || 'link';
+      const lab = b.dataset.t || '';
+      const curType = type || sType || 'link';
+      const curLab = (curType === 'link') ? (window.__sTypeChip || '全部') : '';
+      if (t === curType && (t !== 'link' || lab === curLab)) return;
+      window.__sTypeChip = (t === 'link') ? lab : '';
+      sType = t;
+      sSort = ''; sTime = ''; sOff = 0;
+      renderSearchPage(t, stage);
+    };
+  });
   bar.querySelectorAll('[data-sort]').forEach(b => {
     b.onclick = () => {
       if (sSort === b.dataset.sort) return;
       sSort = b.dataset.sort;
       sOff = 0;
-      renderSearchPage(type, stage);
+      bar.querySelectorAll('[data-sort]').forEach(x => x.classList.toggle('on', x === b));
+      refreshSearchResults(stage, type || 'link');
     };
   });
   bar.querySelectorAll('[data-time]').forEach(b => {
@@ -6132,7 +6163,8 @@ function bindSearchFilters(stage, type){
       if (sTime === b.dataset.time) return;
       sTime = b.dataset.time;
       sOff = 0;
-      renderSearchPage(type, stage);
+      bar.querySelectorAll('[data-time]').forEach(x => x.classList.toggle('on', x === b));
+      refreshSearchResults(stage, type || 'link');
     };
   });
 }
@@ -6155,9 +6187,6 @@ async function renderSearchPage(type, box){
         '<div class="s-hero-form">' +
           '<input id="heroSearch" placeholder="搜索游戏、帖子、用户…" autocomplete="off">' +
           '<button id="heroGo">搜索</button>' +
-        '</div>' +
-        '<div class="s-type-chips" id="heroTypes">' +
-          '<span class="on" data-type="link">全部</span><span data-type="link">帖子</span><span data-type="game">游戏</span><span data-type="user">用户</span><span data-type="topic">话题</span><span data-type="wiki">Wiki</span>' +
         '</div>' +
         '<div class="s-card">' +
           '<div class="s-card-h"><b>黑盒热议</b></div>' +
@@ -6376,7 +6405,7 @@ async function renderSearchPage(type, box){
     })();
     return;
   }
-  /* V268 · 搜索头部：返回键排在标题左边（.content-head.searching 用 CSS order:-1），长词省略号 + tooltip */
+  /* V269 · 搜索头部：返回键排在标题左边、长词省略号 + tooltip */
   $('#feedTitle').textContent = '搜索「' + sQ + '」';
   $('#feedTitle').title = sQ;
   const headEl = document.querySelector('.content-head');
@@ -6392,66 +6421,24 @@ async function renderSearchPage(type, box){
   const sameQ = (window.__sLastSQ === sQ && window.__sLastType === type);
   window.__sLastSQ = sQ; window.__sLastType = type;
 
-  /* 首次搜索 / 换关键词：骨架卡占位；同词切排序时间：旧结果压暗保留，避免闪屏 */
-  if (!cached) {
-    if (sameQ) {
-      const pl = stage.querySelector('.post-list');
-      if (pl) pl.classList.add('s-dim');
-    } else {
-      stage.innerHTML = searchSkeletonHTML();
-    }
-  }
+  /* 首次搜索 / 换关键词 / 换类型：骨架卡占位 */
+  if (!cached && !sameQ) stage.innerHTML = searchSkeletonHTML();
   try{
     let d = cached;
     if (!d){
-      d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
-        (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
-        (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
+      if (type === 'topic'){
+        d = await get('/api/topicsearch?q=' + encodeURIComponent(sQ));
+      } else {
+        d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
+          (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
+          (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
+      }
       try { __sCache.set(key, d); } catch(e2){}
     }
-    const items = arr(d.items);
-
-    if (type === 'user'){
-      const users = items.filter(i => i.type === 'user' && i.info).map(i => i.info);
-      $('#feedSub').textContent = users.length ? users.length + ' 位用户' : '';
-      if (!users.length){ stage.innerHTML = '<div class="empty">没有找到用户</div>'; bindSearchBack(stage, type); return; }
-      stage.innerHTML = '<div class="usr-list">' + users.map(u => {
-        const uid = u.userid || u.id || '';
-        const lv = (u.level_info && u.level_info.level) || u.level || 0;
-        const sig = u.signature || u.desc || '';
-        return '<div class="usr-row" data-uid="' + esc(String(uid)) + '">' +
-          (u.avatar ? '<img class="av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
-                    : '<span class="av"></span>') +
-          '<span class="meta">' +
-            '<span class="nm">' + esc(u.username || u.name || '') +
-              (lv ? (levelBadge(lv) || '') : '') + '</span>' +
-            '<span class="sub">' + esc(sig.slice(0, 40)) + '</span>' +
-          '</span>' +
-        '</div>';
-      }).join('') + '</div>';
-      stage.querySelectorAll('.usr-row').forEach(r => {
-        const uid = r.dataset.uid;
-        if (uid) r.onclick = () => openUser(uid);
-      });
-      replayAnim(stage, 'hb-in');
-      bindSearchBack(stage, type);
-      return;
-    }
-
-    const links = items.filter(i => i.type === 'link' && i.info && i.info.linkid).map(i => i.info);
-    if (!links.length){
-      stage.innerHTML = searchFilterBar(d) + '<div class="empty">没有找到内容</div>';
-      bindSearchFilters(stage, type);
-      bindSearchBack(stage, type);
-      return;
-    }
-    stage.innerHTML = searchFilterBar(d) +
-      '<div class="post-list">' + links.map((x, i) => card(x, i)).join('') + '</div>';
+    stage.innerHTML = searchFilterBar(d, type) + searchItemsHTML(type, d);
     replayAnim(stage, 'hb-in');
     bindSearchFilters(stage, type);
-    /* 搜索结果里的卡片也要挂收藏数懒加载和视频绑定，否则星标后面永远是空的 */
-    watchFavour();
-    bindVideos(stage);
+    bindSearchResults(stage, type);
     bindSearchBack(stage, type);
   }catch(e){
     stage.innerHTML = '<div class="notice">搜索失败：' + esc(e.message) + '</div>';
@@ -6459,7 +6446,116 @@ async function renderSearchPage(type, box){
   }
 }
 
-/* V268 · 搜索返回键（现在排在标题左边） */
+/* V269 · 搜索结果列表 HTML（按类型：帖子 / 用户 / 游戏 / 话题） */
+function searchItemsHTML(type, d){
+  const items = arr(d && d.items);
+
+  if (type === 'user'){
+    const users = items.filter(i => i.type === 'user' && i.info).map(i => i.info);
+    if (!users.length) return '<div class="empty">没有找到用户</div>';
+    return '<div class="usr-list">' + users.map(u => {
+      const uid = u.userid || u.id || '';
+      const lv = (u.level_info && u.level_info.level) || u.level || 0;
+      const sig = u.signature || u.desc || '';
+      return '<div class="usr-row" data-uid="' + esc(String(uid)) + '">' +
+        (u.avatar ? '<img class="av" src="' + imgU(u.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">'
+                  : '<span class="av"></span>') +
+        '<span class="meta">' +
+          '<span class="nm">' + esc(u.username || u.name || '') +
+            (lv ? (levelBadge(lv) || '') : '') + '</span>' +
+          '<span class="sub">' + esc(sig.slice(0, 40)) + '</span>' +
+        '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  if (type === 'game'){
+    const games = items.filter(i => i.type === 'game' && i.info).map(i => i.info);
+    if (!games.length) return '<div class="empty">没有找到游戏</div>';
+    return '<div class="sg-list">' + games.map(g => {
+      const gid = g.steam_appid || g.appid || '';
+      return '<div class="sg-row" data-appid="' + esc(String(gid)) + '" data-name="' + esc(g.name || '') + '">' +
+        (g.image ? '<img class="sg-pic" loading="lazy" alt="" src="' + imgU(g.image) + '">' : '<span class="sg-pic"></span>') +
+        '<div class="sg-meta"><div class="sg-name">' + esc(g.name || '') +
+          (g.score ? '<span class="sg-score">' + esc(String(g.score)) + '</span>' : '') +
+        '</div><div class="sg-sub">' + esc(arr(g.genres).slice(0, 3).join(' / ') || '') + '</div></div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  if (type === 'topic'){
+    const topics = arr(d && d.topics);
+    if (!topics.length) return '<div class="empty">没有找到话题</div>';
+    return '<div class="sg-list">' + topics.map(t => {
+      return '<div class="sg-row" data-tid="' + esc(String(t.topic_id || '')) + '" data-tname="' + esc(t.name || '') + '">' +
+        (t.pic_url ? '<img class="sg-pic round" loading="lazy" alt="" src="' + imgU(t.pic_url) + '">' : '<span class="sg-pic round"></span>') +
+        '<div class="sg-meta"><div class="sg-name">' + esc(t.name || '') + '</div>' +
+          '<div class="sg-sub">' + esc(t.show_desc || '') + '</div></div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  const links = items.filter(i => i.type === 'link' && i.info && i.info.linkid).map(i => i.info);
+  if (!links.length) return '<div class="empty">没有找到内容</div>';
+  return '<div class="post-list">' + links.map((x, i) => card(x, i)).join('') + '</div>';
+}
+
+/* V269 · 绑定结果交互 */
+function bindSearchResults(stage, type){
+  if (type === 'user'){
+    stage.querySelectorAll('.usr-row').forEach(r => {
+      const uid = r.dataset.uid;
+      if (uid) r.onclick = () => openUser(uid);
+    });
+    return;
+  }
+  if (type === 'game'){
+    stage.querySelectorAll('.sg-row[data-appid]').forEach(r => {
+      r.onclick = () => openGame(r.dataset.appid, r.dataset.name || '', '', false);
+    });
+    return;
+  }
+  if (type === 'topic'){
+    stage.querySelectorAll('.sg-row[data-tid]').forEach(r => {
+      r.onclick = () => { if (r.dataset.tid) openCommunity(r.dataset.tid, r.dataset.tname || ''); };
+    });
+    return;
+  }
+  try { watchFavour(); } catch(e){}
+  try { bindVideos(stage); } catch(e){}
+}
+
+/* V269 · 点排序 / 时间：只在原列表位置刷新，带小 spinner，不整页重画（避免闪/卡） */
+async function refreshSearchResults(stage, type){
+  const bar = stage.querySelector('.sf-bar');
+  const key = sCacheKey(sQ, type);
+  let d = __sCache.get(key);
+  if (!d){
+    setSearchBusy(bar, true);
+    try{
+      d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
+        (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
+        (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
+      try { __sCache.set(key, d); } catch(e2){}
+    }catch(e){ setSearchBusy(bar, false); return; }
+    setSearchBusy(bar, false);
+  }
+  const html = searchItemsHTML(type, d);
+  const old = stage.querySelector('.post-list, .usr-list, .sg-list, .empty');
+  if (old) old.outerHTML = html; else stage.insertAdjacentHTML('beforeend', html);
+  const nw = stage.querySelector('.post-list, .usr-list, .sg-list');
+  if (nw) replayAnim(nw, 'hb-fade');
+  bindSearchResults(stage, type);
+}
+function setSearchBusy(bar, on){
+  if (!bar) return;
+  let sp = bar.querySelector('.sf-spin');
+  if (on){
+    if (!sp){ sp = document.createElement('span'); sp.className = 'sf-spin'; bar.appendChild(sp); }
+  } else if (sp){ sp.remove(); }
+}
+
+/* V269 · 搜索返回键 */
 function bindSearchBack(stage, type){
   const ht = document.querySelector('#headTabs');
   if (!ht) return;
@@ -6478,6 +6574,7 @@ function bindSearchBack(stage, type){
       setTimeout(() => {
         sQ = '';
         window.__sLastSQ = null;
+        window.__sTypeChip = '';
         const h = document.querySelector('.content-head');
         if (h) h.classList.remove('searching');
         renderSearchPage(type, stage);
