@@ -10339,6 +10339,26 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '</div>' +
           '</div>';
         }).join('') : '<div class="empty" style="padding:20px 0">还没有玩家评价</div>';
+        /* V250 · 评价区自己的删除确认框（cmConfirm 的样式只挂在 #postPanel 里，游戏页里会“看不见”）
+           → 用独立样式的确认框，挂 body、fixed 定位 */
+        const gvConfirm = (msg) => new Promise(resolve => {
+          const wrap = document.createElement('div');
+          wrap.className = 'gv-confirm-mask';
+          wrap.innerHTML = '<div class="gv-confirm" role="dialog" aria-modal="true">' +
+            '<div class="gv-confirm-t">删除评价</div>' +
+            '<div class="gv-confirm-m">' + esc(msg || '确定要删除这条评价吗？') + '</div>' +
+            '<div class="gv-confirm-btns"><button type="button" class="gv-confirm-cancel">取消</button>' +
+            '<button type="button" class="gv-confirm-ok">删除</button></div></div>';
+          document.body.appendChild(wrap);
+          const done = (v) => { try { wrap.remove(); } catch (e){} resolve(v); };
+          wrap.querySelector('.gv-confirm-cancel').onclick = (e) => { e.preventDefault(); e.stopPropagation(); done(false); };
+          wrap.querySelector('.gv-confirm-ok').onclick = (e) => { e.preventDefault(); e.stopPropagation(); done(true); };
+          wrap.addEventListener('click', (e) => { if (e.target === wrap) done(false); });
+          document.addEventListener('keydown', function onKey(ev){
+            if (ev.key === 'Escape'){ try { document.removeEventListener('keydown', onKey); } catch(e){} done(false); }
+          }, { once: true });
+          requestAnimationFrame(() => { try { wrap.classList.add('show'); } catch (e){} });
+        });
         /* V245 · 有用/没用：/api/gamecommentup（support_type 1/2/0）；讨论 → 打开详情；欢乐 接口未确认 */
         box.querySelectorAll('.gv-act').forEach(a => {
           a.onclick = async (ev) => {
@@ -10349,11 +10369,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             const pop = () => { a.classList.remove('gv-pop'); void a.offsetWidth; a.classList.add('gv-pop'); };
             if (act === 'del'){
               /* V248 · 删除自己的评价：/api/delpost + 本地立刻移除（不等刷新、不等上游） */
-              let okDel = true;
-              try {
-                if (window.cmConfirm) okDel = await window.cmConfirm('删除后不可恢复，确定要删除这条评价吗？');
-                else if (!window.confirm('确定要删除这条评价吗？')) okDel = false;
-              } catch (e){ okDel = false; }
+              let okDel = false;
+              try { okDel = await gvConfirm('删除后不可恢复，确定要删除这条评价吗？'); } catch (e){ okDel = false; }
               if (!okDel) return;
               pop();
               try {
