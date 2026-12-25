@@ -5924,6 +5924,15 @@ function fillSearchTopicIcons(root){
     });
   }).catch(()=>{});
 }
+/* V267 · 页面/列表过渡动画重放 */
+function replayAnim(el, cls){
+  if (!el) return;
+  try{
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }catch(e){}
+}
 function hotRankStyleAttr(it, i){
   const c = (it && it.index_color) || {};
   if (c.start_color && c.end_color && c.start_color !== c.end_color){
@@ -6161,6 +6170,7 @@ async function renderSearchPage(type, box){
           '<div id="heroDaily" class="s-hot-grid"></div>' +
         '</div>' +
       '</div>';
+    replayAnim(stage, 'hb-in');
     /* 搜索历史（和搜索面板共用 localStorage 的 xhh.search） */
     (() => {
       const box = stage.querySelector('#heroHist');
@@ -6329,7 +6339,7 @@ async function renderSearchPage(type, box){
           if (!links.length){ host.innerHTML = '<div class="s-hero-empty" style="padding:12px 0">这一天没有热点</div>'; return; }
           host.innerHTML = links.map((it, i) => {
             const tp = String(it.topic_name || '').trim();
-            return '<div class="s-hero-item s-daily-item" data-lid="' + esc(String(it.linkid || '')) + '">' +
+            return '<div class="s-hero-item s-daily-item" style="--i:' + i + '" data-lid="' + esc(String(it.linkid || '')) + '">' +
               '<span class="n' + (i < 3 ? ' t' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
               '<span class="t">' + esc(String(it.title || '')) + '</span>' +
               (tp ? '<span class="s-topic-pill" data-tname="' + esc(tp) + '" title="进入「' + esc(tp) + '」分区"><img class="ti" alt=""><span class="tn">' + esc(tp) + '</span></span>' : '') +
@@ -6353,6 +6363,7 @@ async function renderSearchPage(type, box){
               }catch(e){}
             };
           });
+          host.classList.remove('hb-list-in'); void host.offsetWidth; host.classList.add('hb-list-in');
           try { fillSearchTopicIcons(host); } catch (e){}
         }catch(e){ host.innerHTML = '<div class="s-hero-empty">每日热点加载失败</div>'; }
       };
@@ -6395,6 +6406,7 @@ async function renderSearchPage(type, box){
         const uid = r.dataset.uid;
         if (uid) r.onclick = () => openUser(uid);
       });
+      replayAnim(stage, 'hb-in');
       return;
     }
 
@@ -6402,6 +6414,7 @@ async function renderSearchPage(type, box){
     if (!links.length){ stage.innerHTML = '<div class="empty">没有找到内容</div>'; return; }
     stage.innerHTML = searchFilterBar(d) +
       '<div class="post-list">' + links.map((x, i) => card(x, i)).join('') + '</div>';
+    replayAnim(stage, 'hb-in');
     bindSearchFilters(stage, type);
     /* 搜索结果里的卡片也要挂收藏数懒加载和视频绑定，否则星标后面永远是空的 */
     watchFavour();

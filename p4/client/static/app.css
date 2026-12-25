@@ -47379,3 +47379,20 @@ html.v2 .s-hot-grid .s-daily-item .n.t3{ background: #fbd05a !important; color: 
 .s-issue-menu::-webkit-scrollbar-thumb{ background: rgba(20,40,80,.18); border-radius: 3px; }
 .s-issue-menu::-webkit-scrollbar-horizontal{ display: none; height: 0; }
 .s-issue-it{ box-sizing: border-box; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V267 · 过渡动画：搜索结果页淡入上移；每日热点切日期逐条滑入
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes hbFadeUp{
+  from{ opacity: 0; transform: translateY(7px); }
+  to{ opacity: 1; transform: none; }
+}
+.hb-in{ animation: hbFadeUp .26s cubic-bezier(.22,.8,.36,1) both; }
+.hb-list-in > .s-hero-item{
+  animation: hbFadeUp .22s cubic-bezier(.22,.8,.36,1) both;
+  animation-delay: calc(var(--i, 0) * 14ms);
+}
+@media (prefers-reduced-motion: reduce){
+  .hb-in, .hb-list-in > .s-hero-item{ animation: none !important; }
+}
