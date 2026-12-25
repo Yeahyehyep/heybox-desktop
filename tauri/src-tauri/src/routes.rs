@@ -278,12 +278,20 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
 
     match route {
         "/api/status" => {
+            /* V252 · 带昵称（乐观置顶的评价卡上要显示自己的昵称） */
+            let mut nick = String::new();
+            if st.logged_in() {
+                let c = st.client();
+                let p: Vec<(String, String)> = vec![];
+                let d = api(&c, "/account/restore_login", &p, 600, "GET").await;
+                nick = d.pointer("/result/account_detail/username").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            }
             return json!({
                 "ok": true,
                 "logged_in": st.logged_in(),
                 "pc_logged_in": !st.pc_cookie().is_empty(),
                 "heybox_id": st.heybox_id(),
-                "nickname": "",
+                "nickname": nick,
             });
         }
         "/api/theme" => {

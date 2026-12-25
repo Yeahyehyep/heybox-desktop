@@ -461,7 +461,25 @@ pub fn run() {
     if std::env::var("XHH_SELFTEST").unwrap_or_default().is_empty() { start_video_server(); }
 
     let selftest = std::env::var("XHH_SELFTEST").unwrap_or_default();
-    if selftest == "1" || selftest == "2" || selftest == "3" || selftest == "4" || selftest == "5" || selftest == "6" {
+    if selftest == "1" || selftest == "2" || selftest == "3" || selftest == "4" || selftest == "5" || selftest == "6" || selftest == "7" {
+        if selftest == "7" {
+            let st = CORE.get().unwrap();
+            let run = |route: &str, q: Vec<(&str, &str)>| {
+                let mut m = HashMap::new();
+                for (k, v) in q { m.insert(k.to_string(), v.to_string()); }
+                tauri::async_runtime::block_on(async { routes::handle(st, route, &m, &HashMap::new()).await })
+            };
+            let mr = run("/api/myreview", vec![("appid", "730")]);
+            println!("MYREVIEW => {}", serde_json::to_string(&mr).unwrap_or_default());
+            let gc = run("/api/gamecomments", vec![("appid", "730"), ("sort_type", "1"), ("limit", "30"), ("offset", "0")]);
+            let list = gc.get("list").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let n = list.len();
+            let mine: Vec<String> = list.iter().filter(|x| x.to_string().contains("54029521")).map(|x| x.get("linkid").map(|v| v.to_string()).unwrap_or_default()).collect();
+            println!("GAMECOMMENTS n={} mine={:?}", n, mine);
+            let st2 = serde_json::to_string(&run("/api/status", vec![])).unwrap_or_default();
+            println!("STATUS => {}", st2.chars().take(300).collect::<String>());
+            return;
+        }
         if selftest == "6" {
             let st = CORE.get().unwrap();
             let run = |route: &str, q: Vec<(&str, &str)>| {
