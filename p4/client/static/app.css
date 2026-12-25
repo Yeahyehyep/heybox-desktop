@@ -47226,3 +47226,25 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 }
 #gdReview .gv-item + .gv-item{ margin-top: 12px !important; }
 #gdReview #gvList > .gv-sentinel{ margin-top: 12px; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V255 · 关注页顶部「我关注的人」：头像改小 + 换行显示全部（不再横向滚出屏幕）
+   ═══════════════════════════════════════════════════════════════ */
+#followBarWrap{
+  height: auto !important; min-height: 0 !important; max-height: none !important;
+  flex-wrap: wrap !important; overflow: visible !important;
+}
+#followBar{
+  flex-wrap: wrap !important; overflow: visible !important;
+  height: auto !important; max-height: none !important; row-gap: 6px !important; column-gap: 6px !important;
+}
+#followBar .chorus-item{
+  height: 32px !important; min-height: 32px !important; flex: 0 0 auto !important;
+  padding: 0 12px 0 3px !important; border-radius: 999px !important; gap: 5px !important;
+}
+#followBar .chorus-item .ring{
+  width: 26px !important; height: 26px !important; flex: none !important;
+}
+#followBar .chorus-item .nm{ font-size: 10.5px !important; max-width: 96px !important; }
+#followBar .chorus-item .ring img{ width: 100% !important; height: 100% !important; }
