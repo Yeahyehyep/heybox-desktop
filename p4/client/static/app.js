@@ -333,7 +333,7 @@ function hydrateGameCards(root){
           '<div class="pgc-name">' + esc(g.name || '') + '</div>' +
           (desc ? '<div class="pgc-desc">' + esc(desc) + '</div>' : '') +
           '<div class="pgc-row">' +
-            (sc ? '<span class="pgc-score">评分 ' + esc(sc) + '</span>' : '') +
+            (sc ? '<span class="pgc-score">' + esc(sc) + '</span>' : '') +
             (price ? '<span class="pgc-price">' + price + '</span>' : '') +
           '</div>' +
         '</div>' +
@@ -2835,6 +2835,7 @@ async function openPost(id, fromEl, opts){
        判断依据：正文里有没有内嵌图 + 纯文本长度。 */
     const bodyHtml = richText(L.text, L) || '<p>' + esc(L.description||'（无正文）') + '</p>';
     const gallery = [];
+    const galleryLive = [];   /* V281 · 与 gallery 同下标：该图对应的实况 live_url（没有为空串） */
     const inlineImgs = (bodyHtml.match(/<img([^>]*)>/gi) || []).filter(m => !/cb-emoji/i.test(m));
     const plainLen = bodyHtml.replace(/<[^>]+>/g, '').replace(/\s/g, '').length;
     /* 优先用接口给的 is_article（最准），拿不到再用「有内嵌图 + 够长」兜底。
@@ -2849,19 +2850,30 @@ async function openPost(id, fromEl, opts){
       /* 文章：图片原样留在正文里，gallery 只做查看器的图集索引 */
       inlineImgs.forEach(m => {
         const src = (m.match(/src=["']([^"']+)["']/i) || [])[1];
-        if (src) gallery.push(src);
+        if (src){ gallery.push(src); galleryLive.push(''); }
       });
     } else {
-      /* 动态：把正文里的图抽出来，正文只留文字 */
-      textOnly = bodyHtml.replace(/<img([^>]*)>/gi, function(m, attrs){
-        if (/cb-emoji|data-live-keep/.test(attrs)) return m;
-        const src = (attrs.match(/src=["']([^"']+)["']/i) || [])[1];
-        if (src) gallery.push(src);
-        return '';
-      });
+      /* V281 · 动态：正文里的图全部抽进同一个图集（实况 + 静态不再分开），实况地址按同下标记进 galleryLive */
+      try {
+        const gbox = document.createElement('div');
+        gbox.innerHTML = textOnly;
+        gbox.querySelectorAll('.live-wrap').forEach(w => {
+          const im = w.querySelector('img');
+          const src = im ? (im.getAttribute('data-src') || im.getAttribute('src') || '') : '';
+          if (src){ gallery.push(src); galleryLive.push(w.dataset.live || ''); }
+          w.remove();
+        });
+        gbox.querySelectorAll('img').forEach(im => {
+          if (im.classList.contains('cb-emoji')) return;
+          const src = im.getAttribute('data-src') || im.getAttribute('src') || '';
+          if (src){ gallery.push(src); galleryLive.push(''); }
+          im.remove();
+        });
+        textOnly = gbox.innerHTML;
+      } catch(e){}
       /* 正文没图就用帖子自带的配图 */
       if (!gallery.length){
-        arr(L.imgs && L.imgs.length ? L.imgs : L.thumbs).forEach(u => gallery.push(u));
+        arr(L.imgs && L.imgs.length ? L.imgs : L.thumbs).forEach(u => { gallery.push(u); galleryLive.push(''); });
       }
     }
     const topics = arr(L.topics).slice(0, 5);
@@ -2876,10 +2888,15 @@ async function openPost(id, fromEl, opts){
     /* richText 出来的 img src 可能已经是 /img?url=… 代理地址，别再包一层 */
     const toSrc = u => /\/img\?url=/.test(u) ? u : imgU(u);
 
+    const LIVE_BADGE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg>';
+    const LIVE_SND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 6v12l-4.8-3.5H4z" fill="currentColor"/><path class="w1" d="M15 9.2a4 4 0 010 5.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="w2" d="M17.4 7a7.2 7.2 0 010 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="mute" d="M15.6 9.4l4.6 5.2m0-5.2l-4.6 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
     const mediaHtml = gallery.length
       ? '<div class="pg-img">' +
           '<div class="pg-blur" id="pgBlur" style="background-image:url(' + toSrc(gallery[0]) + ')"></div>' +
           '<img id="pgImg" src="' + toSrc(gallery[0]) + '" alt="">' +
+          '<video id="pgVid" class="pg-vid" muted playsinline preload="none" hidden></video>' +
+          '<span id="pgLiveBadge" class="live-badge pg-live-badge" hidden title="实况照片" aria-label="实况照片">' + LIVE_BADGE_SVG + '</span>' +
+          '<span id="pgLiveSnd" class="live-snd pg-live-snd" hidden title="关闭声音">' + LIVE_SND_SVG + '</span>' +
         (gallery.length > 1
           ? '<button class="pg-nav prev" data-step="-1">‹</button>' +
             '<button class="pg-nav next" data-step="1">›</button>' +
@@ -3148,6 +3165,60 @@ async function openPost(id, fromEl, opts){
       const only = toSrc(gallery[0]);
       one.onclick = () => openViewer(only, [only]);
     }
+    /* V281 · 图集里的实况照片：当前图是实况时自动播一遍（同 url 只自动一次）；点徽标重播；声音按钮切换 */
+    (function(){
+      const box = inner.querySelector('.post-media');
+      if (!box) return;
+      const v = inner.querySelector('#pgVid');
+      const badge = inner.querySelector('#pgLiveBadge');
+      const snd = inner.querySelector('#pgLiveSnd');
+      if (!v || !badge || !snd) return;
+      if (!window.__livePlayed) window.__livePlayed = new Set();
+      let playing = false;
+      const curIdx = () => {
+        const cnt = box.querySelector('.pg-count');
+        if (cnt){ const m = /\d+/.exec(cnt.textContent || ''); if (m) return Math.max(0, Number(m[0]) - 1); }
+        return 0;
+      };
+      const syncSnd = () => { snd.classList.toggle('off', !!v.muted); snd.setAttribute('title', v.muted ? '打开声音' : '关闭声音'); };
+      const stop = () => { try { v.pause(); } catch(e){}; v.hidden = true; playing = false; snd.hidden = true; box.classList.remove('pg-live-playing'); };
+      const play = () => {
+        const idx = curIdx(); const url = galleryLive[idx] || '';
+        if (!url) return;
+        const src = (window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(url);
+        if (v.getAttribute('src') !== src) v.setAttribute('src', src);
+        try { v.currentTime = 0; } catch(e){}
+        v.muted = false;
+        const p = v.play();
+        if (p && p.catch) p.catch(() => { if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} } });
+        v.hidden = false; playing = true; snd.hidden = false; box.classList.add('pg-live-playing');
+        syncSnd();
+      };
+      const refresh = () => {
+        const idx = curIdx(); const url = galleryLive[idx] || '';
+        badge.hidden = !url;
+        if (playing) stop();
+        if (!url){ snd.hidden = true; return; }
+        snd.hidden = true;
+        if (!window.__livePlayed.has(url)){
+          window.__livePlayed.add(url);
+          play();
+        }
+      };
+      v.addEventListener('ended', stop);
+      v.addEventListener('error', stop);
+      badge.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); play(); });
+      snd.addEventListener('click', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        if (!playing){ play(); return; }
+        v.muted = !v.muted; syncSnd();
+        if (!v.muted){ try { const p = v.play(); if (p && p.catch) p.catch(()=>{}); } catch(e){} }
+      });
+      box.querySelectorAll('.pg-nav').forEach(b => { const old = b.onclick; b.onclick = () => { if (old) old(); setTimeout(refresh, 0); }; });
+      box.querySelectorAll('.pg-dots i').forEach(d => { const old = d.onclick; d.onclick = () => { if (old) old(); setTimeout(refresh, 0); }; });
+      refresh();
+    })();
+
     /* 删帖：第一次点变「确认删除」，3 秒内再点才真删 */
     const delBtn = inner.querySelector('.btn-del');
     if (delBtn) delBtn.onclick = async () => {

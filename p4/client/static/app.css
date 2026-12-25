@@ -47772,3 +47772,34 @@ html.v2 .content-head.searching #headTabs{
   font-size: 9.5px !important; font-weight: 700; border-radius: 4px; padding: 1px 5px; margin-left: 2px;
 }
 .pc-gamecard .pgc-go{ display: none !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V281 · 实况徽标/声音可点；图集支持实况；游戏卡 GG-B 细节调整；评分白字带框
+   ═══════════════════════════════════════════════════════════════ */
+/* 徽标之前被 pointer-events:none 挡了 → 现在可点（点击重播）；声音按钮常显 */
+.live-wrap .live-badge{ pointer-events: auto !important; cursor: pointer; }
+.live-wrap .live-snd{ display: inline-flex !important; }
+.live-wrap.playing .live-snd{ display: inline-flex !important; }
+
+/* 图集里的实况：视频盖在图上，徽标左上、声音右下 */
+.post-media .pg-img .pg-vid{
+  position: absolute !important; left: 0; top: 0; width: 100% !important; height: 100% !important;
+  object-fit: contain !important; z-index: 1; background: transparent;
+}
+.post-media .pg-img .pg-vid[hidden]{ display: none !important; }
+.post-media .pg-img .pg-live-badge{ left: 10px !important; top: 10px !important; right: auto !important; }
+.post-media .pg-img .pg-live-snd{ right: 10px !important; bottom: 10px !important; }
+
+/* 游戏卡 GG-B 调整：封面内缩圆角 + 与文字拉开距离；上下留白由卡片 padding 提供 */
+.pc-gamecard .pgc-card{ padding: 10px 14px 10px 10px !important; gap: 14px !important; align-items: center !important; }
+.pc-gamecard .pgc-pic{ width: 126px !important; min-width: 126px; height: 71px !important; min-height: 0 !important; border-radius: 10px !important; }
+.pc-gamecard .pgc-body{ padding: 0 !important; }
+/* 评分：去「评分」二字、白字 + 橙底 + 边框、字号加大 */
+.pc-gamecard .pgc-score{
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #f5a623 !important; color: #fff !important;
+  border: 1.5px solid #d9880f !important; border-radius: 6px;
+  padding: 2px 8px !important; font-size: 13px !important; font-weight: 800 !important;
+  line-height: 1.3; box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+}
