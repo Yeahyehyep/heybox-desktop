@@ -5856,7 +5856,7 @@ if ($('#czGame')){
 
 /* ── 搜索 ─────────────────────────────────────────── */
 let sTimer=null, sQ='', sOff=0, sType='link';
-let sSort='default', sTime='';      /* 搜索结果的排序 / 时间筛选 */
+let sSort='default', sTime='', sGType='';      /* 搜索结果的排序 / 时间筛选 */
 /* 搜索输入框就在顶栏那颗胶囊里（#topSearch），面板只负责挂内容、从它下方延伸出去。
    这样点开前后是同一个输入框，形状/尺寸天然一致。 */
 function placeSearchBox(){
@@ -6103,7 +6103,7 @@ const S_FILTER_FALLBACK = [
 ];
 
 const __sCache = new Map();
-function sCacheKey(q, type){ return q + '|' + type + '|' + (sSort || 'default') + '|' + (sTime || ''); }
+function sCacheKey(q, type){ return q + '|' + type + '|' + (sSort || 'default') + '|' + (sTime || '') + '|' + (sGType || ''); }
 function searchLoaderHTML(){ return '<div class="sf-loading"><span class="sf-spin big"></span></div>'; }
 function searchSkeletonHTML(){
   const sk = '<div class="sf-skel-card"><span class="sf-sk l1"></span><span class="sf-sk l2"></span><span class="sf-sk pic"></span><span class="sf-sk l3"></span></div>';
@@ -6115,6 +6115,12 @@ const S_TYPES = [
   { k: 'game',  t: '游戏' },
   { k: 'user',  t: '用户' },
   { k: 'topic', t: '话题' },
+];
+const GAME_TYPES = [
+  { k: '', t: '全部' },
+  { k: 'pc', t: 'PC' },
+  { k: 'mobile', t: '手游' },
+  { k: 'console', t: '主机' },
 ];
 function searchFilterBar(d, type){
   let groups = arr(d && d.filter_list);
@@ -6128,11 +6134,13 @@ function searchFilterBar(d, type){
   const curType = type || sType || 'link';
   const curLabel = (curType === 'link') ? (window.__sTypeChip || '全部')
     : ((S_TYPES.find(o => o.k === curType) || {}).t || '');
-  let h = '<div class="sf-bar">';
-  h += '<div class="sf-row"><span class="sf-label">类型</span>' + S_TYPES.map(o => {
-    const on = (o.k === curType) && (o.t === curLabel);
-    return '<button type="button" class="sf-chip' + (on ? ' on' : '') + '" data-type="' + o.k + '" data-t="' + o.t + '">' + o.t + '</button>';
-  }).join('') + '</div>';
+  /* V273 · 按 F-A：类型 + 筛选项都装进一个白色框（.fbox），型用分段滑块，条件用 chips */
+  let h = '<div class="sf-bar fbox">';
+  h += '<div class="sf-row sf-type-row"><span class="sf-label">类型</span><div class="sf-seg">' +
+    S_TYPES.map(o => {
+      const on = (o.k === curType) && (o.t === curLabel);
+      return '<button type="button" class="sf-seg-btn' + (on ? ' on' : '') + '" data-type="' + o.k + '" data-t="' + o.t + '">' + o.t + '</button>';
+    }).join('') + '</div></div>';
   if (curType === 'link'){
     h += '<div class="sf-row"><span class="sf-label">排序</span>' + sorts.map(o =>
       '<button type="button" class="sf-chip' + (String(o.key) === String(curSort) ? ' on' : '') +
@@ -6140,6 +6148,14 @@ function searchFilterBar(d, type){
     h += '<div class="sf-row"><span class="sf-label">时间</span>' + times.map(o =>
       '<button type="button" class="sf-chip' + (String(o.key) === String(curTime) ? ' on' : '') +
       '" data-time="' + esc(o.key) + '">' + esc(o.desc || '不限') + '</button>').join('') + '</div>';
+  }
+  if (curType === 'game'){
+    const gts = arr(d && d.game_type_list).map(o => ({ k: String(o.value || ''), t: String(o.name || '') }))
+      .filter(o => o.t && o.k && o.k !== 'all');
+    const list = [{ k: '', t: '全部' }].concat(gts.length ? gts : GAME_TYPES.slice(1));
+    h += '<div class="sf-row"><span class="sf-label">平台</span>' + list.map(o =>
+      '<button type="button" class="sf-chip' + (String(sGType || '') === o.k ? ' on' : '') +
+      '" data-game-type="' + esc(o.k) + '">' + esc(o.t) + '</button>').join('') + '</div>';
   }
   h += '</div>';
   return h;
@@ -6157,7 +6173,7 @@ function bindSearchFilters(stage, type){
       if (t === curType && (t !== 'link' || lab === curLab)) return;
       window.__sTypeChip = (t === 'link') ? lab : '';
       sType = t;
-      sSort = ''; sTime = ''; sOff = 0;
+      sSort = ''; sTime = ''; sGType = ''; sOff = 0;
       renderSearchPage(t, stage);
     };
   });
@@ -6177,6 +6193,16 @@ function bindSearchFilters(stage, type){
       sOff = 0;
       bar.querySelectorAll('[data-time]').forEach(x => x.classList.toggle('on', x === b));
       refreshSearchResults(stage, type || 'link');
+    };
+  });
+  bar.querySelectorAll('[data-game-type]').forEach(b => {
+    b.onclick = () => {
+      const v = b.dataset.gameType || '';
+      if (sGType === v) return;
+      sGType = v;
+      sOff = 0;
+      bar.querySelectorAll('[data-game-type]').forEach(x => x.classList.toggle('on', x === b));
+      refreshSearchResults(stage, 'game');
     };
   });
 }
@@ -6468,7 +6494,8 @@ async function renderSearchPage(type, box){
       } else {
         d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
           (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
-          (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
+          (sTime ? `&time=${encodeURIComponent(sTime)}` : '') +
+          (type === 'game' && sGType ? `&game_type=${encodeURIComponent(sGType)}` : ''));
       }
       try { __sCache.set(key, d); } catch(e2){}
     }
@@ -6598,7 +6625,8 @@ async function refreshSearchResults(stage, type){
     try{
       d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
         (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
-        (sTime ? `&time=${encodeURIComponent(sTime)}` : ''));
+        (sTime ? `&time=${encodeURIComponent(sTime)}` : '') +
+        (type === 'game' && sGType ? `&game_type=${encodeURIComponent(sGType)}` : ''));
       try { __sCache.set(key, d); } catch(e2){}
     }catch(e){
       const hold = stage.querySelector('.sf-loading');

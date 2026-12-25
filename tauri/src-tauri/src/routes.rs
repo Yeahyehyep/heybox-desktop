@@ -628,6 +628,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             if !g(q, "filter_tag", "").is_empty() { p.push(("filter_tag".into(), g(q, "filter_tag", ""))); }
             if !g(q, "sort", "").is_empty() { p.push(("sort_filter".into(), g(q, "sort", ""))); }
             if !g(q, "time", "").is_empty() { p.push(("time_range".into(), g(q, "time", ""))); }
+            if !g(q, "game_type", "").is_empty() { p.push(("game_type".into(), g(q, "game_type", ""))); }
             let d = api(&c, "/bbs/app/api/general/search/v1", &p, 60, "GET").await;
             let r = d.get("result").cloned().unwrap_or(json!({}));
             return json!({
@@ -636,6 +637,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 "filter_list": r.get("filter_list").cloned().unwrap_or(json!([])),
                 "sort_filter_list": r.get("sort_filter_list").cloned().unwrap_or(json!([])),
                 "time_range_list": r.get("time_range_list").cloned().unwrap_or(json!([])),
+                "game_type_list": r.get("game_type_list").cloned().unwrap_or(json!([])),
                 "bottom_tips": r.get("bottom_tips").cloned().unwrap_or(json!("")),
             });
         }

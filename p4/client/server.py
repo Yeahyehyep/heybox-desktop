@@ -2533,12 +2533,16 @@ def handle_api(c, route, q):
             p["sort_filter"] = g("sort")
         if g("time"):
             p["time_range"] = g("time")
+        # V273 · 游戏类型筛选（全部/PC/手游/主机，上游 game_type 参数实测有效）
+        if g("game_type"):
+            p["game_type"] = g("game_type")
         d = api(c, "/bbs/app/api/general/search/v1", p, 60)
         r = d.get("result") or {}
         return {"status": d.get("status"), "items": r.get("items") or [],
                 "filter_list": r.get("filter_list") or [],
                 "sort_filter_list": r.get("sort_filter_list") or [],
                 "time_range_list": r.get("time_range_list") or [],
+                "game_type_list": r.get("game_type_list") or [],
                 "bottom_tips": r.get("bottom_tips") or ""}
 
     if route == "/api/suggest":
