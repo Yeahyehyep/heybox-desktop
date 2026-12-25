@@ -47073,3 +47073,43 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 /* V241b · 覆盖旧 R1 规则 #gamePanelInner #gdReview .gv-sorts{padding:6px 0 4px}，让滑块与按钮等距 */
 #gdReview .gv-sorts{ padding: 3px !important; border-bottom: 0 !important; }
 #gdReview .gv-sorts button{ height: 24px; line-height: 24px; padding: 0 !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V242 · 评价区：滑块在 app 里稳定显示 / 下拉不被评论卡挡 /
+      发布评论去头像、五星放大可点选、发布按钮与文字同行
+   ═══════════════════════════════════════════════════════════════ */
+/* 滑块兜底：JS 还没定位（没有 .thumbs-on）时，选中按钮先直接给白色胶囊 */
+#gdReview .gv-scope-seg:not(.thumbs-on) button.on,
+#gdReview .gv-tabs:not(.thumbs-on) button.on,
+#gdReview .gv-sorts:not(.thumbs-on) button.on{
+  background: #fff !important; color: #1c1c1e !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.14) !important;
+}
+#gdReview .gv-thumb{ background: #fff !important; }
+
+/* 下拉菜单的层级：永远在评论卡之上 */
+#gdReview .gv-filters{ position: relative; z-index: 40; }
+#gdReview .gv-drop{ z-index: 45 !important; }
+#gdReview .gv-menu{ z-index: 90 !important; }
+#gdReview .gv-item, #gdReview #gvList{ z-index: 0 !important; }
+
+/* 发布评论：去头像后输入框占满；五星放大 + 可点 */
+#gdReview .gv-publish{ gap: 0 !important; }
+#gdReview .gv-pub-box{ padding: 10px 12px 10px !important; }
+#gdReview .gv-pub-stars{ display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
+#gdReview .gv-pub-stars button{
+  border: 0; background: transparent; padding: 0 1px; margin: 0;
+  font-size: 21px; line-height: 1; color: #d5d8df; cursor: pointer;
+  transition: color .15s ease;
+}
+#gdReview .gv-pub-stars button.on{ color: #ff9f0a; }
+#gdReview .gv-pub-stars button:hover{ color: #ffb347; }
+#gdReview .gv-pub-row{ display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+#gdReview .gv-pub-ph{ flex: 1; min-width: 0; font-size: 11.5px; line-height: 1.35; color: #8e8e93; }
+#gdReview .gv-pub-btn{
+  position: static !important; flex: none; margin-left: auto !important;
+  padding: 5px 14px !important; font-size: 11px !important; border-radius: 999px;
+  background: linear-gradient(135deg, #2f86ff, #1467e8); color: #fff; font-weight: 700; cursor: pointer;
+  white-space: nowrap;
+}

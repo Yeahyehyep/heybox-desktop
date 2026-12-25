@@ -9303,12 +9303,15 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             }).join('') + '</div>' +
           '</div>' +
           '<div class="gv-publish" id="gvPublish">' +
-            '<div class="gv-pub-av"></div>' +
             '<div class="gv-pub-main">' +
               '<div class="gv-pub-box">' +
-                '<div class="gv-pub-stars">★★★★★</div>' +
-                '<div class="gv-pub-ph">说说你对这款游戏的看法…（可以写优缺点、游玩时长、推荐给谁）</div>' +
-                '<span class="gv-pub-btn">发布评价</span>' +
+                '<div class="gv-pub-stars" id="gvPubStars">' +
+                  [1,2,3,4,5].map(i2 => '<button type="button" class="on" data-s="' + i2 + '">★</button>').join('') +
+                '</div>' +
+                '<div class="gv-pub-row">' +
+                  '<div class="gv-pub-ph">说说你对这款游戏的看法…（可以写优缺点、游玩时长、推荐给谁）</div>' +
+                  '<span class="gv-pub-btn">发布评价</span>' +
+                '</div>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -10208,6 +10211,23 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         const k = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
         return '<span class="gv-rstar">' + '<i class="on"></i>'.repeat(k) + '<i></i>'.repeat(5 - k) + '</span>';
       };
+      /* V242 · 滑块位置计算（提前定义，render() 也能调用） */
+      const moveThumb = wrap => {
+        if (!wrap) return;
+        const th = wrap.querySelector(':scope > .gv-thumb');
+        const b = wrap.querySelector(':scope > button.on');
+        if (!th || !b) return;
+        const w = b.offsetWidth;
+        if (!w) return;                 /* 不可见时先跳过，等可见后重试 */
+        th.style.width = w + 'px';
+        th.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+        wrap.classList.add('thumbs-on');
+      };
+      const syncThumbs = () => {
+        moveThumb(inner.querySelector('#gvScopeSeg'));
+        moveThumb(inner.querySelector('#gvTabs'));
+        moveThumb(inner.querySelector('#gvSorts'));
+      };
       let curSort2 = 'recommend';
       const filter = { score: '0', time: '0', len: '0', dur: '0' };
       /* play_state 形如 "总时长 696.5h(评价时 176.5h)"：解析总时长（小时） */
@@ -10306,6 +10326,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             }, 60);
           };
         });
+        /* V242 · 每次列表渲染完 / 数据到位后重算三组滑块（app 里偶发宽度为 0） */
+        try { syncThumbs(); } catch (e){}
+        try { syncScopeUI(); } catch (e){}
         /* 底部哨兵：滚到这里自动加载下一页评价 */
         const tip = document.createElement('div');
         tip.className = 'gv-sentinel';
@@ -10572,14 +10595,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           if (!el || el.hidden) return;
           el.classList.remove('gv-in'); void el.offsetWidth; el.classList.add('gv-in');
         });
-      };
-      const moveThumb = wrap => {
-        if (!wrap) return;
-        const th = wrap.querySelector(':scope > .gv-thumb');
-        const b = wrap.querySelector(':scope > button.on');
-        if (!th || !b) return;
-        th.style.width = b.offsetWidth + 'px';
-        th.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+        try { syncThumbs(); } catch (e){}
       };
       inner.querySelectorAll('#gvTabs button').forEach(b => {
         b.onclick = () => {
@@ -10588,7 +10604,9 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           showTab(b.dataset.t);
         };
       });
-      requestAnimationFrame(() => { moveThumb(inner.querySelector('#gvTabs')); moveThumb(inner.querySelector('#gvSorts')); });
+      requestAnimationFrame(syncThumbs);
+      setTimeout(syncThumbs, 350);
+      setTimeout(syncThumbs, 1200);
 
       /* 排序切换 */
       let curSort = 'recommend';
@@ -10677,6 +10695,18 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           ev.stopPropagation();
           toast('发布评价需要在手机 App 里操作');
         };
+        /* V242 · 五星可点选：点哪颗选到几星 */
+        const sw = inner.querySelector('#gvPubStars');
+        if (sw){
+          const setStars = n2 => {
+            sw.dataset.v = String(n2);
+            sw.querySelectorAll('button').forEach(x => x.classList.toggle('on', Number(x.dataset.s) <= n2));
+          };
+          sw.querySelectorAll('button').forEach(x => {
+            x.onclick = (ev) => { ev.stopPropagation(); setStars(Number(x.dataset.s)); };
+          });
+          setStars(5);
+        }
       }
     })();
 
