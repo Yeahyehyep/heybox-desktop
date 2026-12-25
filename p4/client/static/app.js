@@ -6110,7 +6110,6 @@ function searchSkeletonHTML(){
   return '<div class="sf-skel-list">' + sk + sk + '</div>';
 }
 const S_TYPES = [
-  { k: 'link',  t: '全部' },
   { k: 'link',  t: '内容' },
   { k: 'game',  t: '游戏' },
   { k: 'user',  t: '用户' },
@@ -6132,7 +6131,7 @@ function searchFilterBar(d, type){
   const curSort = sSort || 'default';
   const curTime = sTime || '';
   const curType = type || sType || 'link';
-  const curLabel = (curType === 'link') ? (window.__sTypeChip || '全部')
+  const curLabel = (curType === 'link') ? (window.__sTypeChip || '内容')
     : ((S_TYPES.find(o => o.k === curType) || {}).t || '');
   /* V274 · 类型 / 排序 / 时间 三行统一用分段滑块（同行同边框）；游戏不再显示平台筛选 */
   let h = '<div class="sf-bar fbox">';
@@ -6162,8 +6161,9 @@ function bindSearchFilters(stage, type){
     b.onclick = () => {
       const t = b.dataset.type || 'link';
       const lab = b.dataset.t || '';
-      const curType = type || sType || 'link';
-      const curLab = (curType === 'link') ? (window.__sTypeChip || '全部') : '';
+      /* V276b · 用实时 sType（闭包里的 type 是首次渲染的旧值，切过类型后会误判成“已选中”而不响应） */
+      const curType = sType || type || 'link';
+      const curLab = (curType === 'link') ? (window.__sTypeChip || '内容') : '';
       if (t === curType && (t !== 'link' || lab === curLab)) return;
       window.__sTypeChip = (t === 'link') ? lab : '';
       sType = t;
@@ -6178,7 +6178,7 @@ function bindSearchFilters(stage, type){
       sSort = b.dataset.sort;
       sOff = 0;
       bar.querySelectorAll('[data-sort]').forEach(x => x.classList.toggle('on', x === b));
-      refreshSearchResults(stage, type || 'link');
+      refreshSearchResults(stage, sType || type || 'link');
     };
   });
   bar.querySelectorAll('[data-time]').forEach(b => {
@@ -6187,7 +6187,7 @@ function bindSearchFilters(stage, type){
       sTime = b.dataset.time;
       sOff = 0;
       bar.querySelectorAll('[data-time]').forEach(x => x.classList.toggle('on', x === b));
-      refreshSearchResults(stage, type || 'link');
+      refreshSearchResults(stage, sType || type || 'link');
     };
   });
   bar.querySelectorAll('[data-game-type]').forEach(b => {
@@ -6626,10 +6626,14 @@ async function refreshSearchResults(stage, type){
   if (!d){
     if (old) old.classList.add('sf-busy');
     try{
-      d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
-        (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
-        (sTime ? `&time=${encodeURIComponent(sTime)}` : '') +
-        (type === 'game' && sGType ? `&game_type=${encodeURIComponent(sGType)}` : ''));
+      if (type === 'topic'){
+        d = await get('/api/topicsearch?q=' + encodeURIComponent(sQ));
+      } else {
+        d = await get(`/api/search?q=${encodeURIComponent(sQ)}&type=${type}&offset=0` +
+          (sSort && sSort !== 'default' ? `&sort=${encodeURIComponent(sSort)}` : '') +
+          (sTime ? `&time=${encodeURIComponent(sTime)}` : '') +
+          (type === 'game' && sGType ? `&game_type=${encodeURIComponent(sGType)}` : ''));
+      }
       try { __sCache.set(key, d); } catch(e2){}
     }catch(e){
       if (old) old.classList.remove('sf-busy');
@@ -6658,7 +6662,7 @@ async function switchSearchType(t, stage){
   window.__sLastType = sType;
   const isLink = (sType === 'link');
   bar.querySelectorAll('.sf-type-row .sf-seg-btn').forEach(b => {
-    const on = (b.dataset.type === sType) && (sType !== 'link' || b.dataset.t === (window.__sTypeChip || '全部'));
+    const on = (b.dataset.type === sType) && (sType !== 'link' || b.dataset.t === (window.__sTypeChip || '内容'));
     b.classList.toggle('on', on);
   });
   bar.querySelectorAll('.sf-row').forEach(r => {
