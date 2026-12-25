@@ -10877,10 +10877,16 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                     let nick = '';
                     try { const st = await get('/api/status', 8000); nick = (st && st.nickname) || ''; } catch (e){}
                     const tnow = Number(lk.create_at || Math.floor(Date.now() / 1000));
+                    /* V253 · 乐观卡片也要带自己的头像（/api/avatar?userid=） */
+                    let myAv = '';
+                    try {
+                      const avr = await get('/api/avatar?userid=' + encodeURIComponent(String(myUid || lk.userid || '')));
+                      myAv = (avr && avr.avatar) || '';
+                    } catch (e){}
                     window.__gvMineItem = {
                       linkid: lid, text: lk.description || text, score: Number(lk.score || chosenScore),
                       up: 0, down: 0, happy: 0, cmt: 0, create_at: tnow, modify_at: tnow,
-                      userid: myUid || String(lk.userid || ''), username: nick || '我', avatar: '',
+                      userid: myUid || String(lk.userid || ''), username: nick || '我', avatar: myAv,
                       play_state: lk.play_state || '', usp: {}, _mine: true
                     };
                   }
