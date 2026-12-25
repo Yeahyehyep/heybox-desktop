@@ -6108,16 +6108,21 @@ async function renderSearchPage(type, box){
     const leftSug = document.querySelector('#heroSug');
     if (leftSug) leftSug.remove();      /* 清掉上一轮可能残留的联想 */
     stage.innerHTML =
-      '<div class="s-hero">' +
-        '<div class="s-hero-brand">' +
-          '<img class="s-hero-logo" src="/static/icon/heybox-256.png" alt=""></div>' +
+      '<div class="s-hero s-hero-v2">' +
         '<div class="s-hero-form">' +
           '<input id="heroSearch" placeholder="搜索游戏、帖子、用户…" autocomplete="off">' +
           '<button id="heroGo">搜索</button>' +
         '</div>' +
-        '<div class="s-hero-hist" id="heroHist"></div>' +
-        '<div class="s-hero-hot">' +
-          '<div class="s-hero-tip">黑盒热搜</div><div id="heroHot"></div>' +
+        '<div class="s-type-chips" id="heroTypes">' +
+          '<span class="on" data-type="link">全部</span><span data-type="link">帖子</span><span data-type="game">游戏</span><span data-type="user">用户</span><span data-type="topic">话题</span><span data-type="wiki">Wiki</span>' +
+        '</div>' +
+        '<div class="s-card">' +
+          '<div class="s-card-h"><b>黑盒热议</b><em class="s-tag">热议</em><span class="r" id="heroHotR">15 条</span></div>' +
+          '<div id="heroHot" class="s-hot-grid"></div>' +
+        '</div>' +
+        '<div class="s-card">' +
+          '<div class="s-card-h"><b>每日热点</b><em class="s-tag">今日</em><span class="r" id="heroDailyR"></span></div>' +
+          '<div id="heroDaily" class="s-hot-grid"></div>' +
         '</div>' +
       '</div>';
     /* 搜索历史（和搜索面板共用 localStorage 的 xhh.search） */
@@ -6237,6 +6242,45 @@ async function renderSearchPage(type, box){
           el.onclick = () => doSearch(it.text || '');
         });
       }catch(e){ host.innerHTML = '<div class="s-hero-empty">热搜加载失败</div>'; }
+    })();
+
+    /* V262 · 分类 chips（带词搜索；空词只切高亮） */
+    (() => {
+      const tb = stage.querySelector('#heroTypes');
+      if (!tb) return;
+      tb.querySelectorAll('span').forEach(x => x.onclick = () => {
+        tb.querySelectorAll('span').forEach(y => y.classList.toggle('on', y === x));
+        const v = ((stage.querySelector('#heroSearch') || {}).value || '').trim();
+        if (v) doSearch(v);
+      });
+    })();
+
+    /* V262 · 每日热点（小程序 516 → collection 68c528455c6766e13a7ce675） */
+    (async () => {
+      const host = stage.querySelector('#heroDaily');
+      const sub = stage.querySelector('#heroDailyR');
+      if (!host) return;
+      try{
+        const d = await get('/api/collection?cid=68c528455c6766e13a7ce675&offset=0&limit=50');
+        const links = arr(d.links);
+        const iss = arr(d.issue_filter)[0];
+        if (sub) sub.textContent = (iss && iss.val ? String(iss.val) + ' · ' : '') + links.length + ' 条';
+        if (!links.length){ host.innerHTML = '<div class="s-hero-empty">暂无每日热点</div>'; return; }
+        host.innerHTML = links.map((it, i) => {
+          const tp = String(it.topic_name || '').trim();
+          return '<div class="s-hero-item" data-lid="' + esc(String(it.linkid || '')) + '">' +
+            '<span class="n">' + (i + 1) + '</span>' +
+            '<span class="t">' + esc(String(it.title || '')) + '</span>' +
+            (tp ? '<span class="tp">' + esc(tp) + '</span>' : '') +
+          '</div>';
+        }).join('');
+        host.querySelectorAll('.s-hero-item').forEach(el => {
+          el.onclick = () => {
+            const lid = el.dataset.lid;
+            if (lid && typeof openPost === 'function') openPost(lid);
+          };
+        });
+      }catch(e){ host.innerHTML = '<div class="s-hero-empty">每日热点加载失败</div>'; }
     })();
     return;
   }

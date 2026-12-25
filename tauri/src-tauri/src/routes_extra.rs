@@ -442,6 +442,31 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             crate::client::cache_map().lock().unwrap().clear();
             Some(json!({"ok": ok, "status": d.get("status"), "msg": v_str(&d, "msg"), "result": d.get("result").cloned().unwrap_or(Value::Null)}))
         }
+        "/api/collection" => {
+            /* V262 · 小程序「每日热点」等内容合集：content_collection/menu */
+            let c = st.client();
+            let cid = if !g(q, "cid", "").is_empty() { g(q, "cid", "") } else { g(q, "collection_id", "") };
+            if cid.is_empty() { return Some(json!({"status": "error", "msg": "缺少 collection_id"})); }
+            let mut p: Vec<(String, String)> = vec![
+                ("collection_id".into(), cid),
+                ("offset".into(), g(q, "offset", "0")),
+                ("limit".into(), g(q, "limit", "30")),
+                ("skip".into(), "true".into()),
+            ];
+            let issue = g(q, "issue", "");
+            if !issue.is_empty() { p.push(("issue_key".into(), issue)); }
+            let d = api(&c, "/bbs/app/content_collection/menu", &p, 120, "GET").await;
+            let res = d.get("result").cloned().unwrap_or(json!({}));
+            let links = res.get("links").cloned().unwrap_or(json!([]));
+            Some(json!({
+                "status": d.get("status"),
+                "collection_name": v_str(&res, "collection_name"),
+                "issue_key": res.get("issue_key").cloned().unwrap_or(Value::Null),
+                "issue_filter": res.get("issue_filter").cloned().unwrap_or(json!([])),
+                "share_info": res.get("share_info").cloned().unwrap_or(json!({})),
+                "links": slim_links(&links)
+            }))
+        }
         "/api/myreview" => {
             let c = st.client();
             let d = api(&c, "/bbs/app/link/game/comment/mine", &[("appid".into(), g(q, "appid", ""))], 60, "GET").await;

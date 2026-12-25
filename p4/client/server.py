@@ -1119,6 +1119,25 @@ def handle_api(c, route, q):
     # 黑盒热议：用 web 端搜索欢迎页的官方数据
     # /bbs/app/api/search/welcome_page/v2 的 result.Lists 里有一组
     # head_text == "黑盒热议"，15 条资讯，正好是网页搜索框下方的那个榜。
+    if route == "/api/collection":
+        # V262 · 小程序「每日热点」等内容合集（手机抓包确认）
+        #   cid=collection_id；issue=issue_key（期号，缺省当前期）
+        cid = g("cid") or g("collection_id")
+        if not cid:
+            return {"status": "error", "msg": "缺少 collection_id"}
+        _p = {"collection_id": cid, "offset": g("offset", "0"),
+              "limit": g("limit", "30"), "skip": "true"}
+        if g("issue"):
+            _p["issue_key"] = g("issue")
+        d = api(c, "/bbs/app/content_collection/menu", _p, 120)
+        r = d.get("result") or {}
+        return {"status": d.get("status"),
+                "collection_name": r.get("collection_name") or "",
+                "issue_key": r.get("issue_key"),
+                "issue_filter": r.get("issue_filter") or [],
+                "share_info": r.get("share_info") or {},
+                "links": _slim_links(r.get("links") or [])}
+
     if route == "/api/hot":
         d = api(c, "/bbs/app/api/search/welcome_page/v2", {}, 180)
         lists = (d.get("result") or {}).get("Lists") or []

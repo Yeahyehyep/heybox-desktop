@@ -47248,3 +47248,25 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 }
 #followBar .chorus-item .nm{ font-size: 10.5px !important; max-width: 96px !important; }
 #followBar .chorus-item .ring img{ width: 100% !important; height: 100% !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V262 · 搜索页按 B5 重做：搜索框 + 分类 chips + 黑盒热议 + 每日热点
+   ═══════════════════════════════════════════════════════════════ */
+.s-hero.s-hero-v2{ max-width: 760px !important; align-items: stretch !important; padding: 28px 20px 40px !important; }
+.s-type-chips{ display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.s-type-chips span{
+  font-size: 11px; font-weight: 600; background: var(--surface-2, #fff); border: 1px solid var(--line, #e4e9f1);
+  border-radius: 999px; padding: 6px 14px; color: var(--text-2, #4b5563); cursor: pointer;
+}
+.s-type-chips span.on{ background: #1465e0; border-color: #1465e0; color: #fff; }
+.s-card{ margin-top: 16px; background: var(--surface-2, #fff); border-radius: 16px; box-shadow: 0 2px 12px rgba(20,40,80,.06); padding: 14px 18px 12px; }
+.s-card-h{ display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.s-card-h b{ font-size: 12.5px; font-weight: 800; }
+.s-card-h .s-tag{ font-style: normal; font-size: 9.5px; font-weight: 700; color: #ff6a3d; background: #fff1eb; border-radius: 6px; padding: 2px 6px; }
+.s-card-h .r{ margin-left: auto; font-size: 10px; color: var(--text-3, #9aa3b2); }
+.s-hot-grid{ display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; row-gap: 2px; }
+.s-hot-grid .s-hero-item{ padding: 7px 2px; min-width: 0; }
+.s-hot-grid .s-hero-item .t{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-hot-grid .s-hero-item .tp{ font-size: 9.5px; color: var(--text-3, #9aa3b2); flex: none; }
+@media (max-width: 640px){ .s-hot-grid{ grid-template-columns: 1fr; } }
