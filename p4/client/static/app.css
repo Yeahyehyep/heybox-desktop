@@ -47350,3 +47350,22 @@ html.v2 #heroDaily{
 }
 .s-issue-it:hover{ background: #f2f7fd; }
 .s-issue-it.on{ background: #eaf3ff; color: #1465e0; font-weight: 700; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V265 · 搜索页：去掉卡片阴影；名次徽标数字配色（修 -webkit-text-fill-color 导致的灰字）；日期下拉面板贴合内容宽度
+   ═══════════════════════════════════════════════════════════════ */
+/* 卡片与内层白框都不要投影（旧 #heroHot 残留 0 22px 50px -34px rgba(0,0,0,.5) 的一层阴影） */
+html.v2 #heroHot{ box-shadow: none !important; }
+html.v2 .s-card{ box-shadow: none !important; }
+
+/* 名次数字：旧的 .s-hero-item .n:not([data-g]):not([data-s]) 把 -webkit-text-fill-color 强制成灰色，
+   导致数字是灰的不是白的 → 这里显式重置 text-fill-color */
+html.v2 .s-hot-grid .s-daily-item .n{ -webkit-text-fill-color: #8b95a6 !important; color: #8b95a6 !important; background: #eef1f6 !important; }
+html.v2 .s-hot-grid .s-daily-item .n.t1{ background: #ff7a1a !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html.v2 .s-hot-grid .s-daily-item .n.t2{ background: #f59e0b !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html.v2 .s-hot-grid .s-daily-item .n.t3{ background: #fbd05a !important; color: #5b3d00 !important; -webkit-text-fill-color: #5b3d00 !important; }
+
+/* 日期下拉面板：宽度贴合内容（原来固定 150px，日期只有 ~70px，右侧一大片空白） */
+.s-issue-menu{ width: max-content !important; min-width: 0 !important; }
+.s-issue-it{ width: 100%; white-space: nowrap; }
