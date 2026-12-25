@@ -10281,24 +10281,28 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         else if (sort === 'happy') list.sort((a, b) => b.happy - a.happy);
         else list.sort((a, b) => (b.up + b.cmt + b.happy) - (a.up + a.cmt + a.happy));
         box.innerHTML = list.length ? list.map(r2 => {
-          const when = r2.modify_at ? '修改于 ' + ts(r2.modify_at) : ts(r2.create_at);
+          /* V246 · 发布时间 + 修改时间（两者不同才显示修改时间） */
+          const when = '发布于 ' + ts(r2.create_at) +
+            (Number(r2.modify_at) && Number(r2.modify_at) !== Number(r2.create_at) ? ' · 修改于 ' + ts(r2.modify_at) : '');
           const _usp = r2.usp || {};
           const txt = String(r2.text || '');
           const long = txt.length > 160;
-          /* 总时长 / 评价时 时长（play_state） */
-          const psm = String(r2.play_state || '').match(/总时长\s*([\d.]+\s*h)\s*[（(]\s*评价时\s*([\d.]+\s*h)/i);
+          /* V246 · play_state 有两种格式：「总时长 696.5h(评价时 176.5h)」和「总时长 2708.2h」
+             （最新/有用/欢乐 排序里会出现后者）→ 评价时改可选，总时长都能显示 */
+          const psm = String(r2.play_state || '').match(/总时长\s*([\d.]+\s*h)(?:\s*[（(]\s*评价时\s*([\d.]+\s*h)\s*[)）])?/i);
           const durHtml = psm
             ? '<span class="gv-tchip">总时长 ' + esc(psm[1]) + '</span>' +
-              '<span class="gv-tchip">评价时 ' + esc(psm[2]) + '</span>'
+              (psm[2] ? '<span class="gv-tchip">评价时 ' + esc(psm[2]) + '</span>' : '')
             : '';
+          /* V246 · 一行对齐：头像 昵称 ★星级 总时长 评价时 发布时间/修改时间 */
           return '<div class="gv-item" data-lid="' + esc(String(r2.linkid || '')) + '">' +
             '<div class="gv-u">' +
               (r2.avatar ? '<img src="' + imgU(r2.avatar) + '" loading="lazy" alt="" onerror="imgFallback(this)">' : '') +
               '<span class="nm">' + esc(String(r2.username || '匿名玩家')) + '</span>' +
               '<span class="gv-ustar">' + stars(r2.score) + '</span>' +
+              durHtml +
+              '<span class="tm">' + esc(when) + '</span>' +
             '</div>' +
-            '<div class="gv-tline">' + durHtml +
-              '<span class="tm">' + esc(when) + '</span></div>' +
             '<div class="gv-text' + (long ? ' fold' : '') + '">' + emojiText(esc(txt)) + '</div>' +
             (long ? '<button class="gv-more">查看全文</button>' : '') +
             '<div class="gv-acts">' +
@@ -10316,8 +10320,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             const act = a.dataset.act;
             const item = a.closest('.gv-item');
             const lid = item ? item.dataset.lid : '';
-            if (act === 'cmt'){ if (item) item.click(); return; }
-            if (act === 'happy'){ toast('欢乐操作暂未接入接口'); return; }
+            const pop = () => { a.classList.remove('gv-pop'); void a.offsetWidth; a.classList.add('gv-pop'); };
+            if (act === 'cmt'){ pop(); if (item) item.click(); return; }
+            if (act === 'happy'){ pop(); toast('欢乐操作暂未接入接口'); return; }
+            pop();
             const xx = all.find(x => String(x.linkid) === String(lid));
             if (!xx) return;
             const usp = xx.usp || (xx.usp = {});
@@ -10332,6 +10338,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                 a.classList.toggle('on', !cur);
                 const n = a.querySelector('.n');
                 if (n) n.textContent = act === 'up' ? xx.up : xx.down;
+                /* 计数数字弹一下 */
+                a.classList.remove('gv-pop'); void a.offsetWidth; a.classList.add('gv-pop');
               } else {
                 const msg = (rr && rr.msg) || '操作失败';
                 toast(msg);
@@ -10786,7 +10794,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               if (r && r.ok){
                 toast('已发布');
                 ta.value = ''; fit(); setStars(5);
-                await resetLoad(true);
+                /* V246 · 发完切到「最新」并重载，新评价排在最上面 */
+                const nb = [...inner.querySelectorAll('#gvSorts button')].find(b => b.dataset.sort === 'new');
+                if (nb && !nb.classList.contains('on')){ nb.click(); }
+                else { await resetLoad(true); }
               } else {
                 const msg = (r && r.msg) || '发布失败';
                 toast(msg);
