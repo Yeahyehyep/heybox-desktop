@@ -225,6 +225,13 @@ function hydrateLive(root){
     const badge = w.querySelector('.live-badge');
     const snd = w.querySelector('.live-snd');
     if (!v || !url) return;
+    /* V284 · 记录 图片→实况 映射，放大查看器里也能播 */
+    try {
+      window.__liveMap = window.__liveMap || {};
+      const lim = w.querySelector('img');
+      const lu = lim ? (lim.getAttribute('data-src') || lim.getAttribute('src') || '') : '';
+      if (lu){ window.__liveMap[lu] = url; if (typeof vSrc === 'function') window.__liveMap[vSrc(lu)] = url; }
+    } catch(e){}
     v.loop = false;
     const src = () => {
       if (!v.getAttribute('src')) v.setAttribute('src', (window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(url));
@@ -350,6 +357,21 @@ function hydratePostExtras(root){ hydrateLive(root); hydrateGameCards(root); }
   const go = () => { try { mo.observe(document.body, { childList: true, subtree: true }); } catch(e){} run(); };
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();
+/* V284 · 帖子里/text 里的外链：拦截默认跳转，用系统浏览器打开（Tauri 下 WebView 直接跳转会整页被带走/打不开） */
+document.addEventListener('click', function(e){
+  try {
+    const a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    const href = a.getAttribute('href') || '';
+    if (!/^https?:\/\//i.test(href)) return;
+    const inPost = a.closest('.post-text, .floor-text, .sub-row, .post-main, .post-shell, .post-side, .cm-editor, .post-description, .post-card');
+    if (!inPost) return;
+    e.preventDefault(); e.stopPropagation();
+    if (window.__openExternal) window.__openExternal(href);
+    else window.open(href, '_blank');
+  } catch(err){}
+}, true);
+
 /* 统一 GET：带超时。
    原来直接 await fetch(u)，接口卡住时请求永远挂着，
    loading 状态解不开（系统测试发现）。
@@ -3180,6 +3202,20 @@ async function openPost(id, fromEl, opts){
       const only = toSrc(gallery[0]);
       one.onclick = () => openViewer(only, [only]);
     }
+    /* V284 · 图集 图片→实况 映射（放大查看器用） */
+    (function(){
+      try {
+        window.__liveMap = window.__liveMap || {};
+        gallery.forEach((u, i) => {
+          const lu = galleryLive[i];
+          if (!lu) return;
+          window.__liveMap[u] = lu;
+          window.__liveMap[toSrc(u)] = lu;
+          window.__liveMap[vSrc(u)] = lu;
+        });
+      } catch(e){}
+    })();
+
     /* V283 · 预热实况转码：打开帖子就后台请一次 /live（服务端把 .mov 转成 mp4 缓存），切到实况时基本秒开 */
     (function(){
       try {
@@ -8187,6 +8223,7 @@ function zoomViewer(dir){
   applyVScale();
 }
 function openViewer(src,list){
+  window.__viewerLivePlayed = new Set();   /* V284 · 每次打开查看器允许自动播一遍实况 */
   vList=(list&&list.length?list:[src]);
   const _multi = vList.length > 1;
   const _b1 = document.getElementById('viewerPrev'), _b2 = document.getElementById('viewerNext');
@@ -8199,6 +8236,69 @@ function openViewer(src,list){
   applyVScale();
   $('#viewerCnt').textContent=`${vIdx+1} / ${vList.length}`;
   $('#viewer').classList.add('show');
+  try{ viewerLiveSync(vList[vIdx]); }catch(e){}
+}
+/* V284 · 放大查看器里的实况照片：自动播一遍（每次打开/切到该图）、点徽标重播、声音开关（徽标下方） */
+function viewerLiveSync(raw){
+  const vw = document.getElementById('viewer');
+  if (!vw) return;
+  let v = document.getElementById('viewerVid');
+  if (!v){
+    if (!window.__viewerLivePlayed) window.__viewerLivePlayed = new Set();
+    v = document.createElement('video');
+    v.id = 'viewerVid'; v.className = 'viewer-vid';
+    v.muted = true; v.playsInline = true; v.preload = 'none'; v.hidden = true;
+    const badge = document.createElement('span');
+    badge.id = 'viewerLiveBadge'; badge.className = 'live-badge viewer-live-badge'; badge.hidden = true;
+    badge.title = '实况照片'; badge.setAttribute('aria-label', '实况照片');
+    badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg>';
+    const snd = document.createElement('span');
+    snd.id = 'viewerLiveSnd'; snd.className = 'live-snd viewer-live-snd'; snd.hidden = true;
+    snd.title = '关闭声音';
+    snd.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 6v12l-4.8-3.5H4z" fill="currentColor"/><path class="w1" d="M15 9.2a4 4 0 010 5.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="w2" d="M17.4 7a7.2 7.2 0 010 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="mute" d="M15.6 9.4l4.6 5.2m0-5.2l-4.6 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+    vw.appendChild(v); vw.appendChild(badge); vw.appendChild(snd);
+    const syncSnd = () => { snd.classList.toggle('off', !!v.muted); snd.title = v.muted ? '打开声音' : '关闭声音'; };
+    const stop = () => {
+      try { v.pause(); } catch(e){}
+      v.hidden = true; snd.hidden = true;
+      const im = document.getElementById('viewerImg'); if (im) im.style.visibility = '';
+    };
+    const play = () => {
+      const cur = window.__viewerLiveCur || '';
+      if (!cur) return;
+      const src = (window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(cur);
+      if (v.getAttribute('src') !== src) v.setAttribute('src', src);
+      try { v.currentTime = 0; } catch(e){}
+      v.muted = false;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => { if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} } });
+      v.hidden = false; snd.hidden = false; syncSnd();
+      const im = document.getElementById('viewerImg'); if (im) im.style.visibility = 'hidden';
+    };
+    v.addEventListener('ended', stop);
+    v.addEventListener('error', stop);
+    badge.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); play(); });
+    snd.addEventListener('click', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (v.hidden){ play(); return; }
+      v.muted = !v.muted; syncSnd();
+      if (!v.muted){ try { const p = v.play(); if (p && p.catch) p.catch(()=>{}); } catch(e){} }
+    });
+    v.__viewerPlay = play;
+    v.__viewerStop = stop;
+  }
+  const map = window.__liveMap || {};
+  const live = map[raw] || map[vSrc(raw)] || '';
+  window.__viewerLiveCur = live;
+  const badge = document.getElementById('viewerLiveBadge');
+  const snd = document.getElementById('viewerLiveSnd');
+  try { if (v.__viewerStop) v.__viewerStop(); else { v.pause(); v.hidden = true; snd.hidden = true; } } catch(e){}
+  if (badge) badge.hidden = !live;
+  if (snd) snd.hidden = true;
+  if (live && !window.__viewerLivePlayed.has(live)){
+    window.__viewerLivePlayed.add(live);
+    try { v.__viewerPlay(); } catch(e){}
+  }
 }
 function stepViewer(d){
   if(!vList.length) return;
@@ -8208,8 +8308,9 @@ function stepViewer(d){
   $('#viewerImg').src=vSrc(vList[vIdx]);
   applyVScale();
   $('#viewerCnt').textContent=`${vIdx+1} / ${vList.length}`;
+  try{ viewerLiveSync(vList[vIdx]); }catch(e){}
 }
-function closeViewer(){ $('#viewer').classList.remove('show'); vScale=1; vPanX=0; vPanY=0; }
+function closeViewer(){ $('#viewer').classList.remove('show'); vScale=1; vPanX=0; vPanY=0; try{ const vv=document.getElementById('viewerVid'); if (vv && vv.__viewerStop) vv.__viewerStop(); const im=document.getElementById('viewerImg'); if (im) im.style.visibility=''; }catch(e){} }
 /* 列表内就地把封面换成播放器。
    用元素级绑定而不是事件委托：委托在捕获阶段容易被别处的 stopPropagation 打乱，
    而视频这块交互又必须稳定响应。 */

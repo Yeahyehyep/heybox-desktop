@@ -47854,3 +47854,30 @@ html.v2 .content-head.searching #headTabs{
 /* 图集背景改深色：切图时图片未加载也不会露出白色 */
 .post-media, .post-media .pg-img{ background: #111318 !important; }
 .pg-blur{ background-color: #111318; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V284 · 声音图标移到实况图标下方并居中；放大查看器里的实况视频/徽标/声音
+   ═══════════════════════════════════════════════════════════════ */
+.live-wrap .live-snd{
+  left: 8px !important; right: auto !important; bottom: auto !important; top: 38px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  padding: 0 !important; line-height: 0;
+}
+.post-media .pg-img .pg-live-snd{
+  left: 10px !important; right: auto !important; bottom: auto !important; top: 42px !important;
+}
+.live-snd svg{ margin: 0 !important; transform: translateX(0.6px); }
+
+.viewer .viewer-vid{
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  max-width: 92vw; max-height: 88vh; object-fit: contain; border-radius: 6px; z-index: 1; background: transparent;
+}
+.viewer .viewer-vid[hidden]{ display: none !important; }
+.viewer .viewer-live-badge{ position: absolute; left: 24px; top: 22px; z-index: 3; }
+.viewer .viewer-live-snd{
+  position: absolute !important; left: 24px !important; top: 54px !important; right: auto !important; bottom: auto !important;
+  z-index: 3; display: inline-flex !important; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+}
+.viewer .viewer-live-snd[hidden], .viewer .viewer-live-badge[hidden]{ display: none !important; }
