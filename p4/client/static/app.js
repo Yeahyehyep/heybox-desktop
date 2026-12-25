@@ -8265,9 +8265,26 @@ function applyVScale(){
   im.style.transform =
     'translate(' + vPanX + 'px,' + vPanY + 'px) scale(' + vScale.toFixed(3) + ')';
   im.style.cursor = vScale > 1 ? 'grab' : 'zoom-in';
+  const vv = document.getElementById('viewerVid');
+  if (vv){
+    vv.style.transformOrigin = 'center center';
+    vv.style.transform = 'translate(calc(-50% + ' + vPanX + 'px), calc(-50% + ' + vPanY + 'px)) scale(' + vScale.toFixed(3) + ')';
+  }
   const box = document.querySelector('#viewerStage') || document.querySelector('#viewer');
   /* 放大时锁住滚动（靠拖拽平移），原始尺寸时允许上下滚动看长图 */
   if (box) box.style.overflow = vScale > 1 ? 'hidden' : 'auto';
+}
+/* V289 · 放大查看器里的实况视频尺寸对齐当前图片的显示尺寸（转码后视频只有 540 宽，不能让它决定显示大小） */
+function fitViewerVid(){
+  const v = document.getElementById('viewerVid');
+  const im = document.getElementById('viewerImg');
+  if (!v || !im) return;
+  const w = im.offsetWidth, h = im.offsetHeight;
+  if (!w || !h) return;
+  v.style.width = w + 'px';
+  v.style.height = h + 'px';
+  v.style.maxWidth = 'none';
+  v.style.maxHeight = 'none';
 }
 function zoomViewer(dir){
   if (dir === -99){ vScale = 1; vPanX = 0; vPanY = 0; applyVScale(); return; }
@@ -8327,6 +8344,7 @@ function viewerLiveSync(raw){
       v.muted = false;
       const p = v.play();
       if (p && p.catch) p.catch(() => { if (!v.muted){ v.muted = true; syncSnd(); try { const p2 = v.play(); if (p2 && p2.catch) p2.catch(()=>{}); } catch(e){} } });
+      try { fitViewerVid(); } catch(e){}
       v.hidden = false; snd.hidden = false; syncSnd();
       const im = document.getElementById('viewerImg'); if (im) im.style.visibility = 'hidden';
     };
@@ -8361,6 +8379,12 @@ function viewerLiveSync(raw){
   try { if (v.__viewerStop) v.__viewerStop(); else { v.pause(); v.hidden = true; snd.hidden = true; } } catch(e){}
   if (badge) badge.hidden = !live;
   if (snd) snd.hidden = true;
+  /* V289 · 视频尺寸跟当前图片一致（图片加载完后重新量一次） */
+  try {
+    const im0 = document.getElementById('viewerImg');
+    if (im0){ im0.removeEventListener('load', fitViewerVid); im0.addEventListener('load', fitViewerVid); }
+    fitViewerVid();
+  } catch(e){}
   if (live && !window.__viewerLivePlayed.has(live)){
     window.__viewerLivePlayed.add(live);
     try { v.__viewerPlay(); } catch(e){}

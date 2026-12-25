@@ -47919,3 +47919,7 @@ html.v2 .content-head.searching #headTabs{
 
 /* 外链悬停也不要下划线 */
 .post-text a:hover, .floor-text a:hover, .sub-row a:hover, .post-main a:hover, .cm-editor a:hover{ text-decoration: none !important; }
+
+
+/* V289 · 查看器实况视频：尺寸由 JS 对齐图片（覆盖 max-width/height 约束），仍居中 */
+.viewer .viewer-vid{ max-width: none !important; max-height: none !important; }
