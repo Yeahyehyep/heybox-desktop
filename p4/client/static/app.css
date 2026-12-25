@@ -47637,3 +47637,27 @@ html.v2 .content-head.searching #headTabs{
   background: #3ba55d !important; color: #fff !important;
   border-radius: 4px; padding: 2px 6px; font-size: 10.5px; font-weight: 700;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V275 · iOS 风格：分段滑块（ios-thumb 白底滑动）、类型切换不闪（行高动画+不重画整页）
+   ═══════════════════════════════════════════════════════════════ */
+/* 段内白色滑块交给 ios-thumb；按钮自身不再铺白底（否则双白块） */
+.sf-seg .ios-thumb{
+  background: #fff !important; box-shadow: 0 1px 4px rgba(20,40,80,.14) !important;
+  border-radius: 999px !important;
+}
+.sf-seg .sf-seg-btn.on{
+  background: transparent !important; color: #1465e0 !important; box-shadow: none !important;
+}
+.sf-seg .sf-seg-btn{ position: relative; z-index: 1; }
+
+/* 排序/时间行在非「内容」类型时收起：用 max-height 过渡，列表跟着平滑滑动，不跳不闪 */
+.sf-bar.fbox .sf-row{
+  overflow: hidden; max-height: 80px;
+  transition: max-height .3s cubic-bezier(.22,.8,.36,1), opacity .2s ease, padding .22s ease, border-color .2s ease;
+}
+.sf-bar.fbox .sf-row.sf-hide{
+  max-height: 0 !important; opacity: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important;
+  border-top-color: transparent !important; pointer-events: none;
+}

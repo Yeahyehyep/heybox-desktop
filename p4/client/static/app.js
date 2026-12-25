@@ -6156,6 +6156,8 @@ function searchFilterBar(d, type){
 function bindSearchFilters(stage, type){
   const bar = stage.querySelector('.sf-bar');
   if (!bar) return;
+  /* V275 · iOS 滑动指示块：类型 / 排序 / 时间 三段都上 iosBind（白底滑块滑动） */
+  bar.querySelectorAll('.sf-seg').forEach(seg => { try{ iosBind(seg, { active: '.on' }); }catch(e){} });
   bar.querySelectorAll('[data-type]').forEach(b => {
     b.onclick = () => {
       const t = b.dataset.type || 'link';
@@ -6166,7 +6168,8 @@ function bindSearchFilters(stage, type){
       window.__sTypeChip = (t === 'link') ? lab : '';
       sType = t;
       sSort = ''; sTime = ''; sGType = ''; sOff = 0;
-      renderSearchPage(t, stage);
+      /* V275 · 换类型不再整页重画（会闪）→ 只切分段 + 收起/展开筛选行 + 换列表 */
+      switchSearchType(t, stage);
     };
   });
   bar.querySelectorAll('[data-sort]').forEach(b => {
@@ -6637,8 +6640,34 @@ async function refreshSearchResults(stage, type){
   if (old && old.isConnected) old.outerHTML = html;
   else stage.insertAdjacentHTML('beforeend', html);
   const nw = stage.querySelector('.post-list, .u-cards, .sg-list');
-  if (nw) replayAnim(nw, 'hb-fade');
+  if (nw){
+    nw.style.opacity = '0';
+    void nw.offsetWidth;
+    nw.style.transition = 'opacity .2s ease';
+    requestAnimationFrame(() => { nw.style.opacity = '1'; });
+  }
   bindSearchResults(stage, type);
+}
+
+/* V275 · 切类型：不重画整个搜索页（无闪），只改分段选中态 + 筛选行收起动画 + 换列表 */
+async function switchSearchType(t, stage){
+  const bar = stage.querySelector('.sf-bar');
+  if (!bar){ renderSearchPage(t, stage); return; }
+  sType = t || 'link';
+  sSort = ''; sTime = ''; sGType = ''; sOff = 0;
+  window.__sLastType = sType;
+  const isLink = (sType === 'link');
+  bar.querySelectorAll('.sf-type-row .sf-seg-btn').forEach(b => {
+    const on = (b.dataset.type === sType) && (sType !== 'link' || b.dataset.t === (window.__sTypeChip || '全部'));
+    b.classList.toggle('on', on);
+  });
+  bar.querySelectorAll('.sf-row').forEach(r => {
+    if (r.classList.contains('sf-type-row')) return;
+    r.classList.toggle('sf-hide', !isLink);
+  });
+  bar.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('on', (b.dataset.sort || '') === 'default'));
+  bar.querySelectorAll('[data-time]').forEach(b => b.classList.toggle('on', (b.dataset.time || '') === ''));
+  await refreshSearchResults(stage, sType);
 }
 function setSearchBusy(bar, on){
   if (!bar) return;
