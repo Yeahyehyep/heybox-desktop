@@ -333,7 +333,7 @@ function hydrateGameCards(root){
           '<div class="pgc-name">' + esc(g.name || '') + '</div>' +
           (desc ? '<div class="pgc-desc">' + esc(desc) + '</div>' : '') +
           '<div class="pgc-row">' +
-            (sc ? '<span class="pgc-score"><i>★</i>' + esc(sc) + '</span>' : '') +
+            (sc ? '<span class="pgc-score">' + esc(sc) + '</span>' : '') +
             (price ? '<span class="pgc-price">' + price + '</span>' : '') +
           '</div>' +
         '</div>' +
@@ -3136,13 +3136,29 @@ async function openPost(id, fromEl, opts){
       const dots = arr(inner.querySelectorAll('.pg-dots i'));
       const cnt = inner.querySelector('.pg-count');
       let cur = 0;
+      /* V283 · 切图先预加载再换（避免中间出现白/空帧导致卡一下），并预加载前后两张 */
+      const preload = (u) => { try { const im = new Image(); im.src = u; } catch(e){} };
       const go = (i) => {
-        cur = (i + gallery.length) % gallery.length;
-        const src = toSrc(gallery[cur]);
-        img.src = src;
-        if (blur) blur.style.backgroundImage = 'url(' + src + ')';
-        dots.forEach((d, k) => d.classList.toggle('on', k === cur));
-        if (cnt) cnt.textContent = (cur + 1) + '/' + gallery.length;
+        const next = (i + gallery.length) % gallery.length;
+        const src = toSrc(gallery[next]);
+        const apply = () => {
+          cur = next;
+          img.src = src;
+          if (blur) blur.style.backgroundImage = 'url(' + src + ')';
+          dots.forEach((d, k) => d.classList.toggle('on', k === cur));
+          if (cnt) cnt.textContent = (cur + 1) + '/' + gallery.length;
+          preload(toSrc(gallery[(cur + 1) % gallery.length]));
+          preload(toSrc(gallery[(cur - 1 + gallery.length) % gallery.length]));
+        };
+        try {
+          const pre = new Image();
+          let done = false;
+          const once = () => { if (!done){ done = true; apply(); } };
+          pre.onload = once; pre.onerror = once;
+          pre.src = src;
+          if (pre.complete) once();
+          setTimeout(once, 700);   /* 兜底：慢网也不至于卡住 */
+        } catch(e){ apply(); }
       };
       inner.querySelectorAll('.pg-nav').forEach(b => b.onclick = () => go(cur + Number(b.dataset.step)));
       const mEl = inner.querySelector('.post-media');
@@ -3164,6 +3180,18 @@ async function openPost(id, fromEl, opts){
       const only = toSrc(gallery[0]);
       one.onclick = () => openViewer(only, [only]);
     }
+    /* V283 · 预热实况转码：打开帖子就后台请一次 /live（服务端把 .mov 转成 mp4 缓存），切到实况时基本秒开 */
+    (function(){
+      try {
+        const seen = new Set();
+        galleryLive.forEach(u => {
+          if (!u || seen.has(u)) return;
+          seen.add(u);
+          fetch((window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(u)).catch(()=>{});
+        });
+      } catch(e){}
+    })();
+
     /* V281 · 图集里的实况照片：当前图是实况时自动播一遍（同 url 只自动一次）；点徽标重播；声音按钮切换 */
     (function(){
       const box = inner.querySelector('.post-media');

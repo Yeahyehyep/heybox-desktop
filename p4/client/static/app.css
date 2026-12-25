@@ -47835,3 +47835,22 @@ html.v2 .content-head.searching #headTabs{
 
 /* V282b · .post-text img 的 margin 14px 把游戏卡封面撑出上下空白 → 封面 margin 归零 */
 .pc-gamecard .pgc-pic{ margin: 0 !important; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V283 · 评分徽标变轻；图集徽标/声音修正显示；切图不闪白；评分更小
+   ═══════════════════════════════════════════════════════════════ */
+/* 评分徽标：小一号、去掉★、浅底描边（不再厚重） */
+.pc-gamecard .pgc-score{
+  background: #fff5e6 !important; color: #d98410 !important;
+  border: 1px solid #f2c883 !important; border-radius: 6px !important;
+  padding: 1px 6px !important; font-size: 12px !important; font-weight: 800 !important;
+  line-height: 1.35 !important; box-shadow: none !important; gap: 0 !important;
+}
+/* 图集里 hidden 的徽标/声音必须真的隐藏（.live-badge 的 display:inline-flex 会盖掉 hidden 属性） */
+.post-media .pg-img .pg-live-badge[hidden], .post-media .pg-img .pg-live-snd[hidden]{ display: none !important; }
+.post-media .pg-img .pg-live-badge{ display: inline-flex !important; }
+.post-media .pg-img .pg-live-snd{ display: inline-flex !important; }
+/* 图集背景改深色：切图时图片未加载也不会露出白色 */
+.post-media, .post-media .pg-img{ background: #111318 !important; }
+.pg-blur{ background-color: #111318; }
