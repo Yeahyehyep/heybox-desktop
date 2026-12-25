@@ -2034,9 +2034,11 @@ def handle_api(c, route, q):
     if route == "/api/myreview":
         d = api(c, "/bbs/app/link/game/comment/mine", {"appid": g("appid")}, 60)
         r = d.get("result") or {}
+        _lk = r.get("link") or {}
         return {"status": d.get("status"), "exists": bool(r.get("exists")),
                 "impression": r.get("impression_score") or 0,
-                "linkid": str(r.get("link") or "")}
+                "linkid": str(_lk.get("linkid") or "") if isinstance(_lk, dict) else "",
+                "link": _lk if isinstance(_lk, dict) else {}}
 
     if route == "/api/dimlabels":
         # 评分维度的 5 档文案（用于「印象评分」把分数翻译成词）

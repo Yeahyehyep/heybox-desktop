@@ -446,8 +446,11 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             let c = st.client();
             let d = api(&c, "/bbs/app/link/game/comment/mine", &[("appid".into(), g(q, "appid", ""))], 60, "GET").await;
             let r = d.get("result").cloned().unwrap_or(json!({}));
+            let lk = r.get("link").cloned().unwrap_or(Value::Null);
+            let lid_s = lk.get("linkid").map(|v| match v { Value::String(s) => s.clone(), o => o.to_string() }).unwrap_or_default();
             Some(json!({"status": d.get("status"), "exists": b0(r.get("exists")),
-                "impression": n0(r.get("impression_score").unwrap_or(&Value::Null)), "linkid": v_str(&r, "link")}))
+                "impression": n0(r.get("impression_score").unwrap_or(&Value::Null)),
+                "linkid": lid_s, "link": lk}))
         }
         "/api/mygamecomment" => {
             let c = st.client();

@@ -10293,6 +10293,15 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         } catch (e){}
       };
       const render = (sort) => {
+        /* V251 · 刚发布的评价上游列表可能还没收录：先把乐观评价（__gvMineItem）置顶，等真实列表出现后让位 */
+        try {
+          const mi = window.__gvMineItem;
+          if (mi && sort === 'new'){
+            const hasReal = all.some(x => String(x.linkid) === String(mi.linkid) && !x._mine);
+            if (hasReal) window.__gvMineItem = null;
+            else if (!all.some(x => String(x.linkid) === String(mi.linkid))) all.unshift(mi);
+          }
+        } catch (e){}
         let list = applyFilter(all);
         if (window.__gvDeletedLinks && window.__gvDeletedLinks.size){
           list = list.filter(x => !window.__gvDeletedLinks.has(String(x.linkid)));
@@ -10854,14 +10863,34 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             if (btn.dataset.busy) return;
             btn.dataset.busy = '1'; btn.textContent = '发布中…';
             try {
-              const r = await get('/api/newpost?appid=' + aid + '&score=' + Number(sw ? sw.dataset.v : 5) + '&text=' + encodeURIComponent(text));
+              const chosenScore = Number(sw ? sw.dataset.v : 5);
+              const r = await get('/api/newpost?appid=' + aid + '&score=' + chosenScore + '&text=' + encodeURIComponent(text));
               if (r && r.ok){
                 toast('已发布');
                 ta.value = ''; fit(); setStars(5);
-                /* V246 · 发完切到「最新」并重载，新评价排在最上面 */
+                /* V251 · 乐观置顶：用 myreview 取回刚发的评价，先插到「最新」列表最上面（不等上游收录） */
+                try {
+                  const mr = await get('/api/myreview?appid=' + aid);
+                  const lk = (mr && (mr.link || (mr.result && mr.result.link))) || null;
+                  if (lk && lk.linkid){
+                    const lid = String(lk.linkid);
+                    let nick = '';
+                    try { const st = await get('/api/status', 8000); nick = (st && st.nickname) || ''; } catch (e){}
+                    const tnow = Number(lk.create_at || Math.floor(Date.now() / 1000));
+                    window.__gvMineItem = {
+                      linkid: lid, text: lk.description || text, score: Number(lk.score || chosenScore),
+                      up: 0, down: 0, happy: 0, cmt: 0, create_at: tnow, modify_at: tnow,
+                      userid: myUid || String(lk.userid || ''), username: nick || '我', avatar: '',
+                      play_state: lk.play_state || '', usp: {}, _mine: true
+                    };
+                  }
+                } catch (e){}
+                /* 切到「最新」并重载（新评价排最上面） */
                 const nb = [...inner.querySelectorAll('#gvSorts button')].find(b => b.dataset.sort === 'new');
                 if (nb && !nb.classList.contains('on')){ nb.click(); }
                 else { await resetLoad(true); }
+                /* 3 秒后再同步一次真实数据（真实列表收录后乐观条目自动让位） */
+                setTimeout(() => { try { if (curSort2 === 'new') resetLoad(true); } catch (e){} }, 3000);
               } else {
                 const msg = (r && r.msg) || '发布失败';
                 toast(msg);

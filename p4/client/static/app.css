@@ -47211,3 +47211,18 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
 .gv-confirm-cancel{ background: #f2f2f7; color: #3a3a3c; }
 .gv-confirm-ok{ background: #e5484d; color: #fff; }
 .gv-confirm-btns button:active{ transform: scale(.97); }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V251 · 每条评价独立成卡片（白底 + 描边 + 轻阴影 + 间距）
+   ═══════════════════════════════════════════════════════════════ */
+#gdReview .gv-item{
+  background: #fff !important;
+  border: 1px solid #e8ecf2 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 1px 2px rgba(20,30,50,.05) !important;
+  margin-top: 12px !important;
+  padding: 12px 14px !important;
+}
+#gdReview .gv-item + .gv-item{ margin-top: 12px !important; }
+#gdReview #gvList > .gv-sentinel{ margin-top: 12px; }
