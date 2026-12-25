@@ -560,16 +560,19 @@ function queueLiveWarm(u){
   if (window.__liveWarmed.size >= 12) return;
   window.__liveWarmQ.push(u);
   if (window.__liveWarmTimer) return;
-  window.__liveWarmTimer = setInterval(function(){
+  const tick = function(){
     if (!window.__liveWarmQ.length){ clearInterval(window.__liveWarmTimer); window.__liveWarmTimer = null; return; }
     const x = window.__liveWarmQ.shift();
     window.__liveWarmed.add(x);
     try { fetch((window.__MEDIA_ORIGIN__ || '') + '/live?url=' + encodeURIComponent(x)).catch(function(){}); } catch(e){}
-  }, 650);
+  };
+  window.__liveWarmTimer = setInterval(tick, 350);
+  tick();   /* 第一个立刻开始预热，不等 350ms */
 }
 /* V285 · 从实况缩略图 URL 推出 live .mov 地址（列表接口只给 thumbs/imgs 没有 live_url） */
 function liveUrlFromThumb(u){
-  const m = String(u || '').match(/\/live\/(\d{4}\/\d{2}\/\d{2}\/[0-9a-f]+)\//i);
+  /* V287 · 两种缩略图形式：/live/<date>/<hash>/thumb.webp 和 /live/<date>/<hash>.webp 都要认 */
+  const m = String(u || '').match(/\/live\/(\d{4}\/\d{2}\/\d{2}\/[0-9a-f]+)(?:\/|\.webp)/i);
   return m ? ('https://imgheybox.max-c.com/live/' + m[1] + '/webp/video.mov') : '';
 }
 const vidU = (u, lid) => (window.__VID_BASE__ || '/video') + (lid
