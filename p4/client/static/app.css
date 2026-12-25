@@ -47738,3 +47738,37 @@ html.v2 .content-head.searching #headTabs{
 .live-snd .mute{ display: none; }
 .live-snd.off .w1, .live-snd.off .w2{ display: none; }
 .live-snd.off .mute{ display: inline; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V280 · 帖子游戏卡片 GG-B：左侧 16:9 封面（130px）+ 名字/简介/评分价格
+   ═══════════════════════════════════════════════════════════════ */
+.pc-gamecard .pgc-card{
+  display: flex !important; align-items: stretch !important; gap: 0 !important;
+  border: 1px solid #e6ebf2 !important; border-radius: 16px !important; overflow: hidden !important;
+  background: #fff !important; max-width: 460px; padding: 0 !important;
+  cursor: pointer; transition: border-color .14s, box-shadow .14s;
+}
+.pc-gamecard .pgc-card:hover{ border-color: #c4dbf8 !important; box-shadow: 0 6px 18px rgba(20,60,120,.08); }
+.pc-gamecard .pgc-pic{
+  width: 130px !important; min-width: 130px; height: auto !important; min-height: 74px;
+  flex: none; object-fit: cover !important; border-radius: 0 !important; display: block; background: #e9edf4;
+}
+.pc-gamecard .pgc-body{
+  flex: 1; min-width: 0; padding: 11px 14px;
+  display: flex; flex-direction: column; justify-content: center; gap: 6px;
+}
+.pc-gamecard .pgc-name{
+  font-size: 14px !important; font-weight: 800; color: #1c1c1e;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pc-gamecard .pgc-desc{ font-size: 10.5px; color: #9aa3b2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-gamecard .pgc-row{ display: flex; align-items: center; gap: 7px; font-size: 11px; color: #8b95a6; }
+.pc-gamecard .pgc-score{ color: #e08a1e !important; font-weight: 800 !important; font-size: 11px !important; }
+.pc-gamecard .pgc-price{ color: #1f2937 !important; font-weight: 800 !important; }
+.pc-gamecard .pgc-price s{ color: #9aa3b2 !important; text-decoration: line-through; font-weight: 400; font-size: 10px; }
+.pc-gamecard .pgc-price em{
+  font-style: normal; background: #3ba55d !important; color: #fff !important;
+  font-size: 9.5px !important; font-weight: 700; border-radius: 4px; padding: 1px 5px; margin-left: 2px;
+}
+.pc-gamecard .pgc-go{ display: none !important; }

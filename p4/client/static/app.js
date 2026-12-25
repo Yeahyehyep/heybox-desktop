@@ -319,12 +319,25 @@ function hydrateGameCards(root){
           if (Number(pr.discount || 0) > 0) price += ' <em>-' + pr.discount + '%</em>';
         }
       }
+      /* V280 · GG-B：左 16:9 封面 + 右侧 名字/简介/评分价格 */
+      const gs = arr(g.genres).map(x => typeof x === 'string' ? x : (x && (x.name || x.text))).filter(Boolean);
+      let desc = gs.slice(0, 3).join(' · ');
+      if (!desc){
+        const tg = arr(g.common_tags).map(x => typeof x === 'string' ? x : (x && (x.name || x.text))).filter(Boolean);
+        desc = tg.slice(0, 3).join(' · ');
+      }
+      if (!desc) desc = String(g.about_the_game || g.share_desc || '').replace(/<[^>]+>/g, '').trim().slice(0, 46);
       c.innerHTML = '<div class="pgc-card" data-appid="' + esc(String(g.steam_appid || g.appid || aid)) + '" data-name="' + esc(g.name || '') + '">' +
         (pic ? '<img class="pgc-pic" src="' + imgU(pic) + '" loading="lazy" alt="">' : '<span class="pgc-pic"></span>') +
-        '<div class="pgc-meta"><div class="pgc-name">' + esc(g.name || '') + '</div>' +
-          '<div class="pgc-sub">' + (sc ? '<span class="pgc-score">' + esc(sc) + '</span>' : '') +
-            (price ? '<span class="pgc-price">' + price + '</span>' : '') + '</div></div>' +
-        '<span class="pgc-go">›</span></div>';
+        '<div class="pgc-body">' +
+          '<div class="pgc-name">' + esc(g.name || '') + '</div>' +
+          (desc ? '<div class="pgc-desc">' + esc(desc) + '</div>' : '') +
+          '<div class="pgc-row">' +
+            (sc ? '<span class="pgc-score">评分 ' + esc(sc) + '</span>' : '') +
+            (price ? '<span class="pgc-price">' + price + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div>';
       const card = c.querySelector('.pgc-card');
       if (card) card.onclick = () => { try { openGame(card.dataset.appid, card.dataset.name || '', '', false); } catch(e){} };
     }).catch(() => { c.innerHTML = ''; });
