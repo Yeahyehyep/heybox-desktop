@@ -47113,3 +47113,19 @@ html[data-theme="glass"] #userPanel .u-tabbar > .ios-thumb{
   background: linear-gradient(135deg, #2f86ff, #1467e8); color: #fff; font-weight: 700; cursor: pointer;
   white-space: nowrap;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V243 · 评价区：去掉头部 拥有/想玩/全部 分段；下拉打开时置顶（不被下一行筛选项挡）；
+      官方小黑盒表情图标；关闭详情瞬时定位
+   ═══════════════════════════════════════════════════════════════ */
+/* 打开的下拉置顶：同一行/下一行的 gv-drop 都不再盖住它 */
+#gdReview .gv-filters .gv-drop.open{ z-index: 120 !important; }
+#gdReview .gv-filters .gv-drop.open .gv-menu{ z-index: 130 !important; }
+
+/* 官方表情图标（有用/没用/欢乐/讨论 前） */
+#gdReview .gv-acts .gv-act .gv-emo{
+  width: 15px; height: 15px; display: inline-block; object-fit: contain;
+  flex: none; border-radius: 3px;
+}
+#gdReview .gv-acts .gv-act{ gap: 5px; }

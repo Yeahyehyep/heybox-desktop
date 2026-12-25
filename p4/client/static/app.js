@@ -913,7 +913,10 @@ function navBackCommunity(){
       .then(() => {
         if (prev.scroll){
           const sc = document.querySelector('.scroller') || document.scrollingElement;
-          if (sc) sc.scrollTop = prev.scroll;
+          if (sc){
+            if (typeof window.setScrollInstant === 'function') window.setScrollInstant(sc, prev.scroll);
+            else sc.scrollTop = prev.scroll;
+          }
         }
       })
       .catch(()=>{})
@@ -2519,7 +2522,11 @@ window.__pageBack = function(){
   document.body.appendChild(e.panel);
   e.panel.classList.add('show');
   const sc = e.panel.querySelector('.panel-inner');
-  if (sc && e.scroll) sc.scrollTop = e.scroll;
+  if (sc && e.scroll){
+    /* V243 · 关掉帖子/评论详情回到原页时直接定位，不要从顶部滑下来的动画 */
+    if (typeof window.setScrollInstant === 'function') window.setScrollInstant(sc, e.scroll);
+    else sc.scrollTop = e.scroll;
+  }
   window.__pageTop = { kind: e.kind, id: e.id };
   window.__curView = e.curView || (e.kind === 'user' ? { type: 'user', id: e.id } : (e.kind === 'post' ? { type: 'post', id: e.id } : null));
   if (e.kind === 'game' && e.gameStack) window.__gameStack = e.gameStack;
@@ -4127,14 +4134,20 @@ function navBackFrom(kind){
       openUser(prev.id).then(() => {
         if (prev.scroll){
           const el = document.querySelector('#userPanelInner');
-          if (el) el.scrollTop = prev.scroll;
+          if (el){
+            if (typeof window.setScrollInstant === 'function') window.setScrollInstant(el, prev.scroll);
+            else el.scrollTop = prev.scroll;
+          }
         }
       }).catch(()=>{}).finally(fin);
     } else {
       openPost(prev.id, null).then(() => {
         if (prev.scroll){
           const el = document.querySelector('.post-main-scroll');
-          if (el) el.scrollTop = prev.scroll;
+          if (el){
+            if (typeof window.setScrollInstant === 'function') window.setScrollInstant(el, prev.scroll);
+            else el.scrollTop = prev.scroll;
+          }
         }
       }).catch(()=>{}).finally(fin);
     }
@@ -9279,12 +9292,6 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         '<div class="gd-sec gd-review" id="gdReview">' +
           '<div class="gv-head">' +
             '<span class="gv-title">游戏评价</span>' +
-            '<div class="gv-scope-seg" id="gvScopeSeg">' +
-              '<span class="gv-thumb"></span>' +
-              '<button class="on" data-v="1">拥有</button>' +
-              '<button data-v="0">想玩</button>' +
-              '<button data-v="">全部</button>' +
-            '</div>' +
             '<div class="gv-tabs" id="gvTabs">' +
               '<span class="gv-thumb"></span>' +
               '<button class="on" data-t="stat">评分统计</button>' +
@@ -9349,10 +9356,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
                   ([v, t], i2) => '<div class="it' + (i2 === 0 ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
                 ).join('') +
               '</div></div>' +
-            '<div class="gv-drop" data-f="comtype"><span class="gv-chip" id="gvComtypeChip">是否拥有游戏 <b>拥有</b> ▾</span>' +
+            '<div class="gv-drop" data-f="comtype"><span class="gv-chip" id="gvComtypeChip">是否拥有游戏 <b>全部</b> ▾</span>' +
               '<div class="gv-menu" hidden>' +
                 [['','全部'],['1','拥有'],['0','想玩']].map(
-                  ([v, t], i2) => '<div class="it' + (v === '1' ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
+                  ([v, t], i2) => '<div class="it' + (v === '' ? ' on' : '') + '" data-v="' + v + '">' + t + '</div>'
                 ).join('') +
               '</div></div>' +
           '</div>' +
@@ -10294,10 +10301,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             '<div class="gv-text' + (long ? ' fold' : '') + '">' + emojiText(esc(txt)) + '</div>' +
             (long ? '<button class="gv-more">查看全文</button>' : '') +
             '<div class="gv-acts">' +
-              '<span class="gv-act"><i>👍</i>有用 ' + r2.up + '</span>' +
-              '<span class="gv-act"><i>👎</i>没用 ' + r2.down + '</span>' +
-              '<span class="gv-act"><i>😄</i>欢乐 ' + r2.happy + '</span>' +
-              '<span class="gv-act"><i>💬</i>讨论 ' + r2.cmt + '</span>' +
+              '<span class="gv-act"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_163.png') + '" alt="" loading="lazy">有用 ' + r2.up + '</span>' +
+              '<span class="gv-act"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_162.png') + '" alt="" loading="lazy">没用 ' + r2.down + '</span>' +
+              '<span class="gv-act"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_32.png') + '" alt="" loading="lazy">欢乐 ' + r2.happy + '</span>' +
+              '<span class="gv-act"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/oa/2022/06/21/a7423566650ce7980cdc2a41170a604d.png') + '" alt="" loading="lazy">讨论 ' + r2.cmt + '</span>' +
             '</div>' +
           '</div>';
         }).join('') : '<div class="empty" style="padding:20px 0">还没有玩家评价</div>';
@@ -10357,7 +10364,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       };
       const aid = encodeURIComponent(String(g.steam_appid || g.appid || appid));
       let offset = 0, doneFlag = false, loading = false, rounds = 0;
-      let comtype = '1';         /* '' 全部 / '1' 玩过(拥有) / '0' 想玩 */
+      let comtype = '';          /* '' 全部 / '1' 玩过(拥有) / '0' 想玩 */
       let starFilter = '';      /* '' 全部 / '1'~'5' */
       let sortType = '';        /* '' 默认推荐 / '1' 最新 / '2' 有用 / '4' 欢乐 */
       const resetLoad = async () => {
@@ -10654,13 +10661,16 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         chip.onclick = (ev) => {
           ev.stopPropagation();
           inner.querySelectorAll('#gvFilters .gv-menu').forEach(m => { if (m !== menu) m.hidden = true; });
+          inner.querySelectorAll('#gvFilters .gv-drop').forEach(d => { if (d !== dropEl) d.classList.remove('open'); });
           menu.hidden = !menu.hidden;
+          dropEl.classList.toggle('open', !menu.hidden);
         };
         menu.querySelectorAll('.it').forEach(it => {
           it.onclick = (ev) => {
             ev.stopPropagation();
             menu.querySelectorAll('.it').forEach(x => x.classList.toggle('on', x === it));
             menu.hidden = true;
+            dropEl.classList.remove('open');
             const label = it.textContent.trim();
             const name = chip.textContent.trim().split(' ')[0];
             chip.innerHTML = name + ' <b>' + esc(label) + '</b> ▾';
@@ -10686,6 +10696,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       });
       document.addEventListener('click', () => {
         inner.querySelectorAll('#gvFilters .gv-menu').forEach(m => m.hidden = true);
+        inner.querySelectorAll('#gvFilters .gv-drop').forEach(d => d.classList.remove('open'));
       }, { once: true });
       /* 点击发布评价 */
       const pub = inner.querySelector('#gvPublish');
