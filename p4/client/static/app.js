@@ -551,6 +551,11 @@ function vApplyProgress(v, url){
 
 /* V150 · 带 link_id 时也把列表里拿到的直链带过去：代理优先用直链（省一次 link/tree 解析）；
    直链过期再回退到按 link_id 现取 */
+/* V285 · 从实况缩略图 URL 推出 live .mov 地址（列表接口只给 thumbs/imgs 没有 live_url） */
+function liveUrlFromThumb(u){
+  const m = String(u || '').match(/\/live\/(\d{4}\/\d{2}\/\d{2}\/[0-9a-f]+)\//i);
+  return m ? ('https://imgheybox.max-c.com/live/' + m[1] + '/webp/video.mov') : '';
+}
 const vidU = (u, lid) => (window.__VID_BASE__ || '/video') + (lid
   ? '?link_id=' + encodeURIComponent(String(lid))
   : '?url=' + encodeURIComponent(String(u || '')));
@@ -868,7 +873,9 @@ function mediaHtml(it){
       /* onerror 兜底：缩略图挂掉先换原图，原图也挂就标记为失效。
          实测有些老帖子的 thumbs 给的是 /web/bbs/xxx 这种缺 /thumb.jpeg
          后缀的不完整地址，源站直接 404。 */
-      return `<img src="${imgU(showSrc)}" loading="lazy" decoding="async" data-src="${esc(showSrc)}" data-full="${esc(full)}"${animated?' data-anim="1"':''}${ar?` style="aspect-ratio:${ar};--ar:${ar}"`:''} data-try="0" onerror="imgFallback(this)" alt="">`;
+      const liveU = liveUrlFromThumb(u) || liveUrlFromThumb(full);
+      const liveBadge = liveU ? '<span class="pc-live-badge" title="实况照片" aria-label="实况照片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.1 2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/></svg></span>' : '';
+      return `<span class="pc-mcell"><img src="${imgU(showSrc)}" loading="lazy" decoding="async" data-src="${esc(showSrc)}" data-full="${esc(full)}"${animated?' data-anim="1"':''}${ar?` style="aspect-ratio:${ar};--ar:${ar}"`:''} data-try="0" onerror="imgFallback(this)" alt="">${liveBadge}</span>`;
     }).join('')}</div>`;
 }
 /* 搜索结果的标题/摘要带服务端高亮标记 <em>…</em>，
@@ -3160,17 +3167,22 @@ async function openPost(id, fromEl, opts){
       let cur = 0;
       /* V283 · 切图先预加载再换（避免中间出现白/空帧导致卡一下），并预加载前后两张 */
       const preload = (u) => { try { const im = new Image(); im.src = u; } catch(e){} };
+      let goSeq = 0;
       const go = (i) => {
         const next = (i + gallery.length) % gallery.length;
+        /* V285 · 下标/小点/计数立即更新（快速连点也按最新下标累加，徽标同步不会错位）；
+           图片依然等预加载完再换，序列号保证只应用最后一次点击 */
+        cur = next;
+        dots.forEach((d, k) => d.classList.toggle('on', k === cur));
+        if (cnt) cnt.textContent = (cur + 1) + '/' + gallery.length;
+        const mySeq = ++goSeq;
         const src = toSrc(gallery[next]);
         const apply = () => {
-          cur = next;
+          if (mySeq !== goSeq) return;
           img.src = src;
           if (blur) blur.style.backgroundImage = 'url(' + src + ')';
-          dots.forEach((d, k) => d.classList.toggle('on', k === cur));
-          if (cnt) cnt.textContent = (cur + 1) + '/' + gallery.length;
-          preload(toSrc(gallery[(cur + 1) % gallery.length]));
-          preload(toSrc(gallery[(cur - 1 + gallery.length) % gallery.length]));
+          preload(toSrc(gallery[(next + 1) % gallery.length]));
+          preload(toSrc(gallery[(next - 1 + gallery.length) % gallery.length]));
         };
         try {
           const pre = new Image();
@@ -8288,7 +8300,7 @@ function viewerLiveSync(raw){
     v.__viewerStop = stop;
   }
   const map = window.__liveMap || {};
-  const live = map[raw] || map[vSrc(raw)] || '';
+  const live = map[raw] || map[vSrc(raw)] || liveUrlFromThumb(raw) || '';
   window.__viewerLiveCur = live;
   const badge = document.getElementById('viewerLiveBadge');
   const snd = document.getElementById('viewerLiveSnd');
