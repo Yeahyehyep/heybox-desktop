@@ -2995,7 +2995,11 @@ async function openPost(id, fromEl, opts){
       delBtn.textContent = '删除中…';
       try {
         const r = await get('/api/delpost?link_id=' + encodeURIComponent(lid));
-        if (r.ok) { toast('已删除'); closePost(); switchTab(state.tab); }
+        if (r.ok) {
+          toast('已删除');
+          try { if (typeof window.__gvReviewDeleted === 'function') window.__gvReviewDeleted(lid); } catch (e){}
+          closePost(); switchTab(state.tab);
+        }
         else { toast(r.msg || '删除失败'); delBtn.disabled = false; delBtn.textContent = '删除'; }
       } catch (e) { toast('删除失败'); delBtn.disabled = false; delBtn.textContent = '删除'; }
     };
@@ -10270,8 +10274,29 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         else if (filter.len === 'long') out = out.filter(x => String(x.text || '').length > 200);
         return out;
       };
+      /* V248 · 我的 uid（判断哪些评价是自己写的 → 显示删除按钮） */
+      let myUid = '';
+      try {
+        get('/api/status', 8000).then(st => {
+          myUid = String((st && st.heybox_id) || '');
+          if (myUid){ try { render(curSort2); } catch (e){} }
+        }).catch(()=>{});
+      } catch (e){}
+      window.__gvDeletedLinks = window.__gvDeletedLinks || new Set();
+      window.__gvReviewDeleted = (lid) => {
+        /* 帖子详情页删除成功后通知这里：立刻从评价列表里去掉 */
+        try {
+          window.__gvDeletedLinks.add(String(lid));
+          const n0 = all.length;
+          all = all.filter(x => String(x.linkid) !== String(lid));
+          if (all.length !== n0) render(curSort2);
+        } catch (e){}
+      };
       const render = (sort) => {
         let list = applyFilter(all);
+        if (window.__gvDeletedLinks && window.__gvDeletedLinks.size){
+          list = list.filter(x => !window.__gvDeletedLinks.has(String(x.linkid)));
+        }
         if (!list.length && all.length){
           box.innerHTML = '<div class="empty" style="padding:20px 0">没有符合筛选条件的评价</div>';
           return;
@@ -10310,6 +10335,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               '<span class="gv-act' + (Number(_usp.is_down) === 1 ? ' on' : '') + '" data-act="down"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_162.png') + '" alt="" loading="lazy">没用 <span class="n">' + r2.down + '</span></span>' +
               '<span class="gv-act" data-act="happy"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/heybox/emoji/cube_32.png') + '" alt="" loading="lazy">欢乐 <span class="n">' + r2.happy + '</span></span>' +
               '<span class="gv-act" data-act="cmt"><img class="gv-emo" src="' + imgU('https://imgheybox.max-c.com/oa/2022/06/21/a7423566650ce7980cdc2a41170a604d.png') + '" alt="" loading="lazy">讨论 <span class="n">' + r2.cmt + '</span></span>' +
+              (myUid && String(r2.userid || '') === myUid ? '<span class="gv-act gv-del" data-act="del">删除</span>' : '') +
             '</div>' +
           '</div>';
         }).join('') : '<div class="empty" style="padding:20px 0">还没有玩家评价</div>';
@@ -10321,6 +10347,26 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             const item = a.closest('.gv-item');
             const lid = item ? item.dataset.lid : '';
             const pop = () => { a.classList.remove('gv-pop'); void a.offsetWidth; a.classList.add('gv-pop'); };
+            if (act === 'del'){
+              /* V248 · 删除自己的评价：/api/delpost + 本地立刻移除（不等刷新、不等上游） */
+              let okDel = true;
+              try {
+                if (window.cmConfirm) okDel = await window.cmConfirm('删除后不可恢复，确定要删除这条评价吗？');
+                else if (!window.confirm('确定要删除这条评价吗？')) okDel = false;
+              } catch (e){ okDel = false; }
+              if (!okDel) return;
+              pop();
+              try {
+                const rr = await get('/api/delpost?link_id=' + encodeURIComponent(lid));
+                if (rr && rr.ok){
+                  window.__gvDeletedLinks.add(String(lid));
+                  all = all.filter(x => String(x.linkid) !== String(lid));
+                  toast('已删除');
+                  render(curSort2);
+                } else { toast((rr && rr.msg) || '删除失败'); }
+              } catch (e){ toast('删除失败'); }
+              return;
+            }
             if (act === 'cmt'){ pop(); if (item) item.click(); return; }
             if (act === 'happy'){ pop(); toast('欢乐操作暂未接入接口'); return; }
             pop();
