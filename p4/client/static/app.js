@@ -6146,11 +6146,18 @@ async function renderSearchPage(type, box){
           '<span class="on" data-type="link">全部</span><span data-type="link">帖子</span><span data-type="game">游戏</span><span data-type="user">用户</span><span data-type="topic">话题</span><span data-type="wiki">Wiki</span>' +
         '</div>' +
         '<div class="s-card">' +
-          '<div class="s-card-h"><b>黑盒热议</b><em class="s-tag">热议</em></div>' +
+          '<div class="s-card-h"><b>黑盒热议</b></div>' +
           '<div id="heroHot" class="s-hot-grid"></div>' +
         '</div>' +
         '<div class="s-card">' +
-          '<div class="s-card-h"><b>每日热点</b><em class="s-tag">今日</em><select class="s-issue-sel" id="heroDailyIssue" aria-label="选择日期"></select></div>' +
+          '<div class="s-card-h"><b>每日热点</b>' +
+            '<span class="s-issue-pick" id="heroDailyPick">' +
+              '<button type="button" class="s-issue-btn" id="heroDailyBtn"><span id="heroDailyBtnT">日期</span>' +
+                '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.6 4.4 6 7.8l3.4-3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+              '</button>' +
+              '<div class="s-issue-menu" id="heroDailyMenu" hidden></div>' +
+            '</span>' +
+          '</div>' +
           '<div id="heroDaily" class="s-hot-grid"></div>' +
         '</div>' +
       '</div>';
@@ -6287,20 +6294,37 @@ async function renderSearchPage(type, box){
     /* V263 · 每日热点（小程序 516 → collection 68c528455c6766e13a7ce675）：日期下拉切换 + 分区标签可跳转 */
     (async () => {
       const host = stage.querySelector('#heroDaily');
-      const sel = stage.querySelector('#heroDailyIssue');
+      const pick = stage.querySelector('#heroDailyPick');
+      const menu = stage.querySelector('#heroDailyMenu');
+      const btnT = stage.querySelector('#heroDailyBtnT');
+      const btn = stage.querySelector('#heroDailyBtn');
       if (!host) return;
       let issuesReady = false;
+      if (pick && btn && menu){
+        btn.onclick = (ev) => { ev.stopPropagation(); menu.hidden = !menu.hidden; };
+        document.addEventListener('click', () => { if (menu) menu.hidden = true; });
+      }
       const loadIssue = async (iss) => {
         host.innerHTML = '<div class="s-hero-empty" style="padding:12px 0">加载中…</div>';
         try{
           const d = await get('/api/collection?cid=68c528455c6766e13a7ce675&offset=0&limit=50' + (iss ? '&issue=' + encodeURIComponent(iss) : ''));
           const links = arr(d.links);
-          if (!issuesReady && sel){
+          if (!issuesReady && menu){
             issuesReady = true;
             const issList = arr(d.issue_filter).map(x => ({ val: String(x.val || ''), key: String(x.key) }));
             const curKey = String(d.issue_key == null ? '' : d.issue_key);
-            sel.innerHTML = issList.map(x => '<option value="' + esc(x.key) + '"' + (x.key === curKey ? ' selected' : '') + '>' + esc(x.val) + '</option>').join('');
-            sel.onchange = () => { loadIssue(sel.value); };
+            menu.innerHTML = issList.map(x => '<button type="button" class="s-issue-it' + (x.key === curKey ? ' on' : '') + '" data-key="' + esc(x.key) + '" data-val="' + esc(x.val) + '">' + esc(x.val) + '</button>').join('');
+            menu.querySelectorAll('.s-issue-it').forEach(b => {
+              b.onclick = (ev) => {
+                ev.stopPropagation();
+                menu.hidden = true;
+                menu.querySelectorAll('.s-issue-it').forEach(x => x.classList.toggle('on', x === b));
+                if (btnT) btnT.textContent = b.dataset.val || '';
+                loadIssue(b.dataset.key || '');
+              };
+            });
+            const cur = issList.find(x => x.key === curKey);
+            if (cur && btnT) btnT.textContent = cur.val;
           }
           if (!links.length){ host.innerHTML = '<div class="s-hero-empty" style="padding:12px 0">这一天没有热点</div>'; return; }
           host.innerHTML = links.map((it, i) => {

@@ -47307,3 +47307,46 @@ html.v2 .s-hot-grid .s-daily-item .n.t3{ background: #ffd27a !important; color: 
   border: 1px solid #e4e9f1; border-radius: 999px; padding: 3px 8px; background: #fff;
   outline: none; cursor: pointer; max-width: 150px;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V264 · 搜索页细节：去掉热议/今日角标、名次数字居中、日期按钮美化、每日热点内框、分区标签描边
+   ═══════════════════════════════════════════════════════════════ */
+/* 名次数字视觉居中 */
+html.v2 .s-hot-grid .s-daily-item .n{
+  justify-content: center !important; align-content: center !important;
+  align-items: center !important; text-align: center !important;
+  line-height: 1 !important; padding: 0 !important; box-sizing: border-box !important;
+}
+/* 每日热点内部白框（与黑盒热议的 #heroHot 一致） */
+html.v2 #heroDaily{
+  background: #fff !important; border: 1px solid rgba(18,32,58,.14) !important;
+  border-radius: 22px !important; padding: 4px 20px 6px !important;
+}
+/* 分区标签：加深一点 + 描边 */
+.s-topic-pill{ border: 1px solid #dfe7f2 !important; background: #f7fafd !important; }
+.s-topic-pill:hover{ border-color: #bcd6f5 !important; }
+
+/* 日期选择：胶囊按钮 + 下拉面板 */
+.s-issue-pick{ position: relative; margin-left: auto; }
+.s-issue-btn{
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px;
+  border: 1px solid #dfe7f2; border-radius: 999px; background: #fff; color: #4b5a70;
+  font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+  transition: background .14s, border-color .14s, color .14s;
+}
+.s-issue-btn:hover{ background: #f5f9ff; border-color: #bcd6f5; color: #1465e0; }
+.s-issue-btn svg{ flex: none; opacity: .6; }
+.s-issue-menu{
+  position: absolute; right: 0; top: 30px; z-index: 60;
+  width: 150px; max-height: 260px; overflow-y: auto; padding: 4px;
+  background: #fff; border: 1px solid #e4e9f1; border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(20,40,80,.16);
+}
+.s-issue-menu[hidden]{ display: none !important; }
+.s-issue-it{
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  font: inherit; font-size: 11px; color: #3a465c; padding: 7px 10px; border-radius: 8px; cursor: pointer;
+}
+.s-issue-it:hover{ background: #f2f7fd; }
+.s-issue-it.on{ background: #eaf3ff; color: #1465e0; font-weight: 700; }
