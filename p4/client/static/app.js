@@ -333,7 +333,7 @@ function hydrateGameCards(root){
           '<div class="pgc-name">' + esc(g.name || '') + '</div>' +
           (desc ? '<div class="pgc-desc">' + esc(desc) + '</div>' : '') +
           '<div class="pgc-row">' +
-            (sc ? '<span class="pgc-score">' + esc(sc) + '</span>' : '') +
+            (sc ? '<span class="pgc-score"><i>★</i>' + esc(sc) + '</span>' : '') +
             (price ? '<span class="pgc-price">' + price + '</span>' : '') +
           '</div>' +
         '</div>' +
@@ -2739,6 +2739,8 @@ function bindPostVideoProgress(retry){
 }
 
 async function openPost(id, fromEl, opts){
+  /* V282 · 每次重新进入帖子，实况图都允许“首次自动播一遍”（之前全局去重导致再进不播） */
+  window.__livePlayed = new Set();
   /* 未登录：强制扫码登录，不进入帖子详情，也不弹人机验证页 */
   if (!me.logged){
     window.__pendingPost = String(id);
@@ -2842,8 +2844,9 @@ async function openPost(id, fromEl, opts){
        视频帖优先按视频处理，不再当文章排。 */
     const videoUrl = L.video_url || (L.video_info && L.video_info.url) || '';
     const hasVideo = Number(L.has_video) === 1 && !!videoUrl;
+    /* V282 · 只有接口明确 is_article=1 才算文章；is_article=0 的普通图文帖（哪怕字多）也走图集 */
     const isArticle = !hasVideo && (Number(L.is_article) === 1
-      || (inlineImgs.length > 0 && plainLen > 150));
+      || (L.is_article == null && inlineImgs.length > 0 && plainLen > 150));
 
     let textOnly = bodyHtml;
     if (isArticle){
@@ -2857,17 +2860,13 @@ async function openPost(id, fromEl, opts){
       try {
         const gbox = document.createElement('div');
         gbox.innerHTML = textOnly;
-        gbox.querySelectorAll('.live-wrap').forEach(w => {
-          const im = w.querySelector('img');
-          const src = im ? (im.getAttribute('data-src') || im.getAttribute('src') || '') : '';
-          if (src){ gallery.push(src); galleryLive.push(w.dataset.live || ''); }
-          w.remove();
-        });
-        gbox.querySelectorAll('img').forEach(im => {
+        /* V282 · 按 DOM 顺序遍历 img（实况图和静态图顺序/下标一一对应，不再把实况排到最前） */
+        [...gbox.querySelectorAll('img')].forEach(im => {
           if (im.classList.contains('cb-emoji')) return;
+          const lw = im.closest('.live-wrap');
           const src = im.getAttribute('data-src') || im.getAttribute('src') || '';
-          if (src){ gallery.push(src); galleryLive.push(''); }
-          im.remove();
+          if (src){ gallery.push(src); galleryLive.push(lw ? (lw.dataset.live || '') : ''); }
+          if (lw) lw.remove(); else im.remove();
         });
         textOnly = gbox.innerHTML;
       } catch(e){}
@@ -2898,8 +2897,8 @@ async function openPost(id, fromEl, opts){
           '<span id="pgLiveBadge" class="live-badge pg-live-badge" hidden title="实况照片" aria-label="实况照片">' + LIVE_BADGE_SVG + '</span>' +
           '<span id="pgLiveSnd" class="live-snd pg-live-snd" hidden title="关闭声音">' + LIVE_SND_SVG + '</span>' +
         (gallery.length > 1
-          ? '<button class="pg-nav prev" data-step="-1">‹</button>' +
-            '<button class="pg-nav next" data-step="1">›</button>' +
+          ? '<button class="pg-nav prev" data-step="-1" aria-label="上一张"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg></button>' +
+            '<button class="pg-nav next" data-step="1" aria-label="下一张"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg></button>' +
             '<div class="pg-dots">' + gallery.map((_, i) =>
               '<i' + (i === 0 ? ' class="on"' : '') + '></i>').join('') + '</div>' +
             '<span class="pg-count">1/' + gallery.length + '</span>'
