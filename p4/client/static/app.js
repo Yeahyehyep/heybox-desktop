@@ -10276,9 +10276,34 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       };
       /* V248 · 我的 uid（判断哪些评价是自己写的 → 显示删除按钮） */
       let myUid = '';
+      /* V254 · 上游「最新」列表不保证包含自己刚发的评价（实测时有时无）→ 用 /api/myreview 把「我的评价」固定补进最新列表 */
+      const refreshMyReview = async () => {
+        try {
+          const mr = await get('/api/myreview?appid=' + aid);
+          const lk = (mr && (mr.link || (mr.result && mr.result.link))) || null;
+          if (!lk || !lk.linkid) return;
+          let nick = '';
+          try { const st = await get('/api/status', 8000); nick = (st && st.nickname) || ''; } catch (e){}
+          let av = '';
+          try { const avr = await get('/api/avatar?userid=' + encodeURIComponent(String(myUid || lk.userid || ''))); av = (avr && avr.avatar) || ''; } catch (e){}
+          const t = Number(lk.create_at || 0);
+          const prev = window.__gvMineItem;
+          const same = prev && String(prev.linkid) === String(lk.linkid);
+          window.__gvMineItem = {
+            linkid: String(lk.linkid), text: lk.description || '', score: Number(lk.score || 0),
+            up: same ? prev.up : Number(lk.up || 0), down: same ? prev.down : 0, happy: same ? prev.happy : 0,
+            cmt: same ? prev.cmt : Number(lk.comment_num || 0),
+            create_at: t, modify_at: Number(lk.modify_at || t) || t,
+            userid: myUid || String(lk.userid || ''), username: nick || (same && prev.username) || '我',
+            avatar: av || (same && prev.avatar) || '',
+            play_state: lk.play_state || (same && prev.play_state) || '', usp: (same && prev.usp) || {}, _mine: true
+          };
+        } catch (e){}
+      };
       try {
-        get('/api/status', 8000).then(st => {
+        get('/api/status', 8000).then(async st => {
           myUid = String((st && st.heybox_id) || '');
+          await refreshMyReview();
           if (myUid){ try { render(curSort2); } catch (e){} }
         }).catch(()=>{});
       } catch (e){}
@@ -10296,10 +10321,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         /* V251 · 刚发布的评价上游列表可能还没收录：先把乐观评价（__gvMineItem）置顶，等真实列表出现后让位 */
         try {
           const mi = window.__gvMineItem;
-          if (mi && sort === 'new'){
-            const hasReal = all.some(x => String(x.linkid) === String(mi.linkid) && !x._mine);
-            if (hasReal) window.__gvMineItem = null;
-            else if (!all.some(x => String(x.linkid) === String(mi.linkid))) all.unshift(mi);
+          if (mi && sort === 'new' && !all.some(x => String(x.linkid) === String(mi.linkid))){
+            all.unshift(mi);
           }
         } catch (e){}
         let list = applyFilter(all);
@@ -10747,6 +10770,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           moveThumb(inner.querySelector('#gvSorts'));
           /* 交给接口排序，才能覆盖全部评价（本地只排已加载的几十条） */
           sortType = curSort === 'new' ? '1' : curSort === 'useful' ? '2' : curSort === 'happy' ? '4' : '3';
+          if (curSort === 'new'){ try { await refreshMyReview(); } catch (e){} }
           await resetLoad(true);
         };
       });
