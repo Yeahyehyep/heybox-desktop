@@ -9280,11 +9280,13 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           '<div class="gv-head">' +
             '<span class="gv-title">游戏评价</span>' +
             '<div class="gv-scope-seg" id="gvScopeSeg">' +
+              '<span class="gv-thumb"></span>' +
               '<button class="on" data-v="1">拥有</button>' +
               '<button data-v="0">想玩</button>' +
               '<button data-v="">全部</button>' +
             '</div>' +
             '<div class="gv-tabs" id="gvTabs">' +
+              '<span class="gv-thumb"></span>' +
               '<button class="on" data-t="stat">评分统计</button>' +
               '<button data-t="impress">印象评分</button>' +
             '</div>' +
@@ -9306,14 +9308,14 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
               '<div class="gv-pub-box">' +
                 '<div class="gv-pub-stars">★★★★★</div>' +
                 '<div class="gv-pub-ph">说说你对这款游戏的看法…（可以写优缺点、游玩时长、推荐给谁）</div>' +
+                '<span class="gv-pub-btn">发布评价</span>' +
               '</div>' +
-              '<div class="gv-pub-row"><span class="gv-pub-hint">发布后出现在最上面</span>' +
-                '<span class="gv-pub-btn">发布评价</span></div>' +
             '</div>' +
           '</div>' +
           '<div class="gv-pane" id="gvImpress" hidden></div>' +
           '<div class="gv-pane" id="gvTrend" hidden></div>' +
           '<div class="gv-sorts" id="gvSorts">' +
+            '<span class="gv-thumb"></span>' +
             '<button class="on" data-sort="recommend">推荐</button>' +
             '<button data-sort="new">最新</button>' +
             '<button data-sort="useful">有用</button>' +
@@ -10386,6 +10388,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
         } catch (e){ dimLabels = []; }
         return dimLabels;
       };
+      /* V241 · 提前预热维度的文案接口，切到「印象评分」不用等 */
+      try { loadDimLabels(); } catch (e){}
       const buildImpressByDim = () => {
         const radar = arr(((g.multidimensional_score_radar || {}).dimension_list));
         if (!radar.length) return '';
@@ -10448,8 +10452,8 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           '因为','已经','我们','你们','他们','自己','时候','现在','非常','比较','特别','有点','一点','不是','这样',
           '那样','如果','然后','还有','不过','其实','觉得','游戏','玩家','这个游戏']);
         const freq = new Map();
-        all.forEach(x => {
-          const t = String(x.text || '').replace(/\[cube_[^\]]+\]/g, '').replace(/[^\u4e00-\u9fa5]/g, ' ');
+        all.slice(0, 120).forEach(x => {
+          const t = String(x.text || '').slice(0, 300).replace(/\[cube_[^\]]+\]/g, '').replace(/[^\u4e00-\u9fa5]/g, ' ');
           t.split(/\s+/).forEach(seg => {
             for (let n = 2; n <= 4; n++){
               for (let i = 0; i + n <= seg.length; i++){
@@ -10563,13 +10567,28 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             paneTrend.innerHTML = buildTrend();
           })();
         }
+        /* V241 · 切页的淡入动效：给显示中的内容加一次 gv-in */
+        [paneStat, panePub, paneSorts, paneFilters, paneList, paneImpress].forEach(el => {
+          if (!el || el.hidden) return;
+          el.classList.remove('gv-in'); void el.offsetWidth; el.classList.add('gv-in');
+        });
+      };
+      const moveThumb = wrap => {
+        if (!wrap) return;
+        const th = wrap.querySelector(':scope > .gv-thumb');
+        const b = wrap.querySelector(':scope > button.on');
+        if (!th || !b) return;
+        th.style.width = b.offsetWidth + 'px';
+        th.style.transform = 'translateX(' + b.offsetLeft + 'px)';
       };
       inner.querySelectorAll('#gvTabs button').forEach(b => {
         b.onclick = () => {
           inner.querySelectorAll('#gvTabs button').forEach(x => x.classList.toggle('on', x === b));
+          moveThumb(inner.querySelector('#gvTabs'));
           showTab(b.dataset.t);
         };
       });
+      requestAnimationFrame(() => { moveThumb(inner.querySelector('#gvTabs')); moveThumb(inner.querySelector('#gvSorts')); });
 
       /* 排序切换 */
       let curSort = 'recommend';
@@ -10579,6 +10598,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
           curSort = b.dataset.sort || 'recommend';
           curSort2 = curSort;
           inner.querySelectorAll('#gvSorts button').forEach(x => x.classList.toggle('on', x === b));
+          moveThumb(inner.querySelector('#gvSorts'));
           /* 交给接口排序，才能覆盖全部评价（本地只排已加载的几十条） */
           sortType = curSort === 'new' ? '1' : curSort === 'useful' ? '2' : curSort === 'happy' ? '4' : '3';
           await resetLoad();
@@ -10588,7 +10608,10 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
       /* 拥有范围：拥有 / 想玩 / 全部 —— 分段控件（走接口 filter_comtype） */
       const syncScopeUI = () => {
         const seg = inner.querySelector('#gvScopeSeg');
-        if (seg) seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v || '') === comtype));
+        if (seg){
+          seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v || '') === comtype));
+          requestAnimationFrame(() => moveThumb(seg));
+        }
         const cchip = inner.querySelector('#gvComtypeChip');
         if (cchip) cchip.innerHTML = '是否拥有游戏 <b>' + (comtype === '1' ? '拥有' : comtype === '0' ? '想玩' : '全部') + '</b> ▾';
       };
@@ -10602,6 +10625,7 @@ async function openGame(appid, name, onlineRaw, fromBack, uid, startTab){
             await resetLoad();
           };
         });
+        requestAnimationFrame(syncScopeUI);
       })();
 
       /* 筛选下拉：评分 / 发布时间 / 评价长度 */
