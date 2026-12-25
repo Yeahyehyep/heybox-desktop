@@ -47369,3 +47369,13 @@ html.v2 .s-hot-grid .s-daily-item .n.t3{ background: #fbd05a !important; color: 
 /* 日期下拉面板：宽度贴合内容（原来固定 150px，日期只有 ~70px，右侧一大片空白） */
 .s-issue-menu{ width: max-content !important; min-width: 0 !important; }
 .s-issue-it{ width: 100%; white-space: nowrap; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V266 · 日期下拉去掉横向滚动条
+   ═══════════════════════════════════════════════════════════════ */
+.s-issue-menu{ overflow-x: hidden !important; scrollbar-width: thin; }
+.s-issue-menu::-webkit-scrollbar{ width: 6px; height: 0; }
+.s-issue-menu::-webkit-scrollbar-thumb{ background: rgba(20,40,80,.18); border-radius: 3px; }
+.s-issue-menu::-webkit-scrollbar-horizontal{ display: none; height: 0; }
+.s-issue-it{ box-sizing: border-box; }
