@@ -7701,29 +7701,6 @@ async function renderDailyPage(box){
       return;
     }
 
-    const hero = items.find(x => x.kind === 'freebie') || items[0];
-    const quicks = items.filter(x => x.id !== hero.id).slice(0, 4);
-
-    const heroHtml =
-      '<section class="dlyx-hero">' +
-        '<div class="dlyx-big" data-id="' + esc(hero.id) + '">' +
-          '<span class="dlyx-big-tag">今日头条 · ' + (DLY_KIND_LABEL[hero.kind] || '资讯') + '</span>' +
-          '<h2>' + esc(hero.title) + '</h2>' +
-          '<p>' + esc(hero.summary || '') + '</p>' +
-          '<span class="dlyx-go">' + dlyBtnLabel(hero) + '</span>' +
-        '</div>' +
-        '<div class="dlyx-side">' +
-          '<h3>今日快讯</h3>' +
-          quicks.map(q => {
-            const k = DLY_KIND_CLASS[q.kind] || 'info';
-            return '<div class="dlyx-qi" data-id="' + esc(q.id) + '">' +
-              '<i class="k-' + k + '"></i>' +
-              '<div><b>' + esc(q.title) + '</b><span>' + esc((q.source || '') + (dlyWhen(q) ? ' · ' + dlyWhen(q) : '')) + '</span></div>' +
-            '</div>';
-          }).join('') +
-        '</div>' +
-      '</section>';
-
     const chans = [['pick','今日精选'],['freebie','真福利'],['deal','好价'],['news','新闻资讯']];
     const chanHtml = '<div class="dlyx-chanrow">' +
       '<div class="dlyx-chan">' + chans.map(([k, n]) =>
@@ -7731,7 +7708,7 @@ async function renderDailyPage(box){
       '<button class="dlyx-refresh" id="dlyxRefresh"><span>⟳</span><em>刷新</em></button>' +
     '</div>';
 
-    bodyEl.innerHTML = heroHtml + chanHtml + '<div class="dlyx-list" id="dlyxList"></div>';
+    bodyEl.innerHTML = chanHtml + '<div class="dlyx-list" id="dlyxList"></div>';
 
     const tabsEl = bodyEl.querySelector('.dlyx-chan');
     try { iosBind(tabsEl, { active: '.on' }); } catch(e){}
@@ -7742,7 +7719,6 @@ async function renderDailyPage(box){
       if (dlyChan === 'pick') list = list.slice(0, 16);
       else if (dlyChan === 'news') list = list.filter(x => x.kind === 'news' || x.kind === 'info');
       else list = list.filter(x => x.kind === dlyChan);
-      list = list.filter(x => x.id !== hero.id);
       listEl.innerHTML = list.length ? list.map(dlyRowHTML).join('') : '<div class="dlyx-mempty">这个频道今天还没有内容</div>';
       const byId = {};
       arr(dlyData && dlyData.items).forEach(x => { byId[x.id] = x; });
@@ -7758,10 +7734,6 @@ async function renderDailyPage(box){
         tabsEl.querySelectorAll('.dlyx-c').forEach(x => x.classList.toggle('on', x === t));
         fillList();
       };
-    });
-    bodyEl.querySelectorAll('.dlyx-big, .dlyx-qi').forEach(el => {
-      const it = items.find(x => x.id === el.dataset.id);
-      if (it) el.onclick = () => dlyOpen(it);
     });
     const rb = bodyEl.querySelector('#dlyxRefresh');
     if (rb) rb.onclick = () => load(true);

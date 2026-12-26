@@ -48762,3 +48762,12 @@ html.v2 .content-head.searching #headTabs{
 .dlyx-chanrow .dlyx-refresh{ margin-left: auto }
 .dlyx-sub{ display: none !important }
 .dlyx-foot{ display: none !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V324 · 去掉今日头条/今日快讯卡片；标题与日期时间基线对齐
+   ═══════════════════════════════════════════════════════════════ */
+.dlyx-head{ display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px }
+.dlyx-head .dlyx-title{ line-height: 1.15 }
+.dlyx-head .dlyx-date{ line-height: 1.15; transform: translateY(-1px) }
+.dlyx-chanrow{ margin-bottom: 12px }
