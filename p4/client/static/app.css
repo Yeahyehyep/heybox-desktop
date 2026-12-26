@@ -48276,3 +48276,137 @@ html.v2 .content-head.searching #headTabs{
   padding: 6px 14px; box-shadow: 0 2px 8px rgba(20,101,224,.28);
 }
 .rkx-free.up .rkx-free-btn{ background: var(--surface-3, #eef1f6); color: var(--text-2, #5a6577); box-shadow: none }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V311 · 特卖节日（最近3个，3列官方原画卡）+ 节日表/喜加一全部 弹窗
+   ═══════════════════════════════════════════════════════════════ */
+.rkx-festwrap{ margin-bottom: 16px }
+.rkx-sect{ display: flex; align-items: center; gap: 10px; margin: 0 2px 10px }
+.rkx-sect b{ font-size: 14px; font-weight: 800; color: var(--text) }
+.rkx-calbtn{
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 800; color: #1465e0; background: #eef4ff;
+  border: 1px solid #d3e1f8; border-radius: 999px; padding: 6px 14px 6px 12px; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(20,60,120,.06); user-select: none;
+}
+.rkx-calbtn svg{ width: 14px; height: 14px }
+.rkx-calbtn:hover{ background: #e3eeff }
+.rkx-festgrid{ display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px }
+.rkx-fc{
+  position: relative; border-radius: 16px; overflow: hidden; color: #fff; min-height: 176px;
+  padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end;
+  background-size: cover; background-position: center 38%; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(20,40,80,.14);
+  background-image: url('/static/img/steam_bg_left.png');
+}
+.rkx-fc::after{ content:""; position:absolute; inset:0; background: linear-gradient(180deg, rgba(6,12,24,.05) 18%, rgba(6,12,24,.58) 68%, rgba(6,12,24,.88) 100%); pointer-events: none }
+.rkx-fc.s{ filter: hue-rotate(-70deg) saturate(1.1) brightness(1.05) }
+.rkx-fc.a{ filter: hue-rotate(150deg) saturate(1.15) brightness(.98) }
+.rkx-fc.g1{ filter: hue-rotate(-35deg) saturate(1.05) }
+.rkx-fc.g2{ filter: hue-rotate(60deg) saturate(1.1) }
+.rkx-fc.g3{ filter: hue-rotate(110deg) saturate(1.1) }
+.rkx-fc.g4{ filter: hue-rotate(190deg) saturate(1.05) brightness(.96) }
+.rkx-fc:hover{ box-shadow: 0 10px 26px rgba(20,40,80,.22) }
+.rkx-fc-b{
+  position: absolute; left: 13px; top: 12px; z-index: 2;
+  font-size: 10px; font-weight: 700; background: rgba(10,14,22,.42);
+  border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(8px);
+  border-radius: 999px; padding: 2px 9px; color: #fff;
+}
+.rkx-fc-in{ position: relative; z-index: 1 }
+.rkx-fc-nn{ font-size: 20px; font-weight: 900; text-shadow: 0 2px 10px rgba(0,0,0,.45) }
+.rkx-fc-dd{ font-size: 11.5px; opacity: .92; margin-top: 5px }
+.rkx-fc-cd{
+  margin-top: 8px; display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700;
+  background: rgba(10,14,22,.42); border: 1px solid rgba(255,255,255,.24);
+  border-radius: 9px; padding: 3px 10px; width: max-content; backdrop-filter: blur(6px); color: #fff;
+}
+
+/* ── 喜加一 ── */
+.rkx-plus{
+  position: relative; border: 1px solid #e0e8f5; border-radius: 18px; padding: 12px 14px 14px;
+  background: #fff url('/static/img/steam_tiled_bg.webp') !important; background-size: 420px !important;
+  box-shadow: 0 2px 10px rgba(20,40,80,.05); overflow: hidden; display: block !important;
+}
+.rkx-plus::before{ content:""; position:absolute; inset:0; background: linear-gradient(180deg, rgba(246,250,255,.88), rgba(255,255,255,.94)); pointer-events:none }
+.rkx-plus > *{ position: relative; z-index: 1 }
+.rkx-ph{ display: flex; align-items: center; gap: 8px; margin-bottom: 10px }
+.rkx-ph b{ font-size: 14px; font-weight: 800; color: var(--text) }
+.rkx-live{ font-style: normal; font-size: 10px; font-weight: 700; color: #1a8f52; background: #e8f7ee; border-radius: 999px; padding: 2px 9px }
+.rkx-allbtn{
+  margin-left: auto; display: inline-flex; align-items: center;
+  font-size: 11.5px; font-weight: 800; color: #1465e0; background: #fff;
+  border: 1px solid #d3e1f8; border-radius: 999px; padding: 5px 13px; cursor: pointer; user-select: none;
+  box-shadow: 0 1px 4px rgba(20,40,80,.06);
+}
+.rkx-allbtn:hover{ background: #e3eeff }
+.rkx-plus-loading{ grid-column: 1/-1; text-align: center; font-size: 11.5px; color: #9aa3b2; padding: 14px 0 }
+.rkx-ggrid{ display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px }
+.rkx-gcard{
+  border: 1px solid #e2e9f4; border-radius: 14px; overflow: hidden; background: #fff;
+  box-shadow: 0 1px 4px rgba(20,40,80,.05); cursor: pointer; display: flex; flex-direction: column;
+}
+.rkx-gcard:hover{ box-shadow: 0 6px 18px rgba(20,40,80,.12) }
+.rkx-gpic{
+  position: relative; height: 96px; background: linear-gradient(140deg,#1c2a4a,#4f6ea8);
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.rkx-gpic img{ width: 100%; height: 100%; object-fit: cover; display: block }
+.rkx-gtag{
+  position: absolute; left: 7px; top: 7px; background: rgba(10,14,22,.55);
+  border: 1px solid rgba(255,255,255,.22); font-size: 8.5px; font-weight: 700;
+  border-radius: 999px; padding: 2px 7px; color: #fff;
+}
+.rkx-gbody{ padding: 8px 10px 9px }
+.rkx-gtitle{ font-size: 12.5px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.rkx-gsub{ font-size: 10px; color: #8b95a6; margin: 4px 0 7px }
+.rkx-gbtn{
+  display: block; width: 100%; text-align: center; font-size: 11px; font-weight: 800;
+  color: #fff; background: #1465e0; border: 0; border-radius: 8px; padding: 6px 0; cursor: pointer; font-family: inherit;
+}
+.rkx-gbtn.ghost{ background: #eef1f6; color: #5a6577 }
+.rkx-gcard.past{ opacity: .75 }
+
+/* ── 弹窗（节日表 / 喜加一全部） ── */
+.rkx-mask{
+  position: fixed; inset: 0; z-index: 3000; background: rgba(10,14,22,.45);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.rkx-modal{
+  width: min(560px, 94vw); max-height: 86vh; overflow: auto; background: #fff; border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(10,20,40,.35); color: #12161f;
+}
+.rkx-modal--epic{ width: min(820px, 94vw) }
+.rkx-modal-h{ display: flex; align-items: center; padding: 12px 18px; border-bottom: 1px solid #eef1f6 }
+.rkx-modal-h b{ font-size: 15px; font-weight: 800 }
+.rkx-modal-x{
+  margin-left: auto; width: 24px; height: 24px; border-radius: 50%; background: #f1f4f9; color: #7a8494;
+  display: grid; place-items: center; font-size: 13px; cursor: pointer; line-height: 1;
+}
+.rkx-mtabs{ display: flex; gap: 6px; padding: 10px 18px 4px; flex-wrap: wrap }
+.rkx-mtab{
+  font-size: 11.5px; font-weight: 700; color: #5a6577; background: #f1f4f9; border-radius: 999px;
+  padding: 5px 12px; cursor: pointer; user-select: none;
+}
+.rkx-mtab.on{ background: #1465e0; color: #fff }
+.rkx-mlist{ padding: 6px 18px 16px }
+.rkx-mrow{ display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid #f2f4f8; font-size: 12px; cursor: pointer }
+.rkx-mrow:first-child{ border-top: 0 }
+.rkx-dot{ width: 8px; height: 8px; border-radius: 50%; flex: none; display: block }
+.rkx-dot.w{ background: #4aa3e8 } .rkx-dot.s{ background: #e46aa0 } .rkx-dot.a{ background: #e09a3a } .rkx-dot.u{ background: #9a6ad4 }
+.rkx-mname{ font-weight: 800; min-width: 140px; color: #12161f }
+.rkx-mdate{ color: #5a6577 }
+.rkx-st{ margin-left: auto; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap }
+.rkx-st.now{ color: #fff; background: #1465e0 }
+.rkx-st.soon{ color: #1465e0; background: #eaf2ff }
+.rkx-st.gone{ color: #9aa3b2; background: #f1f4f9 }
+.rkx-mempty{ text-align: center; color: #9aa3b2; font-size: 12px; padding: 24px 0 }
+.rkx-glist{ padding: 8px 18px 16px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px }
+.rkx-glist .rkx-gcard{ flex-direction: row; align-items: center; gap: 10px; padding: 7px }
+.rkx-glist .rkx-gpic{ width: 86px; height: 50px; border-radius: 8px; flex: none }
+.rkx-glist .rkx-gbody{ flex: 1; min-width: 0; padding: 0 }
+.rkx-glist .rkx-gbtn{ width: auto; padding: 5px 11px; border-radius: 999px; margin-left: auto; display: inline-block }
+.rkx-glist .rkx-gcard{ display: flex }
+.rkx-glist .rkx-gtag{ font-size: 7.5px; padding: 1px 6px; left: 4px; top: 4px }
+.rkx-glist .rkx-gsub{ margin: 3px 0 0 }
