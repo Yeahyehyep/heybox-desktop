@@ -48654,9 +48654,15 @@ html.v2 .content-head.searching #headTabs{
 }
 
 
-/* V318 · 喜加一背景：官方 1920x1080 原图按面板比例整幅铺满（与 Epic 首页横幅一致：不裁切、不放大） */
+
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V319 · 回滚 V318（背景回 cover 裁切）；喜加一面板高度随内容，
+          上下内边距对称（14/14），去掉多余的空白高度
+   ═══════════════════════════════════════════════════════════════ */
 .rkx-plus{
-  background-size: 100% 100% !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
+  min-height: 0 !important;
+  padding: 14px !important;
 }
+.rkx-plus > .rkx-ggrid{ min-height: 0 !important }
