@@ -3820,7 +3820,7 @@ def live_mp4(src):
         os.makedirs(_LIVE_DIR, exist_ok=True)
         key = hashlib.md5(src.encode("utf-8")).hexdigest()
         # V279 · 带声音版本（aac），用 -a 后缀区分旧的无声缓存
-        out = os.path.join(_LIVE_DIR, key + "-d.mp4")
+        out = os.path.join(_LIVE_DIR, key + "-e.mp4")
         if os.path.isfile(out) and os.path.getsize(out) > 0:
             with open(out, "rb") as f:
                 return f.read()
@@ -3836,8 +3836,8 @@ def live_mp4(src):
             os.replace(mov + ".part", mov)
         tmp = out + ".tmp.mp4"
         cmd = [ff, "-y", "-loglevel", "error", "-i", mov,
-               "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
-               "-vf", "scale='min(1440,iw)':-2",
+               "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+               "-vf", "scale='min(2400,iw*2)':'min(2400,ih*2)':force_original_aspect_ratio=decrease:force_divisible_by=2,unsharp=5:5:0.5:5:5:0.0",
                "-c:a", "aac", "-b:a", "128k", "-threads", "0",
                "-movflags", "+faststart", tmp]
         # V279 · Windows 隐藏 ffmpeg 控制台窗口
