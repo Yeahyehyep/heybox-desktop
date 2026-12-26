@@ -768,6 +768,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
             return json!({"status": d.get("status"), "links": slim_links(&ms), "lastval": r.get("lastval").cloned().unwrap_or(json!(""))});
         }
         "/api/gamerank" => return gamerank(&c, q).await,
+        "/api/epicfree" => return epicfree().await,
         "/api/daily" => return daily(st, &c, q).await,
         _ => {
             if let Some(v) = crate::routes_extra::handle(st, route, q, body).await {
@@ -1093,4 +1094,80 @@ fn regex_lite_codes(text: &str) -> Vec<String> {
     }
     out.truncate(2);
     out
+}
+
+
+/* ── Epic 喜加一：当前限免 + 即将开始（表单只留卡片字段） ───────── */
+async fn epicfree() -> Value {
+    let url = "https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=zh-CN&country=CN&allowCountries=CN";
+    let body = match reqwest::get(url).await {
+        Ok(r) => r.text().await.unwrap_or_default(),
+        Err(_) => String::new(),
+    };
+    let d: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+    let els = d
+        .pointer("/data/Catalog/searchStore/elements")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut cur: Vec<Value> = Vec::new();
+    let mut up: Vec<Value> = Vec::new();
+    for e in &els {
+        let promo = e.get("promotions");
+        let mut cur_o: Option<Value> = None;
+        let mut up_o: Option<Value> = None;
+        for (kind, slot) in [("promotionalOffers", &mut cur_o), ("upcomingPromotionalOffers", &mut up_o)] {
+            if let Some(arr) = promo.and_then(|p| p.get(kind)).and_then(|v| v.as_array()) {
+                for grp in arr {
+                    if let Some(o) = grp
+                        .get("promotionalOffers")
+                        .and_then(|v| v.as_array())
+                        .and_then(|a| a.first())
+                    {
+                        *slot = Some(o.clone());
+                        break;
+                    }
+                }
+            }
+        }
+        let o = match cur_o.clone().or_else(|| up_o.clone()) {
+            Some(v) => v,
+            None => continue,
+        };
+        let imgs = e.get("keyImages").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let mut wide = String::new();
+        let mut tall = String::new();
+        for k in &imgs {
+            let t = k.get("type").and_then(|v| v.as_str()).unwrap_or("");
+            let u = k.get("url").and_then(|v| v.as_str()).unwrap_or("");
+            if wide.is_empty() && (t == "OfferImageWide" || t == "DieselStoreFrontWide") { wide = u.to_string(); }
+            if tall.is_empty() && (t == "OfferImageTall" || t == "DieselStoreFrontTall") { tall = u.to_string(); }
+        }
+        let slug = match e.get("productSlug") {
+            Some(Value::String(s)) => s.clone(),
+            Some(Value::Array(a)) => a.first().and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            _ => e.get("urlSlug").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        };
+        let page = if slug.is_empty() || slug.to_lowercase().contains("mysterygame") {
+            "https://store.epicgames.com/zh-CN/free-games".to_string()
+        } else {
+            format!("https://store.epicgames.com/zh-CN/p/{}", slug)
+        };
+        let it = json!({
+            "title": e.get("title").and_then(|v| v.as_str()).unwrap_or(""),
+            "image": if wide.is_empty() { tall.clone() } else { wide.clone() },
+            "tall": tall,
+            "desc": e.get("description").and_then(|v| v.as_str()).unwrap_or(""),
+            "url": page,
+            "slug": slug,
+            "start": o.get("startDate").and_then(|v| v.as_str()).unwrap_or(""),
+            "end": o.get("endDate").and_then(|v| v.as_str()).unwrap_or(""),
+        });
+        if cur_o.is_some() {
+            cur.push(it);
+        } else if up_o.is_some() {
+            up.push(it);
+        }
+    }
+    json!({"current": cur, "upcoming": up})
 }

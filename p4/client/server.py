@@ -442,6 +442,66 @@ def cached(key, ttl, fn):
     return val
 
 
+# ── Epic 喜加一（每周限免）───────────────────────────────────────
+_EPIC_FREE_URL = ("https://store-site-backend-static-ipv4.ak.epicgames.com/"
+                  "freeGamesPromotions?locale=zh-CN&country=CN&allowCountries=CN")
+
+
+def _epic_free_games():
+    """拉 Epic 当前限免（current）与即将开始（upcoming），只留卡片需要的字段。"""
+    out = {"current": [], "upcoming": []}
+    try:
+        req = urllib.request.Request(_EPIC_FREE_URL, headers={"User-Agent": "Mozilla/5.0"})
+        d = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace"))
+        els = ((((d.get("data") or {}).get("Catalog") or {}).get("searchStore") or {}).get("elements") or [])
+        for e in els:
+            promo = e.get("promotions") or {}
+
+            def _first_offer(arr):
+                for grp in (arr or []):
+                    for o in (grp.get("promotionalOffers") or []):
+                        return o
+                return None
+
+            o_cur = _first_offer(promo.get("promotionalOffers"))
+            o_up = _first_offer(promo.get("upcomingPromotionalOffers"))
+            o = o_cur or o_up
+            if not o:
+                continue
+            imgs = e.get("keyImages") or []
+            wide = ""
+            tall = ""
+            for k in imgs:
+                t = k.get("type") or ""
+                u = k.get("url") or ""
+                if not wide and t in ("OfferImageWide", "DieselStoreFrontWide"):
+                    wide = u
+                if not tall and t in ("OfferImageTall", "DieselStoreFrontTall"):
+                    tall = u
+            slug = e.get("productSlug") or e.get("urlSlug") or ""
+            if isinstance(slug, list):
+                slug = slug[0] if slug else ""
+            slug = str(slug)
+            if (not slug) or ("mysterygame" in slug.lower()):
+                page = "https://store.epicgames.com/zh-CN/free-games"
+            else:
+                page = "https://store.epicgames.com/zh-CN/p/" + slug
+            it = {
+                "title": e.get("title") or "",
+                "image": wide or tall,
+                "tall": tall,
+                "desc": (e.get("description") or "")[:200],
+                "url": page,
+                "slug": slug,
+                "start": o.get("startDate") or "",
+                "end": o.get("endDate") or "",
+            }
+            (out["current"] if o_cur else out["upcoming"]).append(it)
+    except Exception as e:
+        out["err"] = str(e)
+    return out
+
+
 # ── 每日信息差日报 ─────────────────────────────────────────────
 _DAILY = {"ts": 0, "data": None}
 _DAILY_LOCK = threading.Lock()
@@ -1855,6 +1915,9 @@ def handle_api(c, route, q):
             if sid in cache:
                 return dict(cache[sid], cached=True)
             return {"status": "error", "msg": str(e)[:80]}
+
+    if route == "/api/epicfree":
+        return cached("epicfree", 1800, _epic_free_games)
 
     if route == "/api/daily":
         return _daily_payload(g("force") == "1")
