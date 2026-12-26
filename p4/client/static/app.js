@@ -7860,7 +7860,6 @@ function rkHeroCard(x, idx){
         '</div>' +
         '<div class="rkx-meta2">' +
           (x.release_date ? '<span>' + (x.is_release ? '发售 ' : '预计 ') + esc(x.release_date) + '</span>' : '') +
-          (heyOff > 0 ? '<span class="rkx-flag hey">盒价 -' + heyOff + '%</span>' : '') +
           tags.map(t => '<span class="rkx-flag">' + esc(t) + '</span>').join('') +
         '</div>' +
         '<div class="rkx-hero-foot">' +
@@ -7959,7 +7958,7 @@ async function renderRankPage(box){
       if (!sortable || rkSort === b.dataset.k) return;
       rkSort = b.dataset.k;
       sortsEl.querySelectorAll('.rkx-sort').forEach(x => x.classList.toggle('on', x.dataset.k === rkSort));
-      setTimeout(() => { try { renderRankPage(box); } catch(e){} }, 170);
+      setTimeout(() => { try { (box.__rkxReload || (() => renderRankPage(box)))(); } catch(e){} }, 170);
     };
   });
 
@@ -8013,7 +8012,7 @@ async function renderRankPage(box){
             const kk = x.dataset.k;
             x.classList.toggle('on', kk === '__all__' ? !sel2.length : sel2.includes(String(kk)));
           });
-          setTimeout(() => { try { renderRankPage(box); } catch(e){} }, 170);
+          setTimeout(() => { try { (box.__rkxReload || (() => renderRankPage(box)))(); } catch(e){} }, 170);
         };
       });
     });
@@ -8022,7 +8021,7 @@ async function renderRankPage(box){
   /* 副标题：排序 · 名次区间 */
   const fcount = rkPrice.length + rkTag.length + rkDisc.length + rkScore.length;
 
-  const seen = new Set();
+  let seen = new Set();
   const dedupe = (list) => (list || []).filter(x => {
     const k = String(x.appid || x.steam_appid || '');
     if (!k || seen.has(k)) return false;
@@ -8043,6 +8042,30 @@ async function renderRankPage(box){
   rkDone = !arr(first && first.list).length;
   moreEl.textContent = rkDone ? '' : '继续下滑看更多';
   if (!firstList.length && !rkDone) setTimeout(() => loadMore(), 60);
+
+  /* V301 · 切换排序/筛选时不再整页重建（旧做法：innerHTML 清空 → 筛选条缩回去 + 页面闪白）。
+     现在只刷新领奖台/列表区，筛选条与标签原地不动，滑块动画也能完整播完。 */
+  box.__rkxReload = async () => {
+    try {
+      listEl.style.opacity = '0.45';
+      const d = await get(qs(0, PAGE), 20000).catch(() => null);
+      if (!box.isConnected || !d){ listEl.style.opacity = ''; return; }
+      seen = new Set();
+      const list = dedupe(rkSane(arr(d && d.list)));
+      const top = list.slice(0, 3);
+      const rest = list.slice(3);
+      top3El.innerHTML = top.map((x, i) => rkHeroCard(x, i + 1)).join('');
+      listEl.innerHTML = rest.length ? rest.map((x, i) => rkRow(x, i + 4)).join('')
+        : (list.length ? '<div class="rkx-empty">后面没有了</div>' : '<div class="rkx-empty">没有符合条件的游戏</div>');
+      rkBindItems(box);
+      rkOffset = arr(d && d.list).length;
+      rkDone = !arr(d && d.list).length;
+      moreEl.textContent = rkDone ? '' : '继续下滑看更多';
+      [top3El, listEl].forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+      listEl.style.opacity = '';
+      if (!list.length && !rkDone) setTimeout(() => loadMore(), 60);
+    } catch(e){ listEl.style.opacity = ''; }
+  };
 
   /* iOS 滑动块 */
   try{ iosBind(sortsEl, { active: '.on' }); }catch(e){}

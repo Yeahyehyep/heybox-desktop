@@ -48076,3 +48076,27 @@ html.v2 .content-head.searching #headTabs{
 .rkx-frow{ width:100%!important; justify-content:flex-start!important; flex-wrap:nowrap!important; margin:0!important }
 .rkx-segtrack{ display:flex!important; flex:1 1 0!important; width:auto!important }
 .rkx-flabel{ text-align:left!important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V301 · 榜单：切换不再整页重建（无闪白/筛选条不缩回）；按钮文字居中；
+          「已拥有」标签缩小；列表卡片边框更清晰；去掉「盒价 -x%」
+   ═══════════════════════════════════════════════════════════════ */
+/* 标签/筛选按钮：文字水平垂直居中 */
+.rkx-sort, .rkx-seg{
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  text-align: center !important; line-height: 1 !important;
+}
+/* 已拥有/已关注 角标：缩小 */
+.rkx-own, .rkx-fol{
+  font-size: 9.5px !important; padding: 1px 6px !important; border-radius: 5px !important;
+  line-height: 1.4 !important;
+}
+/* 列表卡片：边框更明显 */
+.rkx-row{
+  border: 1px solid var(--line, #dfe5ee) !important;
+  box-shadow: 0 1px 2px rgba(20,40,80,.05) !important;
+}
+.rkx-row:hover{ box-shadow: 0 4px 14px rgba(20,40,80,.12) !important }
+/* 领奖台卡片也加一圈淡边框（白卡在浅底上更清楚） */
+.rkx-hero{ border: 1px solid var(--line, #dfe5ee) !important }
