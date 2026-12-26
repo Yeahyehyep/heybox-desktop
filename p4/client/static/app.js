@@ -8112,6 +8112,13 @@ async function fillEpicFree(el){
       rkOpenExt(c.dataset.url);
     };
   });
+  /* V317 · 官方 Epic 假日特卖横幅（content-service；失败用本地打包的官方图兜底） */
+  try {
+    const sd = await get('/api/epicsale', 12000).catch(() => null);
+    const bu = sd && sd.banner;
+    if (bu) el.style.backgroundImage = 'url("' + imgU(bu) + '"), url("/static/img/epic_banner.jpg")';
+  } catch(e){}
+
 }
 
 async function renderRankPage(box){

@@ -447,6 +447,44 @@ _EPIC_FREE_URL = ("https://store-site-backend-static-ipv4.ak.epicgames.com/"
                   "freeGamesPromotions?locale=zh-CN&country=CN&allowCountries=CN")
 
 
+_EPIC_SALE_URL = "https://store-content.ak.epicgames.com/api/zh-CN/content/sales/holiday-sale"
+
+
+def _epic_sale():
+    """Epic 假日特卖页面内容（官方 content-service，包含官方横幅图 1920x1080 等）。"""
+    out = {"images": [], "banner": ""}
+    try:
+        req = urllib.request.Request(_EPIC_SALE_URL, headers={"User-Agent": "Mozilla/5.0"})
+        d = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace"))
+        imgs = []
+
+        def walk(o):
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if isinstance(v, str) and v.startswith("http") and (".jpg" in v or ".png" in v or ".webp" in v):
+                        imgs.append(v)
+                    walk(v)
+            elif isinstance(o, list):
+                for x in o:
+                    walk(x)
+
+        walk(d)
+        imgs = list(dict.fromkeys(imgs))
+        # 优先挑「假日特卖」主视觉（collection-browse-breaker），其次其它 1920x1080 横幅
+        def rank(u):
+            s2 = u.lower()
+            if "collection-browse" in s2: return 0
+            if "1920x1080" in s2 and "buyers-guide" not in s2: return 1
+            if "1920x1080" in s2: return 2
+            return 3
+        imgs = sorted(imgs, key=rank)
+        out["images"] = imgs
+        out["banner"] = imgs[0] if imgs else ""
+    except Exception as e:
+        out["err"] = str(e)
+    return out
+
+
 def _epic_free_games():
     """拉 Epic 当前限免（current）与即将开始（upcoming），只留卡片需要的字段。"""
     out = {"current": [], "upcoming": []}
@@ -1918,6 +1956,8 @@ def handle_api(c, route, q):
 
     if route == "/api/epicfree":
         return cached("epicfree", 1800, _epic_free_games)
+    if route == "/api/epicsale":
+        return cached("epicsale", 21600, _epic_sale)
 
     if route == "/api/daily":
         return _daily_payload(g("force") == "1")

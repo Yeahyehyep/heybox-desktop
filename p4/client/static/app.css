@@ -48643,3 +48643,12 @@ html.v2 .content-head.searching #headTabs{
 }
 .rkx-fc.off, .rkx-fbig.off, .rkx-mrow.off{ cursor: default !important }
 .rkx-fc.off:hover{ box-shadow: none !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V317 · 喜加一背景：官方 Epic 假日特卖 1920x1080 像素横幅
+          （/api/epicsale 动态取 content-service；CSS 用本地同名官方图兜底）
+   ═══════════════════════════════════════════════════════════════ */
+.rkx-plus{
+  background: #fff url('/static/img/epic_banner.jpg') center/cover no-repeat !important;
+}
