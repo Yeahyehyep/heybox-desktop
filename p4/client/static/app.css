@@ -48580,3 +48580,50 @@ html.v2 .content-head.searching #headTabs{
   text-align: center; min-height: 260px; width: 100%; margin: 0; padding: 0;
 }
 .rkx-glist .rkx-mempty{ min-height: 200px }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V315 · 去「接下来」/ 1款可领 / 全部按钮与面板；喜加一改 Epic 节日背景+飘雪；
+          卡片 hover 仅领取是手型；节日表 tab 移到标题行；间距收紧
+   ═══════════════════════════════════════════════════════════════ */
+.rkx-fut-grid{ margin-top: 8px !important }
+.rkx-fut-t{ display: none !important }
+
+/* 喜加一：Epic 节日（礼盒）背景 + 飘雪动画 */
+.rkx-plus{
+  background: #fff url('/static/img/epic_holiday.jpg') center/cover no-repeat !important;
+  min-height: 288px;
+}
+.rkx-plus::before{
+  z-index: 1 !important;
+  background: linear-gradient(100deg, rgba(255,255,255,.90) 0%, rgba(255,255,255,.74) 46%, rgba(255,255,255,.42) 100%) !important;
+}
+.rkx-plus-snow{
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1;
+}
+.rkx-plus-snow i{
+  position: absolute; top: -10px; width: 5px; height: 5px; border-radius: 50%;
+  background: rgba(255,255,255,.92); box-shadow: 0 0 6px rgba(255,255,255,.75);
+  animation: rkxSnow linear infinite;
+}
+@keyframes rkxSnow{
+  0%{ transform: translateY(0) translateX(0); opacity: 0 }
+  8%{ opacity: .9 }
+  100%{ transform: translateY(320px) translateX(18px); opacity: 0 }
+}
+
+/* 喜加一卡片：整卡不是手型，只有领取按钮是 */
+.rkx-gcard{ cursor: default !important }
+.rkx-gbtn{ cursor: pointer !important }
+
+/* 节日表：tabs 移到标题行；列表上移 */
+.rkx-modal-h{ gap: 12px !important; flex-wrap: wrap }
+.rkx-modal-h .rkx-mtabs{ margin: 0 0 0 4px !important; flex-wrap: nowrap }
+.rkx-mlist{ padding: 4px 18px 14px !important }
+.rkx-mrow{ padding: 8px 2px !important }
+
+
+/* V315b · 喜加一 Epic 背景遮罩降低（太白了），只保左侧可读 */
+.rkx-plus::before{
+  background: linear-gradient(100deg, rgba(255,255,255,.80) 0%, rgba(255,255,255,.52) 30%, rgba(255,255,255,.08) 62%, rgba(255,255,255,0) 100%) !important;
+}
