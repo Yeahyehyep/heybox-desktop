@@ -2398,6 +2398,8 @@ window.insertMasonryChunked = insertMasonryChunked;
 
 async function loadMore(box){
   if(state.done) return;
+  const myState = state;
+  const myEpoch = window.__tabEpoch || 0;
   /* 切 tab/筛选项时（带 box）上一个请求可能还在飞：等它落地再发新请求，否则新容器会白屏。
      滚动触发的（不带 box）正在加载就直接 return —— 不能排队：滚动事件每帧都来，
      V122 改成「等着再发」后一次滑动会排几十个 loadMore 队列，每完成一页下一个立刻接着拉 → 一滑就把所有帖子全加载了。
@@ -2431,6 +2433,7 @@ async function loadMore(box){
     }
     if(url){
       d=await get(url);
+      if (myEpoch !== (window.__tabEpoch || 0)) { spin.remove(); return; }
       if(d && d.status==='show_captcha'){
         spin.remove();
         stage.innerHTML=verifyHTML(d.cooldown || 180);
@@ -2509,6 +2512,7 @@ async function loadMore(box){
       /* 有的接口（如分区热点）只给 userid，这里统一补作者信息，
          否则卡片头像/昵称/等级/徽章全是空的 */
       try { await hydrateUsers(items); } catch(e){}
+      if (myEpoch !== (window.__tabEpoch || 0)) { spin.remove(); return; }
     }
     spin.remove();
     if(!items.length){
@@ -2540,6 +2544,7 @@ async function loadMore(box){
     state.failAt = 0;
     const failTip = document.getElementById('loadFailTip');
     if (failTip) failTip.remove();
+    if (myEpoch !== (window.__tabEpoch || 0) || !stage.isConnected) { spin.remove(); return; }
     let list=stage.querySelector('.post-list');
     if(!list){ list=el('div','post-list'); stage.appendChild(list); }
     const cardsHtml = items.map((it,i)=>card(it, state.offset?0:i));
@@ -2609,7 +2614,7 @@ async function loadMore(box){
     spin.remove();
     state.failAt = Date.now();
     try { if (typeof toast === 'function') toast('加载失败，稍后重试'); } catch(_){}
-  }finally{ state.loading=false; }
+  }finally{ myState.loading=false; }
 }
 
 /* 右栏已按需求移除，保留空实现 */
@@ -8047,9 +8052,16 @@ async function renderRankPage(box){
      现在只刷新领奖台/列表区，筛选条与标签原地不动，滑块动画也能完整播完。 */
   box.__rkxReload = async () => {
     try {
-      listEl.style.opacity = '0.45';
+      /* V302 · 切换过渡：旧内容淡到 0.3（保持高度不塌）+ 新内容淡入上移，不再白闪/跳动 */
+      const hKeep = listEl.offsetHeight;
+      if (hKeep) listEl.style.minHeight = hKeep + 'px';
+      listEl.style.opacity = '0.3';
+      top3El.style.opacity = '0.55';
       const d = await get(qs(0, PAGE), 20000).catch(() => null);
-      if (!box.isConnected || !d){ listEl.style.opacity = ''; return; }
+      if (!box.isConnected || !d){
+        listEl.style.opacity = ''; top3El.style.opacity = ''; listEl.style.minHeight = '';
+        return;
+      }
       seen = new Set();
       const list = dedupe(rkSane(arr(d && d.list)));
       const top = list.slice(0, 3);
@@ -8062,9 +8074,13 @@ async function renderRankPage(box){
       rkDone = !arr(d && d.list).length;
       moreEl.textContent = rkDone ? '' : '继续下滑看更多';
       [top3El, listEl].forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
-      listEl.style.opacity = '';
+      requestAnimationFrame(() => {
+        listEl.style.opacity = '';
+        top3El.style.opacity = '';
+        listEl.style.minHeight = '';
+      });
       if (!list.length && !rkDone) setTimeout(() => loadMore(), 60);
-    } catch(e){ listEl.style.opacity = ''; }
+    } catch(e){ listEl.style.opacity = ''; top3El.style.opacity = ''; listEl.style.minHeight = ''; }
   };
 
   /* iOS 滑动块 */
@@ -8729,6 +8745,7 @@ function bindViewer(root){
 
 /* ── Tab 切换（统一入口）────────────────────────── */
 function switchTab(tab){
+  window.__tabEpoch = (window.__tabEpoch || 0) + 1;   /* V302 · 切页令牌：上一页还在飞的 loadMore 回来后发现令牌变了就丢弃结果，不再往新页面（榜单）里塞帖子 */
   /* 已经在这个页且不是分区页 —— 点击等于无操作，别重建列表。
      但列表若已经是空的（加载失败/被清空），必须允许重建，否则会卡死在空白页。 */
   if (tab === state.tab && !state.communityId && tab === 'feeds'){
