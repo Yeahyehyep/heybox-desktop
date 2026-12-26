@@ -7960,7 +7960,7 @@ function rkFestBig(x){
   const cd = x.live ? ('还剩 ' + rkDaysLeft(x.e) + ' 天') : (rkDaysLeft(x.s) + ' 天后开始');
   const useVideo = (x.kind === 'sale' && x.cls === 'w');
   const bg = useVideo
-    ? '<video class="rkx-fbig-v" src="/static/img/steam_bg.webm" autoplay muted loop playsinline preload="auto"></video>'
+    ? '<video class="rkx-fbig-v" src="/static/img/steam_bg.mp4" poster="/static/img/steam_page_bg.webp" autoplay muted loop playsinline preload="auto"></video>'
     : '';
   const cls = (x.kind === 'fest') ? 'def' : x.cls;
   return '<div class="rkx-fbig' + (useVideo ? '' : ' ' + cls) + '" data-url="' + esc(x.url || '') + '">' +
@@ -8089,7 +8089,14 @@ function openEpicAll(){
     listEl.innerHTML = items.length ? items.map(x => rkEpicCard(x, x._mode || 'cur')).join('')
       : '<div class="rkx-mempty">暂无</div>';
     listEl.classList.remove('rkx-fade'); void listEl.offsetWidth; listEl.classList.add('rkx-fade');
-    listEl.querySelectorAll('.rkx-gcard').forEach(c => c.onclick = () => rkOpenExt(c.dataset.url));
+    listEl.querySelectorAll('.rkx-gcard').forEach(c => {
+      const btn = c.querySelector('.rkx-gbtn');
+      if (btn) btn.onclick = (ev) => {
+        ev.stopPropagation();
+        if (c.classList.contains('up') || c.classList.contains('past')) return;
+        rkOpenExt(c.dataset.url);
+      };
+    });
   };
   tabsEl.querySelectorAll('.rkx-mtab').forEach(t => {
     t.onclick = () => {
@@ -8131,12 +8138,21 @@ async function fillEpicFree(el){
     return;
   }
   el.classList.add('has');
-  el.innerHTML = '<div class="rkx-ph"><b>喜加一</b>' +
+  el.innerHTML = '<video class="rkx-plus-v" src="/static/img/steam_bg.mp4" poster="/static/img/steam_page_bg.webp" autoplay muted loop playsinline preload="auto"></video>' +
+    '<div class="rkx-ph"><b>喜加一</b>' +
     (cur.length ? '<em class="rkx-live">' + cur.length + ' 款可领</em>' : '') +
     '<span class="rkx-allbtn" id="rkxEpicAll">全部</span></div>' +
     '<div class="rkx-ggrid">' + cards.map(x => rkEpicCard(x, x._mode)).join('') + '</div>';
   const allBtn = el.querySelector('#rkxEpicAll'); if (allBtn) allBtn.onclick = openEpicAll;
-  el.querySelectorAll('.rkx-gcard').forEach(c => { c.onclick = () => rkOpenExt(c.dataset.url); });
+  /* V314 · 只有点「领取」按钮才跳转；卡片其它区域不跳 */
+  el.querySelectorAll('.rkx-gcard').forEach(c => {
+    const btn = c.querySelector('.rkx-gbtn');
+    if (btn) btn.onclick = (ev) => {
+      ev.stopPropagation();
+      if (c.classList.contains('up') || c.classList.contains('past')) return;
+      rkOpenExt(c.dataset.url);
+    };
+  });
 }
 
 async function renderRankPage(box){

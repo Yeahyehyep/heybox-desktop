@@ -48504,3 +48504,79 @@ html.v2 .content-head.searching #headTabs{
   position: absolute; left: 0; top: 50%; width: 250%; height: auto; max-width: none;
   transform: translateY(-50%); object-fit: cover; z-index: 0; pointer-events: none;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V314 · 大卡全图动态 mp4；喜加一动态背景；间距；弹窗固定高度+
+          iOS 分段滑块；液态玻璃关闭按钮；空态居中；仅「领取」可跳
+   ═══════════════════════════════════════════════════════════════ */
+/* 大卡：全图动态（mp4），poster / 静图兜底 */
+.rkx-fbig{
+  background-image: url('/static/img/steam_page_bg.webp') !important;
+  background-size: cover !important; background-position: center !important;
+}
+.rkx-fbig-v{
+  position: absolute !important; inset: 0 !important;
+  width: 100% !important; height: 100% !important; max-width: none !important;
+  left: 0 !important; top: 0 !important; transform: none !important;
+  object-fit: cover !important; z-index: 0; pointer-events: none;
+}
+/* 「接下来」往下留点空间 */
+.rkx-fut-t{ margin-top: 22px !important; margin-bottom: 10px !important }
+.rkx-fut-grid{ margin-bottom: 16px }
+
+/* 喜加一：官方动态背景（video）+ 静态纹理兜底；遮罩更透亮 */
+.rkx-plus{ overflow: hidden; position: relative }
+.rkx-plus-v{
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  z-index: 0; pointer-events: none; opacity: .55;
+}
+.rkx-plus::before{
+  z-index: 1 !important;
+  background: linear-gradient(180deg, rgba(244,250,255,.55), rgba(255,255,255,.78)) !important;
+}
+.rkx-plus > *:not(.rkx-plus-v){ position: relative; z-index: 2 }
+.rkx-plus > .rkx-plus-v{ position: absolute; z-index: 0 }
+
+/* 弹窗：固定高度（切 tab 不再变高变矮）+ 内部滚动 */
+.rkx-modal{ display: flex !important; flex-direction: column !important; height: min(80vh, 700px); overflow: hidden !important }
+.rkx-modal--epic{ height: min(56vh, 460px) !important }
+.rkx-mlist, .rkx-glist{ flex: 1 1 auto !important; overflow: auto !important; min-height: 0 }
+.rkx-glist{ align-content: start }
+
+/* iOS 风格分段控件（灰轨 + 白滑块 + 深色选中字） */
+.rkx-mtabs{
+  position: relative; isolation: isolate; display: inline-flex !important; align-self: flex-start;
+  gap: 2px; margin: 12px 18px 8px; padding: 3px; border-radius: 999px;
+  background: #eef1f6; border: 1px solid #e6ebf2;
+}
+.rkx-mtabs .rkx-mtab{
+  position: relative; z-index: 1; background: transparent !important;
+  padding: 6px 13px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #5a6577;
+  transition: color .22s ease; cursor: pointer;
+}
+.rkx-mtabs .rkx-mtab.on{ color: #12161f !important; font-weight: 800 !important }
+.rkx-mtabs .ios-thumb{
+  background: #fff !important; border-radius: 999px !important; opacity: 1 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.14), 0 3px 8px rgba(0,0,0,.06) !important;
+  transition: transform .42s cubic-bezier(.32,1.25,.4,1), width .42s cubic-bezier(.32,1.25,.4,1), height .3s cubic-bezier(.32,1.25,.4,1) !important;
+}
+
+/* 液态玻璃关闭按钮 */
+.rkx-modal-x{
+  width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(120,132,155,.18) !important;
+  border: 1px solid rgba(255,255,255,.78) !important;
+  backdrop-filter: blur(12px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.5) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.35), 0 2px 6px rgba(20,30,60,.16) !important;
+  color: #4a5568 !important; font-size: 13px; line-height: 1; cursor: pointer;
+}
+.rkx-modal-x:hover{ background: rgba(120,132,155,.3) !important }
+
+/* 空态居中（往期无游戏时） */
+.rkx-mlist .rkx-mempty, .rkx-glist .rkx-mempty{
+  grid-column: 1 / -1; display: flex !important; align-items: center; justify-content: center;
+  text-align: center; min-height: 260px; width: 100%; margin: 0; padding: 0;
+}
+.rkx-glist .rkx-mempty{ min-height: 200px }
