@@ -7947,7 +7947,8 @@ function rkFestCard(x){
   const cd = x.live ? ('还剩 ' + rkDaysLeft(x.e) + ' 天') : (rkDaysLeft(x.s) + ' 天后开始');
   /* V313 · 主题游戏节用默认背景（官方纹理）；季节特卖才用季节原画/换色 */
   const cls = (x.kind === 'fest') ? 'def' : x.cls;
-  return '<div class="rkx-fc ' + cls + '" data-url="' + esc(x.url || '') + '">' +
+  /* V316 · 只有正在进行中的节日可点（其他未开始的不可点） */
+  return '<div class="rkx-fc ' + cls + (x.live ? '' : ' off') + '"' + (x.live ? ' data-url="' + esc(x.url || '') + '"' : '') + '>' +
     (x.live ? '<span class="rkx-fc-b">正在进行</span>' : '') +
     '<div class="rkx-fc-in">' +
       '<div class="rkx-fc-nn">Steam ' + esc(x.name) + '</div>' +
@@ -7980,7 +7981,10 @@ function fillSaleFest(el){
   const rest = all.filter(x => !x.past && x !== main).slice(0, 3);
   el.innerHTML = (main ? rkFestBig(main) : '') +
     (rest.length ? '<div class="rkx-fut-grid">' + rest.map(rkFestCard).join('') + '</div>' : '');
-  el.querySelectorAll('.rkx-fbig, .rkx-fc').forEach(c => { c.onclick = () => rkOpenExt(c.dataset.url); });
+  el.querySelectorAll('.rkx-fbig, .rkx-fc').forEach(c => {
+    if (c.dataset.url) c.onclick = () => rkOpenExt(c.dataset.url);
+    else c.onclick = null;
+  });
 }
 function rkStatusPill(x){
   if (x.live) return '<span class="rkx-st now">进行中</span>';
@@ -8007,13 +8011,15 @@ function openSaleCalendar(){
   const renderList = () => {
     const list = all.filter(x => tab === 'all' ? true : tab === 'soon' ? !x.past : x.past);
     listEl.innerHTML = list.length ? list.map(x =>
-      '<div class="rkx-mrow" data-url="' + esc(x.url || '') + '">' +
+      '<div class="rkx-mrow' + (x.live ? '' : ' off') + '"' + (x.live ? ' data-url="' + esc(x.url || '') + '"' : '') + '>' +
       '<i class="rkx-dot ' + (x.kind === 'sale' ? (x.cls === 'w' ? 'w' : x.cls === 's' ? 's' : 'a') : 'u') + '"></i>' +
       '<span class="rkx-mname">Steam ' + esc(x.name) + '</span>' +
       '<span class="rkx-mdate">' + rkSaleFmt(x.s) + ' – ' + rkSaleFmt(x.e) + '</span>' +
       rkStatusPill(x) + '</div>').join('') : '<div class="rkx-mempty">没有符合条件的节日</div>';
     listEl.classList.remove('rkx-fade'); void listEl.offsetWidth; listEl.classList.add('rkx-fade');
-    listEl.querySelectorAll('.rkx-mrow').forEach(r => r.onclick = () => rkOpenExt(r.dataset.url));
+    listEl.querySelectorAll('.rkx-mrow').forEach(r => {
+      if (r.dataset.url) r.onclick = () => rkOpenExt(r.dataset.url); else r.onclick = null;
+    });
   };
   tabsEl.querySelectorAll('.rkx-mtab').forEach(t => {
     t.onclick = () => {
@@ -8066,7 +8072,7 @@ function rkEpicCard(it, mode){
 }
 async function fillEpicFree(el){
   if (!el) return;
-  el.innerHTML = '<div class="rkx-ph"><b>喜加一</b></div><div class="rkx-ggrid"><div class="rkx-plus-loading">加载中…</div></div>';
+  el.innerHTML = '<div class="rkx-ggrid"><div class="rkx-plus-loading">加载中…</div></div>';
   let d = null;
   try { d = await get('/api/epicfree', 12000); } catch(e){}
   const cur = arr(d && d.current).map(x => Object.assign({ _mode: 'cur' }, x));
@@ -8086,7 +8092,7 @@ async function fillEpicFree(el){
   window.__rkEpicPast = past;
   const cards = cur.concat(up).slice(0, 4);
   if (!cards.length){
-    el.innerHTML = '<div class="rkx-ph"><b>喜加一</b></div><div class="rkx-ggrid"><div class="rkx-plus-loading">暂时没有限免游戏…</div></div>';
+    el.innerHTML = '<div class="rkx-ggrid"><div class="rkx-plus-loading">暂时没有限免游戏…</div></div>';
     el.classList.remove('has');
     return;
   }
@@ -8096,7 +8102,6 @@ async function fillEpicFree(el){
     snow += '<i style="left:' + ((i * 37) % 100) + '%;animation-duration:' + (6 + (i % 5) * 2) + 's;animation-delay:-' + (i % 7) + 's"></i>';
   }
   el.innerHTML = '<div class="rkx-plus-snow" aria-hidden="true">' + snow + '</div>' +
-    '<div class="rkx-ph"><b>喜加一</b></div>' +
     '<div class="rkx-ggrid">' + cards.map(x => rkEpicCard(x, x._mode)).join('') + '</div>';
   /* V314 · 只有点「领取」按钮才跳转；卡片其它区域不跳 */
   el.querySelectorAll('.rkx-gcard').forEach(c => {
@@ -8137,7 +8142,10 @@ async function renderRankPage(box){
         '<div class="rkx-sect"><b>特卖节日</b><span class="rkx-calbtn" id="rkxCalBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>节日表</span></div>' +
         '<div class="rkx-festgrid" id="rkxFest"></div>' +
       '</div>' +
-      '<div class="rkx-plus" id="rkxPlus"></div>' +
+      '<div class="rkx-pluswrap">' +
+        '<div class="rkx-sect"><b>喜加一</b></div>' +
+        '<div class="rkx-plus" id="rkxPlus"></div>' +
+      '</div>' +
       '<div class="rkx-controls">' +
         '<div class="rkx-sorts" id="rkxSorts"></div>' +
       '</div>' +
