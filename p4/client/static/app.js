@@ -7616,110 +7616,179 @@ async function refreshMe(){
 
 /* ── 每日信息差日报（实时，只收 24h 内的帖子） ───────── */
 let dailyTimer = null;
+let dlyData = null;
+let dlyChan = 'pick';
+
+const DLY_KIND_LABEL = { freebie: '免费', deal: '好价', news: '新闻', info: '资讯' };
+const DLY_KIND_CLASS = { freebie: 'free', deal: 'deal', news: 'news', info: 'info' };
+const DLY_OBTAIN_LABEL = { free: '直接领取', conditional: '有条件', lottery: '抽奖', trial: '试用', promo: '推广', paid: '需付费' };
+const DLY_FRICTION_LABEL = { card: '需绑卡', auto_renew: '自动续费', realname: '需实名', edu: '学生认证', ship: '需邮寄', invite: '需拉新' };
+
+function dlyTs(v){
+  if (!v) return 0;
+  if (typeof v === 'number') return v * 1000;
+  const t = Date.parse(v);
+  return isFinite(t) ? t : 0;
+}
+function dlyWhen(it){
+  const ex = dlyTs(it.expires_at);
+  if (ex && ex > Date.now()){
+    const h = Math.round((ex - Date.now()) / 3600000);
+    if (h < 24) return '还剩 ' + Math.max(1, h) + ' 小时';
+    return '还剩 ' + Math.round(h / 24) + ' 天';
+  }
+  const t = dlyTs(it.published_at);
+  if (!t) return '';
+  const h = Math.round((Date.now() - t) / 3600000);
+  if (h < 1) return '刚刚';
+  if (h < 24) return h + ' 小时前';
+  return Math.round(h / 24) + ' 天前';
+}
+function dlyBtnLabel(it){
+  if (it.kind === 'freebie') return '领取 →';
+  if (it.kind === 'deal') return '看详情 →';
+  return '看原文 →';
+}
+function dlyOpen(it){
+  if (!it) return;
+  if (it.url){ rkOpenExt(it.url); return; }
+  if (it.post_id){ openPost(it.post_id); return; }
+}
+function dlyMeta(it){
+  const parts = [];
+  if (it.source) parts.push(it.source);
+  const w = dlyWhen(it);
+  if (w) parts.push(w);
+  const ob = DLY_OBTAIN_LABEL[it.obtain];
+  if (ob) parts.push(ob);
+  return parts.join(' · ');
+}
+function dlyFriHTML(it){
+  const fr = arr(it.friction);
+  return fr.map(f => '<em class="dlyx-fri">' + esc(DLY_FRICTION_LABEL[f] || f) + '</em>').join('');
+}
+function dlyRowHTML(it){
+  const k = DLY_KIND_CLASS[it.kind] || 'info';
+  return '<div class="dlyx-row" data-id="' + esc(it.id) + '">' +
+    '<span class="dlyx-k k-' + k + '">' + (DLY_KIND_LABEL[it.kind] || '资讯') + '</span>' +
+    '<div class="dlyx-rt"><b>' + esc(it.title) + '</b><span>' + esc(dlyMeta(it)) + dlyFriHTML(it) + '</span></div>' +
+    '<span class="dlyx-rb">' + dlyBtnLabel(it) + '</span>' +
+  '</div>';
+}
 
 async function renderDailyPage(box){
   if (dailyTimer){ clearInterval(dailyTimer); dailyTimer = null; }
+  dlyChan = 'pick';
   box.innerHTML =
-    '<div class="dly">' +
-      '<header class="dly-head">' +
-        '<div>' +
-          '<h2 class="dly-title">信息差日报</h2>' +
-          '<p class="dly-sub" id="dlySub">正在扫描今天的帖子…</p>' +
-        '</div>' +
-        '<button class="dly-refresh" id="dlyRefresh">' +
-          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 5v6h-6"/></svg>' +
-          '<span>刷新</span>' +
-        '</button>' +
+    '<div class="dlyx">' +
+      '<header class="dlyx-head">' +
+        '<div class="dlyx-hl"><h1 class="dlyx-title">每日速递</h1><span class="dlyx-date" id="dlyxDate"></span></div>' +
+        '<button class="dlyx-refresh" id="dlyxRefresh"><span>⟳</span><em>刷新</em></button>' +
       '</header>' +
-      '<div id="dlyBody"><div class="dly-skel"></div><div class="dly-skel"></div><div class="dly-skel"></div></div>' +
-      '<footer class="dly-foot" id="dlyFoot"></footer>' +
+      '<p class="dlyx-sub" id="dlyxSub">每天 3 分钟，看完今天值得做的事 · 正在整理…</p>' +
+      '<div id="dlyxBody"><div class="dlyx-skel"></div></div>' +
+      '<footer class="dlyx-foot">每 30 分钟更新 · 数据来自 小黑盒 / Epic / Steam / 公开接口</footer>' +
     '</div>';
 
-  const bodyEl = box.querySelector('#dlyBody');
-  const subEl = box.querySelector('#dlySub');
-  const footEl = box.querySelector('#dlyFoot');
-  const btn = box.querySelector('#dlyRefresh');
+  const bodyEl = box.querySelector('#dlyxBody');
+  const subEl = box.querySelector('#dlyxSub');
+  const dateEl = box.querySelector('#dlyxDate');
+  const btn = box.querySelector('#dlyxRefresh');
 
   const draw = (d) => {
-    const secs = arr(d.sections);
-    const total = d.total || 0;
-    const t = d.generated_at ? new Date(d.generated_at * 1000) : new Date();
-    const hhmm = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-    subEl.textContent = '更新于 ' + hhmm + ' · 今天 ' + total + ' 条可执行 · 只收 24 小时内';
-    if (d.cached) subEl.textContent += '（缓存）';
-    if (d.msg) subEl.textContent = d.msg;
+    dlyData = d;
+    const items = arr(d.items);
+    const cnt = d.counts || {};
+    const now = new Date();
+    const t = d.generated_at ? new Date(d.generated_at * 1000) : now;
+    const hhmm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+    const wd = ['周日','周一','周二','周三','周四','周五','周六'][now.getDay()];
+    dateEl.textContent = (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + wd;
+    subEl.innerHTML = '每天 3 分钟，看完今天值得做的事 · <b>' + (cnt.total != null ? cnt.total : items.length) + '</b> 条可执行 · 更新于 ' + hhmm;
+    if (d.msg) subEl.innerHTML += ' · <span class="dlyx-warn">' + esc(d.msg) + '</span>';
 
-    if (!total){
-      bodyEl.innerHTML = '<div class="dly-empty">今天的帖子还没筛出可执行的信息差，过一会儿再刷新</div>';
+    if (!items.length){
+      bodyEl.innerHTML = '<div class="dlyx-empty">今天还没有筛出可执行的内容，过一会儿再刷新</div>';
       return;
     }
-    bodyEl.innerHTML = secs.map(sec => {
-      const items = arr(sec.items);
-      if (!items.length) return '';
-      return '<section class="dly-sec">' +
-          '<h3 class="dly-sec-t">' + esc(sec.name) + '<i>' + items.length + '</i></h3>' +
-          items.map((it, i) => {
-            const links = arr(it.links), codes = arr(it.codes), steps = arr(it.steps);
-            return '<article class="dly-card" data-id="' + esc(it.id) + '" data-t="' + (i * 40) + '">' +
-                '<div class="dly-card-h">' +
-                  '<span class="dly-kind k-' + esc(it.kind) + '">' + esc(it.kind) + '</span>' +
-                  '<span class="dly-time">' + (it.h < 1 ? Math.round(it.h * 60) + ' 分钟前' : it.h.toFixed(1) + ' 小时前') + '</span>' +
-                  '<span class="dly-risk ' + (it.risk === '低' ? 'low' : 'mid') + '">风险 ' + esc(it.risk || '中') + '</span>' +
-                '</div>' +
-                '<h4 class="dly-card-t">' + esc(it.title) + '</h4>' +
-                (it.body ? '<p class="dly-desc">' + esc(it.body.slice(0, 110)) + '…</p>' : '') +
-                '<div class="dly-steps">' + steps.map((st, si) =>
-                  '<div class="dly-step"><i>' + (si + 1) + '</i><span>' + esc(st) + '</span></div>').join('') + '</div>' +
-                (codes.length || links.length
-                  ? '<div class="dly-extra">' +
-                      codes.map(c => '<button class="dly-code" data-code="' + esc(c) + '">' + esc(c) + ' 复制</button>').join('') +
-                      links.map(u => '<a class="dly-link" href="' + esc(u) + '" target="_blank" rel="noreferrer">打开链接</a>').join('') +
-                    '</div>'
-                  : '') +
-                '<div class="dly-card-f">赞 ' + it.like + ' · 评论 ' + it.cmt + ' · 点开看原帖</div>' +
-              '</article>';
-          }).join('') +
-        '</section>';
-    }).join('');
 
-    bodyEl.querySelectorAll('.dly-card').forEach(card => {
-      card.onclick = (ev) => {
-        if (ev.target.closest('.dly-code, .dly-link')) return;
-        openPost(card.dataset.id);
+    const hero = items.find(x => x.kind === 'freebie') || items[0];
+    const quicks = items.filter(x => x.id !== hero.id).slice(0, 4);
+    const hk = DLY_KIND_CLASS[hero.kind] || 'info';
+
+    const heroHtml =
+      '<section class="dlyx-hero">' +
+        '<div class="dlyx-big" data-id="' + esc(hero.id) + '">' +
+          '<span class="dlyx-big-tag">今日头条 · ' + (DLY_KIND_LABEL[hero.kind] || '资讯') + '</span>' +
+          '<h2>' + esc(hero.title) + '</h2>' +
+          '<p>' + esc(hero.summary || '') + '</p>' +
+          '<span class="dlyx-go">' + dlyBtnLabel(hero) + '</span>' +
+        '</div>' +
+        '<div class="dlyx-side">' +
+          '<h3>今日快讯</h3>' +
+          quicks.map(q => {
+            const k = DLY_KIND_CLASS[q.kind] || 'info';
+            return '<div class="dlyx-qi" data-id="' + esc(q.id) + '">' +
+              '<i class="k-' + k + '"></i>' +
+              '<div><b>' + esc(q.title) + '</b><span>' + esc((q.source || '') + (dlyWhen(q) ? ' · ' + dlyWhen(q) : '')) + '</span></div>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+      '</section>';
+
+    const chans = [['pick','今日精选'],['freebie','真福利'],['deal','好价'],['news','新闻资讯'],['all','全部']];
+    const chanHtml = '<div class="dlyx-chan">' + chans.map(([k, n]) =>
+      '<span class="dlyx-c' + (k === dlyChan ? ' on' : '') + '" data-c="' + k + '">' + n + '</span>').join('') + '</div>';
+
+    bodyEl.innerHTML = heroHtml + chanHtml + '<div class="dlyx-list" id="dlyxList"></div>';
+
+    const tabsEl = bodyEl.querySelector('.dlyx-chan');
+    try { iosBind(tabsEl, { active: '.on' }); } catch(e){}
+
+    const listEl = bodyEl.querySelector('#dlyxList');
+    const fillList = () => {
+      let list = arr(dlyData && dlyData.items);
+      if (dlyChan === 'pick') list = list.slice(0, 16);
+      else if (dlyChan !== 'all') {
+        if (dlyChan === 'news') list = list.filter(x => x.kind === 'news' || x.kind === 'info');
+        else list = list.filter(x => x.kind === dlyChan);
+      }
+      list = list.filter(x => x.id !== hero.id);
+      listEl.innerHTML = list.length ? list.map(dlyRowHTML).join('') : '<div class="dlyx-mempty">这个频道今天还没有内容</div>';
+      const byId = {};
+      arr(dlyData && dlyData.items).forEach(x => { byId[x.id] = x; });
+      listEl.querySelectorAll('.dlyx-row').forEach(r => {
+        r.onclick = () => dlyOpen(byId[r.dataset.id]);
+      });
+    };
+    fillList();
+    tabsEl.querySelectorAll('.dlyx-c').forEach(t => {
+      t.onclick = () => {
+        if (dlyChan === t.dataset.c) return;
+        dlyChan = t.dataset.c;
+        tabsEl.querySelectorAll('.dlyx-c').forEach(x => x.classList.toggle('on', x === t));
+        fillList();
       };
     });
-    bodyEl.querySelectorAll('.dly-code').forEach(b => {
-      b.onclick = (ev) => {
-        ev.stopPropagation();
-        const code = b.dataset.code;
-        navigator.clipboard?.writeText(code).then(() => {
-          b.textContent = '已复制';
-          setTimeout(() => b.textContent = code + ' 复制', 1200);
-        }).catch(() => {});
-      };
+    bodyEl.querySelectorAll('.dlyx-big, .dlyx-qi').forEach(el => {
+      const it = items.find(x => x.id === el.dataset.id);
+      if (it) el.onclick = () => dlyOpen(it);
     });
   };
 
   const load = async (force) => {
-    btn.disabled = true;
-    bodyEl.classList.add('loading');
+    if (btn) btn.disabled = true;
     try {
-      const d = await get('/api/daily' + (force ? '?force=1' : ''), 180000);
+      const d = await get('/api/daily' + (force ? '?force=1' : ''), 240000);
       draw(d);
-      footEl.textContent = '每 10 分钟自动更新 · 手动刷新间隔 90 秒';
     } catch (e){
-      bodyEl.innerHTML = '<div class="dly-empty">加载失败：' + esc(e.message) + '</div>';
+      bodyEl.innerHTML = '<div class="dlyx-empty">加载失败：' + esc(e.message) + '</div>';
     }
-    btn.disabled = false;
-    bodyEl.classList.remove('loading');
+    if (btn) btn.disabled = false;
   };
 
-  btn.onclick = () => load(true);
+  if (btn) btn.onclick = () => load(true);
   await load(false);
-  dailyTimer = setInterval(() => {
-    if (!document.body.contains(box)) { clearInterval(dailyTimer); dailyTimer = null; return; }
-    load(false);
-  }, 600000);
 }
 
 /* ── 游戏榜单（iOS 风格 · 重做版） ─────────────────────

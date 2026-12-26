@@ -48666,3 +48666,88 @@ html.v2 .content-head.searching #headTabs{
   padding: 14px !important;
 }
 .rkx-plus > .rkx-ggrid{ min-height: 0 !important }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V322 · 每日速递（日报重做 · 版本 D）——头条大卡 + 今日快讯 + 频道分段 + 列表
+   ═══════════════════════════════════════════════════════════════ */
+.dlyx{ max-width: 1180px; margin: 0 auto; color: var(--text, #12161f) }
+.dlyx-head{ display: flex; align-items: flex-end; gap: 12px }
+.dlyx-hl{ display: flex; align-items: baseline; gap: 12px }
+.dlyx-title{ margin: 0; font-size: 26px; font-weight: 800; letter-spacing: .5px }
+.dlyx-date{ font-size: 12px; color: #8b95a6 }
+.dlyx-refresh{
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 800; color: #1465e0; background: #eef4ff;
+  border: 1px solid #d3e1f8; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-family: inherit;
+}
+.dlyx-refresh em{ font-style: normal }
+.dlyx-refresh:disabled{ opacity: .6 }
+.dlyx-sub{ font-size: 12px; color: #5a6577; margin: 8px 0 14px }
+.dlyx-sub b{ color: #12161f }
+.dlyx-warn{ color: #b3402a }
+
+/* 头条 + 快讯 */
+.dlyx-hero{ display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-bottom: 14px }
+.dlyx-big{
+  position: relative; border-radius: 16px; overflow: hidden; padding: 22px 24px; color: #fff;
+  background: linear-gradient(135deg, #0f2450, #1f4f9a 55%, #3f7fd8); min-height: 200px;
+  display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer;
+}
+.dlyx-big::after{ content:""; position:absolute; inset:0; background: radial-gradient(600px 220px at 85% 15%, rgba(255,255,255,.28), transparent 70%) }
+.dlyx-big-tag{ position: absolute; left: 22px; top: 18px; font-size: 10.5px; font-weight: 800; background: rgba(10,14,22,.35); border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 3px 10px; z-index: 1 }
+.dlyx-big h2{ margin: 0 0 6px; font-size: 24px; font-weight: 900; position: relative; z-index: 1; line-height: 1.3 }
+.dlyx-big p{ margin: 0; font-size: 12.5px; opacity: .9; position: relative; z-index: 1; max-width: 78% }
+.dlyx-go{ margin-top: 14px; display: inline-flex; width: max-content; background: #fff; color: #1465e0; font-size: 12px; font-weight: 800; border-radius: 9px; padding: 7px 14px; position: relative; z-index: 1 }
+.dlyx-side{ background: #fff; border: 1px solid #e2e9f4; border-radius: 16px; padding: 14px 16px; min-width: 0 }
+.dlyx-side h3{ margin: 0 0 8px; font-size: 12px; color: #8b95a6; font-weight: 800; letter-spacing: .5px }
+.dlyx-qi{ display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-top: 1px solid #f2f4f8; cursor: pointer }
+.dlyx-qi:first-of-type{ border-top: 0 }
+.dlyx-qi i{ width: 6px; height: 6px; border-radius: 50%; margin-top: 5px; flex: none; display: block }
+.dlyx-qi b{ font-size: 12.5px; font-weight: 800; display: block; line-height: 1.4; color: #12161f }
+.dlyx-qi span{ font-size: 10.5px; color: #8b95a6 }
+.dlyx-qi i.k-free{ background: #18a05c } .dlyx-qi i.k-deal{ background: #e08618 }
+.dlyx-qi i.k-news{ background: #2f76d8 } .dlyx-qi i.k-info{ background: #7a5bd0 }
+
+/* 频道（iOS 分段） */
+.dlyx-chan{
+  position: relative; isolation: isolate; display: inline-flex !important; gap: 2px;
+  margin: 0 0 12px; padding: 3px; border-radius: 999px; background: #e8ecf3;
+}
+.dlyx-chan .dlyx-c{
+  position: relative; z-index: 1; font-size: 12px; font-weight: 700; color: #5a6577;
+  padding: 6px 16px; border-radius: 999px; cursor: pointer; transition: color .22s ease;
+}
+.dlyx-chan .dlyx-c.on{ color: #12161f !important; font-weight: 800 !important }
+.dlyx-chan .ios-thumb{
+  background: #fff !important; border-radius: 999px !important; opacity: 1 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.14), 0 3px 8px rgba(0,0,0,.06) !important;
+  transition: transform .42s cubic-bezier(.32,1.25,.4,1), width .42s cubic-bezier(.32,1.25,.4,1), height .3s cubic-bezier(.32,1.25,.4,1) !important;
+}
+
+/* 列表 */
+.dlyx-list{ background: #fff; border: 1px solid #e2e9f4; border-radius: 16px; overflow: hidden }
+.dlyx-row{ display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid #f2f4f8; cursor: pointer }
+.dlyx-row:first-child{ border-top: 0 }
+.dlyx-k{
+  color: #fff; border-radius: 999px; padding: 2px 9px; font-size: 10px; font-weight: 800; flex: none;
+  min-width: 44px; text-align: center; white-space: nowrap;
+}
+.dlyx-k.k-free{ background: #18a05c } .dlyx-k.k-deal{ background: #e08618 }
+.dlyx-k.k-news{ background: #2f76d8 } .dlyx-k.k-info{ background: #7a5bd0 }
+.dlyx-rt{ flex: 1; min-width: 0 }
+.dlyx-rt b{ font-size: 13.5px; font-weight: 800; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #12161f }
+.dlyx-rt span{ font-size: 10.5px; color: #8b95a6 }
+.dlyx-fri{ font-style: normal; font-size: 10px; font-weight: 700; color: #b3402a; background: #fdeeea; border-radius: 999px; padding: 1px 7px; margin-left: 5px }
+.dlyx-rb{ font-size: 11px; font-weight: 800; color: #1465e0; background: #eaf2ff; border-radius: 8px; padding: 6px 11px; flex: none; white-space: nowrap }
+
+.dlyx-foot{ margin-top: 16px; text-align: center; font-size: 10.5px; color: #9aa3b2 }
+.dlyx-empty{ text-align: center; color: #9aa3b2; font-size: 12px; padding: 40px 0 }
+.dlyx-mempty{ text-align: center; color: #9aa3b2; font-size: 12px; padding: 30px 0 }
+.dlyx-skel{ height: 260px; border-radius: 16px; background: linear-gradient(90deg, #eef1f6 25%, #f7f9fc 37%, #eef1f6 63%); background-size: 400% 100%; animation: dlyShimmer 1.2s ease infinite }
+@keyframes dlyShimmer{ 0%{ background-position: 100% 0 } 100%{ background-position: 0 0 } }
+
+@media (max-width: 900px){
+  .dlyx-hero{ grid-template-columns: 1fr }
+  .dlyx-big p{ max-width: 100% }
+}
