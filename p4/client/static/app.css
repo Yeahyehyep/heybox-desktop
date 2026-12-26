@@ -48652,3 +48652,11 @@ html.v2 .content-head.searching #headTabs{
 .rkx-plus{
   background: #fff url('/static/img/epic_banner.jpg') center/cover no-repeat !important;
 }
+
+
+/* V318 · 喜加一背景：官方 1920x1080 原图按面板比例整幅铺满（与 Epic 首页横幅一致：不裁切、不放大） */
+.rkx-plus{
+  background-size: 100% 100% !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+}
