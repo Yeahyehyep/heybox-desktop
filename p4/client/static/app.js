@@ -7854,13 +7854,12 @@ function rkHeroCard(x, idx){
       '<div class="rkx-hero-body">' +
         '<h3 class="rkx-hero-title" title="' + esc(x.name) + '">' + esc(x.name) + '</h3>' +
         '<div class="rkx-meta">' +
-          (x.online ? '<span>在线 ' + esc(String(x.online)) + (trend ? ' ' + trend : '') + '</span>' : '') +
+          (x.online ? '<span>在线 ' + esc(String(x.online)) + '</span>' : '') +
           (x.follow ? '<span>关注 ' + fmtNum(x.follow) + '</span>' : '') +
           (peak ? '<span>峰值 ' + peak + '</span>' : '') +
         '</div>' +
         '<div class="rkx-meta2">' +
           (x.release_date ? '<span>' + (x.is_release ? '发售 ' : '预计 ') + esc(x.release_date) + '</span>' : '') +
-          (x.has_achievement ? '<span class="rkx-flag">成就</span>' : '') +
           (heyOff > 0 ? '<span class="rkx-flag hey">盒价 -' + heyOff + '%</span>' : '') +
           tags.map(t => '<span class="rkx-flag">' + esc(t) + '</span>').join('') +
         '</div>' +
@@ -7881,7 +7880,6 @@ function rkRow(x, idx){
   const bits = [];
   if (x.release_date) bits.push((x.is_release ? '发售 ' : '预计 ') + x.release_date);
   if (peak) bits.push('峰值 ' + peak);
-  if (x.has_achievement) bits.push('成就');
   if (x.followed) bits.push('已关注');
   return '<div class="rkx-row" data-appid="' + esc(x.appid) + '" data-sid="' + esc(x.steam_appid) +
       '" data-name="' + esc(x.name) + '">' +
@@ -7891,7 +7889,6 @@ function rkRow(x, idx){
       '<div class="rkx-info">' +
         '<div class="rkx-name">' + esc(x.name) + '</div>' +
         '<div class="rkx-priceline">' + rkPriceHTML(x) +
-          (trend || '') +
         '</div>' +
         (bits.length ? '<div class="rkx-sub2">' + bits.map(b => '<span>' + esc(b) + '</span>').join('') + '</div>' : '') +
       '</div>' +
@@ -7961,7 +7958,8 @@ async function renderRankPage(box){
     b.onclick = () => {
       if (!sortable || rkSort === b.dataset.k) return;
       rkSort = b.dataset.k;
-      renderRankPage(box);
+      sortsEl.querySelectorAll('.rkx-sort').forEach(x => x.classList.toggle('on', x.dataset.k === rkSort));
+      setTimeout(() => { try { renderRankPage(box); } catch(e){} }, 170);
     };
   });
 
@@ -7975,42 +7973,50 @@ async function renderRankPage(box){
     { label: '折扣', src: 'filter_discount_range', get: () => rkDisc, set: v => rkDisc = v },
     { label: '评分', src: 'filter_score', get: () => rkScore, set: v => rkScore = v, single: true, drop: ['10'] },
   ];
+  /* V300 · 按 A3：四行平铺分段（大边框轨道）+ 选中白底蓝边 + 滑块动画 */
   if (filtersEl){
     filtersEl.innerHTML = fdefs.map((c, ci) => {
       const f = fmap0[c.src];
       if (!f) return '';
       const sel = c.get().map(String);
-      const opts = arr(f.filters).filter(o => String(o.key) !== 'all' && !(c.drop || []).includes(String(o.key)));
-      const curName = sel.length
-        ? (sel.length === 1 ? ((opts.find(o => String(o.key) === sel[0]) || {}).desc || sel[0])
-                            : (c.label + ' ·' + sel.length + '项'))
-        : c.label;
-      return '<div class="rkx-fwrap"><button class="rkx-fbtn' + (sel.length ? ' on' : '') +
-        '" data-ci="' + ci + '" data-anchor-id="f' + ci + '">' + esc(curName) +
-        ' <i class="cv">' + RK_CHEV + '</i></button></div>';
-    }).join('') + (rkPrice.length + rkTag.length + rkDisc.length + rkScore.length
-      ? '<button class="rkx-fclear" id="rkxClear">清除筛选</button>' : '');
-
-    filtersEl.querySelectorAll('.rkx-fbtn').forEach(b => {
-      const c = fdefs[Number(b.dataset.ci)];
-      const f = fmap0[c.src];
-      b.onclick = (ev) => {
-        ev.stopPropagation();
-        const opts = arr(f.filters).filter(o => String(o.key) !== 'all' && !(c.drop || []).includes(String(o.key)));
-        rkOpenMenu(b, opts, c.get()[0] || '', (k) => {
-          if (c.single) c.set(c.get()[0] === k ? [] : [k]);
+      const opts0 = arr(f.filters).filter(o => String(o.key) !== 'all' && !(c.drop || []).includes(String(o.key)));
+      const opts = [{ key: '__all__', desc: '全部' }].concat(opts0);
+      return '<div class="rkx-frow"><span class="rkx-flabel">' + esc(c.label) + '</span>' +
+        '<div class="rkx-segtrack" data-ci="' + ci + '">' +
+          opts.map(o => {
+            const on = o.key === '__all__' ? !sel.length : sel.includes(String(o.key));
+            return '<button class="rkx-seg' + (on ? ' on' : '') + '" data-k="' + esc(o.key) + '">' + esc(o.desc) + '</button>';
+          }).join('') +
+        '</div></div>';
+    }).join('');
+    filtersEl.querySelectorAll('.rkx-segtrack').forEach(track => {
+      const ci = Number(track.dataset.ci);
+      const c = fdefs[ci];
+      if (!c) return;
+      try { iosBind(track, { active: '.on' }); } catch(e){}
+      track.querySelectorAll('.rkx-seg').forEach(b => {
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          const k = b.dataset.k;
+          const cur = c.get().map(String);
+          if (k === '__all__') c.set([]);
+          else if (c.single) c.set(cur[0] === k ? [] : [k]);
           else {
-            const cur = c.get().slice();
-            const i = cur.indexOf(k);
-            i >= 0 ? cur.splice(i, 1) : cur.push(k);
-            c.set(cur);
+            const a2 = cur.slice();
+            const i = a2.indexOf(k);
+            i >= 0 ? a2.splice(i, 1) : a2.push(k);
+            c.set(a2);
           }
-          renderRankPage(box);
-        });
-      };
+          /* 就地切 .on（滑块有过渡动画），稍后再重绘榜单 */
+          const sel2 = c.get().map(String);
+          track.querySelectorAll('.rkx-seg').forEach(x => {
+            const kk = x.dataset.k;
+            x.classList.toggle('on', kk === '__all__' ? !sel2.length : sel2.includes(String(kk)));
+          });
+          setTimeout(() => { try { renderRankPage(box); } catch(e){} }, 170);
+        };
+      });
     });
-    const clr = filtersEl.querySelector('#rkxClear');
-    if (clr) clr.onclick = () => { rkPrice = []; rkTag = []; rkDisc = []; rkScore = []; renderRankPage(box); };
   }
 
   /* 副标题：排序 · 名次区间 */

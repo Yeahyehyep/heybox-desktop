@@ -47942,3 +47942,137 @@ html.v2 .content-head.searching #headTabs{
   padding: 14px 0 6px; min-height: 18px; cursor: default;
 }
 .sr-more-tip:not(:empty){ cursor: pointer; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V300 · 游戏榜单按 A3 渲染图落地：大边框 tabs / 四行平铺分段筛选 /
+   领奖台（绿折扣、无涨幅、无“成就”）/ 两列紧凑列表（无涨幅）/ 切换动效
+   ═══════════════════════════════════════════════════════════════ */
+.rkx{ max-width:1180px!important; margin:0 auto!important; padding:2px 0 48px!important; gap:14px!important }
+.rkx-head{ margin:0!important }
+.rkx-title{ margin:0!important; font-size:26px!important; font-weight:800!important; letter-spacing:.5px!important; color:var(--text)!important }
+.rkx-sub{ display:none!important }
+
+/* ── 榜单 tabs：大边框盒 + 等分填满 + 蓝色滑块（滑动动画由 .ios-thumb 的 transition 提供） ── */
+.rkx-controls{
+  display:block!important; border:1px solid var(--line,#dfe5ee)!important; border-radius:16px!important;
+  background:var(--surface,#fff)!important; padding:6px!important; box-shadow:0 2px 10px rgba(20,40,80,.05)!important;
+}
+.rkx-sorts{
+  display:flex!important; gap:2px!important; overflow:visible!important; flex-wrap:nowrap!important; width:100%!important;
+  -webkit-mask-image:none!important; mask-image:none!important;
+}
+.rkx-sort{
+  position:relative; z-index:1; flex:1 1 0!important; min-width:0!important; height:32px!important; padding:0 6px!important;
+  border-radius:11px!important; font-size:11.5px!important; font-weight:600!important; color:var(--text-3,#5a6577)!important;
+  background:transparent!important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color .2s!important;
+}
+.rkx-sort:hover{ color:#1465e0!important; background:#eef4ff!important }
+.rkx-sort.on{ color:#fff!important; font-weight:800!important }
+.rkx-sorts .ios-thumb{
+  background:#1465e0!important; border-radius:11px!important;
+  box-shadow:0 2px 8px rgba(20,101,224,.32)!important; opacity:1;
+}
+
+/* ── 筛选：四行平铺（大边框轨道），选中白底蓝边 + 滑块动画 ── */
+.rkx-filters{
+  display:flex!important; flex-direction:column!important; gap:0!important;
+  border:1px solid var(--line,#dfe5ee)!important; border-radius:16px!important; background:var(--surface,#fff)!important;
+  padding:4px 14px!important; box-shadow:0 2px 10px rgba(20,40,80,.05)!important;
+}
+.rkx-frow{ display:flex!important; align-items:center!important; gap:10px!important; padding:9px 0!important; border-top:1px solid var(--line-soft,#f0f2f6)!important }
+.rkx-frow:first-child{ border-top:0!important }
+.rkx-flabel{ font-size:11.5px!important; font-weight:800!important; color:var(--text-3,#8b95a6)!important; width:34px; flex:none }
+.rkx-segtrack{
+  position:relative; flex:1; min-width:0; display:flex!important; gap:2px!important;
+  border:1px solid var(--line,#dfe5ee)!important; border-radius:11px!important; background:var(--surface-2,#f4f6f9)!important; padding:3px!important;
+}
+.rkx-seg{
+  position:relative; z-index:1; flex:1 1 0!important; min-width:0!important; text-align:center!important;
+  font-size:11.5px!important; font-weight:600!important; color:var(--text-3,#5a6577)!important;
+  background:transparent!important; border:0!important; border-radius:8px!important; padding:5px 4px!important;
+  cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color .2s!important;
+}
+.rkx-seg:hover{ color:#1465e0!important }
+.rkx-seg.on{ color:#1465e0!important; font-weight:800!important }
+.rkx-segtrack .ios-thumb{
+  background:var(--surface,#fff)!important; border:1.5px solid #1465e0!important; border-radius:8px!important;
+  box-shadow:0 1px 6px rgba(20,101,224,.18)!important; opacity:1;
+}
+
+/* ── 领奖台 1-3 名 ── */
+.rkx-top3{ display:grid!important; grid-template-columns:1.15fr 1fr 1fr!important; gap:14px!important; align-items:stretch!important }
+.rkx-hero{
+  display:flex!important; flex-direction:column!important; background:var(--surface,#fff)!important;
+  border-radius:18px!important; overflow:hidden!important; border:0!important;
+  box-shadow:0 4px 18px rgba(20,40,80,.08)!important;
+}
+.rkx-hero-cover{ position:relative; aspect-ratio:auto!important; height:172px!important; overflow:hidden; background:var(--surface-3,#e8edf5)!important; border-radius:0!important }
+.rkx-hero-cover img{ width:100%!important; height:100%!important; object-fit:cover!important; display:block }
+.rkx-hero-body{ padding:12px 14px 14px!important }
+.rkx-hero-title{ margin:0!important; font-size:15.5px!important; font-weight:800!important; color:var(--text)!important }
+.rkx-meta{ display:flex; gap:10px; margin-top:6px!important; font-size:11px!important; color:var(--text-3,#8b95a6)!important; align-items:center; flex-wrap:wrap }
+.rkx-meta2{ margin-top:5px!important; font-size:10.5px!important; color:var(--text-3,#9aa3b2)!important; display:flex; gap:8px; flex-wrap:wrap }
+.rkx-hero-foot{ margin-top:10px!important; display:flex; align-items:center; justify-content:space-between; gap:8px }
+.rkx-priceline{ display:flex; align-items:center; gap:7px; flex-wrap:wrap }
+.rkx-price{ font-size:15px!important; font-weight:900!important; color:var(--text)!important }
+.rkx-old{ font-size:10px!important; color:var(--text-3,#9aa3b2)!important; text-decoration:line-through }
+.rkx-tag{ font-size:9.5px!important; font-weight:700!important; color:#21a35a!important; background:#eaf7ef!important; border-radius:5px!important; padding:2px 6px!important }
+.rkx-medal{
+  position:absolute!important; left:12px!important; top:12px!important; width:34px!important; height:34px!important;
+  border-radius:11px!important; display:grid!important; place-items:center!important; font-weight:900!important; font-size:17px!important;
+  color:#fff; z-index:2;
+}
+.rkx-medal.gold{ background:linear-gradient(160deg,#ffcf4a,#e7a200)!important; box-shadow:0 4px 12px rgba(231,162,0,.4)!important; color:#fff!important }
+.rkx-medal.silver{ background:linear-gradient(160deg,#dfe6f0,#a8b4c6)!important; box-shadow:0 4px 12px rgba(120,140,170,.35)!important; color:#3a4455!important }
+.rkx-medal.bronze{ background:linear-gradient(160deg,#f3b98a,#c9773a)!important; box-shadow:0 4px 12px rgba(201,119,58,.35)!important; color:#fff!important }
+.rkx-off{
+  position:absolute!important; right:12px!important; top:12px!important;
+  background:linear-gradient(150deg,#3fbd77,#1f9e58)!important; color:#fff!important;
+  font-size:11px!important; font-weight:800!important; border-radius:8px!important; padding:3px 9px!important;
+  box-shadow:0 2px 8px rgba(31,158,88,.3)!important;
+}
+.rkx-own, .rkx-fol{
+  position:absolute!important; right:12px!important; bottom:12px!important; background:rgba(0,0,0,.45)!important;
+  color:#fff!important; font-size:10px!important; border-radius:6px!important; padding:2px 7px!important;
+}
+.rkx-score{
+  width:34px!important; height:34px!important; min-width:34px!important; border-radius:11px!important;
+  display:grid!important; place-items:center!important; font-weight:900!important; font-size:14px!important;
+  color:#fff!important; padding:0!important; background:linear-gradient(150deg,#ffb547,#f28a1c)!important;
+}
+.rkx-score.sm{ width:30px!important; height:30px!important; min-width:30px!important; border-radius:9px!important; font-size:12.5px!important }
+.rkx-score.hi, .rkx-score.mid{ background:linear-gradient(150deg,#ffb547,#f28a1c)!important }
+.rkx-score.low{ background:linear-gradient(150deg,#a6adb8,#7c8592)!important }
+.rkx-score.none{ background:var(--surface-3,#eef1f6)!important; color:var(--text-3)!important; font-weight:500!important }
+
+/* ── 4 名以后：两列紧凑行 ── */
+.rkx-list{ display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:8px!important; column-gap:8px!important }
+.rkx-row{
+  display:flex!important; align-items:center!important; gap:12px!important;
+  background:var(--surface,#fff)!important; border-radius:14px!important; padding:9px 12px!important;
+  box-shadow:0 1px 4px rgba(20,40,80,.05)!important; border:0!important;
+}
+.rkx-row:hover{ box-shadow:0 4px 14px rgba(20,40,80,.1)!important }
+.rkx-no{ width:22px!important; text-align:center!important; font-weight:900!important; font-size:14px!important; color:var(--text-3,#c3cad6)!important; flex:none }
+.rkx-thumb{ width:66px!important; height:42px!important; border-radius:8px!important; object-fit:cover!important; flex:none!important }
+.rkx-info{ flex:1 1 auto; min-width:0 }
+.rkx-name{ font-size:12.5px!important; font-weight:800!important; color:var(--text)!important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.rkx-sub2{ font-size:10.5px!important; color:var(--text-3,#9aa3b2)!important; margin-top:3px!important; display:flex; gap:8px; flex-wrap:wrap }
+.rkx-trend{ display:none!important }
+
+/* ── 切换/进入动画 ── */
+@keyframes rkxIn{ from{ opacity:0; transform:translateY(6px) } to{ opacity:1; transform:none } }
+.rkx-top3, .rkx-list{ animation:rkxIn .2s cubic-bezier(.16,1,.3,1) both }
+.rkx-top3 > :nth-child(3){ grid-column:auto!important }
+
+@media (max-width: 900px){
+  .rkx-top3{ grid-template-columns:1fr!important }
+  .rkx-list{ grid-template-columns:1fr!important }
+}
+
+/* V300b · 筛选行铺满：旧 .rkx-filters 的 align-items:center / 居中导致每行只有内容宽、左右大块空白 */
+.rkx-filters{ align-items:stretch!important; justify-content:flex-start!important }
+.rkx-frow{ width:100%!important; justify-content:flex-start!important; flex-wrap:nowrap!important; margin:0!important }
+.rkx-segtrack{ display:flex!important; flex:1 1 0!important; width:auto!important }
+.rkx-flabel{ text-align:left!important }
