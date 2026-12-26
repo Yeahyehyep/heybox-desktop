@@ -48410,3 +48410,97 @@ html.v2 .content-head.searching #headTabs{
 .rkx-glist .rkx-gcard{ display: flex }
 .rkx-glist .rkx-gtag{ font-size: 7.5px; padding: 1px 6px; left: 4px; top: 4px }
 .rkx-glist .rkx-gsub{ margin: 3px 0 0 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V313 · 特卖节日：当前大卡（官方动态 webm）+ 接下来 3 个；游戏节默认背景；
+          去阴影；喜加一固定高度+背景更透亮；弹窗/tab 动画；未开始按钮
+   ═══════════════════════════════════════════════════════════════ */
+/* 大卡 */
+.rkx-fbig{
+  position: relative; border-radius: 18px; overflow: hidden; color: #fff;
+  min-height: 196px; padding: 20px 24px; display: flex; flex-direction: column; justify-content: flex-end;
+  background-size: cover; background-position: center 40%; cursor: pointer; box-shadow: none !important;
+  background-image: url('/static/img/steam_bg_left.png');
+}
+.rkx-fbig.s{ filter: hue-rotate(-70deg) saturate(1.1) brightness(1.05) }
+.rkx-fbig.a{ filter: hue-rotate(150deg) saturate(1.15) brightness(.98) }
+.rkx-fbig.def{ background-image: url('/static/img/steam_tiled_bg.webp'); background-size: cover }
+.rkx-fbig-v{
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;
+  pointer-events: none;
+}
+.rkx-fbig::after{
+  content:""; position:absolute; inset:0; z-index: 1; pointer-events:none;
+  background: linear-gradient(180deg, rgba(6,12,24,.02) 20%, rgba(6,12,24,.55) 68%, rgba(6,12,24,.88) 100%);
+}
+.rkx-fbig-b{
+  position: absolute; left: 20px; top: 16px; z-index: 2;
+  font-size: 11px; font-weight: 800; background: rgba(10,14,22,.42);
+  border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(8px);
+  border-radius: 999px; padding: 3px 11px; color: #fff;
+}
+.rkx-fbig-in{ position: relative; z-index: 2 }
+.rkx-fbig-nn{ font-size: 30px; font-weight: 900; text-shadow: 0 2px 14px rgba(0,0,0,.45); line-height: 1.2 }
+.rkx-fbig-dd{ font-size: 13px; opacity: .92; margin-top: 6px }
+.rkx-fbig-cd{
+  margin-top: 10px; display: inline-flex; font-size: 12px; font-weight: 800;
+  background: rgba(10,14,22,.42); border: 1px solid rgba(255,255,255,.24);
+  border-radius: 10px; padding: 4px 12px; width: max-content; backdrop-filter: blur(6px); color: #fff;
+}
+.rkx-fut-t{ display: flex; align-items: center; gap: 8px; margin: 0 2px 8px; font-size: 12px; font-weight: 800; color: var(--text, #3a4555) }
+.rkx-fut-grid{ display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin-bottom: 16px }
+
+/* 小卡（接下来 3 个） */
+.rkx-fc{
+  position: relative; border-radius: 14px; overflow: hidden; color: #fff; min-height: 132px;
+  padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end;
+  background-size: cover; background-position: center 40%; cursor: pointer;
+  box-shadow: none !important; background-image: url('/static/img/steam_bg_left.png');
+}
+.rkx-fc.def{ background-image: url('/static/img/steam_tiled_bg.webp'); background-size: cover; filter: none !important }
+.rkx-fc .rkx-fc-nn{ font-size: 16px !important }
+.rkx-fc .rkx-fc-dd{ font-size: 11px !important; margin-top: 4px !important }
+.rkx-fc .rkx-fc-cd{ margin-top: 7px !important; font-size: 10px !important; padding: 3px 9px !important }
+
+/* 喜加一：固定高度 + 无阴影 + 背景更透亮（不再灰灰的） */
+.rkx-plus{ min-height: 288px; box-shadow: none !important }
+.rkx-plus::before{
+  background: linear-gradient(180deg, rgba(244,250,255,.42), rgba(255,255,255,.62)) !important;
+}
+.rkx-plus > .rkx-ggrid{ min-height: 196px; align-items: start }
+.rkx-gcard{ box-shadow: none !important }
+.rkx-plus, .rkx-fc, .rkx-fbig, .rkx-gcard{ box-shadow: none !important }
+
+/* 「全部」按钮与「节日表」完全一致 */
+.rkx-allbtn{
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800;
+  color: #1465e0 !important; background: #eef4ff !important; border: 1px solid #d3e1f8 !important;
+  border-radius: 999px !important; padding: 6px 14px !important; cursor: pointer; user-select: none;
+  box-shadow: 0 1px 4px rgba(20,60,120,.06) !important;
+}
+.rkx-allbtn:hover{ background: #e3eeff !important }
+
+/* 弹窗动画 */
+@keyframes rkxMaskIn{ from{ opacity: 0 } to{ opacity: 1 } }
+@keyframes rkxModalIn{ from{ opacity: 0; transform: translateY(10px) scale(.96) } to{ opacity: 1; transform: none } }
+@keyframes rkxFade{ from{ opacity: 0; transform: translateY(4px) } to{ opacity: 1; transform: none } }
+.rkx-mask{ animation: rkxMaskIn .18s ease both }
+.rkx-modal{ animation: rkxModalIn .2s cubic-bezier(.16,1,.3,1) both }
+.rkx-fade{ animation: rkxFade .16s ease both }
+
+/* 弹窗内 tab 滑块动画（ios 滑块） */
+.rkx-mtabs{ position: relative; isolation: isolate }
+.rkx-mtabs .rkx-mtab{ position: relative; z-index: 1; transition: color .18s ease }
+.rkx-mtabs .ios-thumb{
+  background: #1465e0 !important; border-radius: 999px !important; box-shadow: none !important; opacity: 1 !important;
+}
+.rkx-mtabs .rkx-mtab.on{ background: transparent !important; color: #fff !important }
+
+
+/* V313b · 修复：#rkxFest 外层不再是 3 列网格（大卡+接下来块自己排）；大卡视频镜头只取官方图左侧无文字区域 */
+.rkx-festgrid{ display: block !important }
+.rkx-fbig-v{
+  position: absolute; left: 0; top: 50%; width: 250%; height: auto; max-width: none;
+  transform: translateY(-50%); object-fit: cover; z-index: 0; pointer-events: none;
+}

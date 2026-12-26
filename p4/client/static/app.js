@@ -7945,7 +7945,9 @@ function rkOpenExt(u){ if (!u) return; if (window.__openExternal) window.__openE
 
 function rkFestCard(x){
   const cd = x.live ? ('还剩 ' + rkDaysLeft(x.e) + ' 天') : (rkDaysLeft(x.s) + ' 天后开始');
-  return '<div class="rkx-fc ' + x.cls + '" data-url="' + esc(x.url || '') + '">' +
+  /* V313 · 主题游戏节用默认背景（官方纹理）；季节特卖才用季节原画/换色 */
+  const cls = (x.kind === 'fest') ? 'def' : x.cls;
+  return '<div class="rkx-fc ' + cls + '" data-url="' + esc(x.url || '') + '">' +
     (x.live ? '<span class="rkx-fc-b">正在进行</span>' : '') +
     '<div class="rkx-fc-in">' +
       '<div class="rkx-fc-nn">Steam ' + esc(x.name) + '</div>' +
@@ -7953,11 +7955,34 @@ function rkFestCard(x){
       '<div class="rkx-fc-cd">' + cd + '</div>' +
     '</div></div>';
 }
+/* 大卡：当前进行中的节日（冬季特卖用官方动态 webm 背景，其它季节用原画裁切） */
+function rkFestBig(x){
+  const cd = x.live ? ('还剩 ' + rkDaysLeft(x.e) + ' 天') : (rkDaysLeft(x.s) + ' 天后开始');
+  const useVideo = (x.kind === 'sale' && x.cls === 'w');
+  const bg = useVideo
+    ? '<video class="rkx-fbig-v" src="/static/img/steam_bg.webm" autoplay muted loop playsinline preload="auto"></video>'
+    : '';
+  const cls = (x.kind === 'fest') ? 'def' : x.cls;
+  return '<div class="rkx-fbig' + (useVideo ? '' : ' ' + cls) + '" data-url="' + esc(x.url || '') + '">' +
+    bg +
+    '<span class="rkx-fbig-b">' + (x.live ? '正在进行' : '即将开始') + '</span>' +
+    '<div class="rkx-fbig-in">' +
+      '<div class="rkx-fbig-nn">Steam ' + esc(x.name) + '</div>' +
+      '<div class="rkx-fbig-dd">' + rkSaleFmt(x.s) + ' – ' + rkSaleFmt(x.e) + '</div>' +
+      '<div class="rkx-fbig-cd">' + cd + '</div>' +
+    '</div></div>';
+}
 function fillSaleFest(el){
   if (!el) return;
-  const up = rkSaleAll().filter(x => !x.past).slice(0, 3);
-  el.innerHTML = up.map(rkFestCard).join('');
-  el.querySelectorAll('.rkx-fc').forEach(c => { c.onclick = () => rkOpenExt(c.dataset.url); });
+  const all = rkSaleAll();
+  const live = all.find(x => x.live);
+  const main = live || all.find(x => !x.past);
+  const rest = all.filter(x => !x.past && x !== main).slice(0, 3);
+  el.innerHTML = (main ? rkFestBig(main) : '') +
+    (rest.length
+      ? '<div class="rkx-fut-t">接下来</div><div class="rkx-fut-grid">' + rest.map(rkFestCard).join('') + '</div>'
+      : '');
+  el.querySelectorAll('.rkx-fbig, .rkx-fc').forEach(c => { c.onclick = () => rkOpenExt(c.dataset.url); });
 }
 function rkStatusPill(x){
   if (x.live) return '<span class="rkx-st now">进行中</span>';
@@ -7969,27 +7994,39 @@ function openSaleCalendar(){
   let tab = 'all';
   const w = document.createElement('div');
   w.className = 'rkx-mask';
-  const render = () => {
-    const list = all.filter(x => tab === 'all' ? true : tab === 'soon' ? !x.past : x.past);
-    w.innerHTML = '<div class="rkx-modal">' +
-      '<div class="rkx-modal-h"><b>节日表</b><span class="rkx-modal-x">✕</span></div>' +
-      '<div class="rkx-mtabs">' +
-        '<span class="rkx-mtab' + (tab === 'all' ? ' on' : '') + '" data-t="all">全部</span>' +
-        '<span class="rkx-mtab' + (tab === 'soon' ? ' on' : '') + '" data-t="soon">即将到来</span>' +
-        '<span class="rkx-mtab' + (tab === 'past' ? ' on' : '') + '" data-t="past">已结束</span></div>' +
-      '<div class="rkx-mlist">' + (list.length ? list.map(x =>
-        '<div class="rkx-mrow" data-url="' + esc(x.url || '') + '">' +
-        '<i class="rkx-dot ' + (x.kind === 'sale' ? (x.cls === 'w' ? 'w' : x.cls === 's' ? 's' : 'a') : 'u') + '"></i>' +
-        '<span class="rkx-mname">Steam ' + esc(x.name) + '</span>' +
-        '<span class="rkx-mdate">' + rkSaleFmt(x.s) + ' – ' + rkSaleFmt(x.e) + '</span>' +
-        rkStatusPill(x) + '</div>').join('') : '<div class="rkx-mempty">没有符合条件的节日</div>') + '</div></div>';
-    const xb = w.querySelector('.rkx-modal-x'); if (xb) xb.onclick = () => w.remove();
-    w.querySelectorAll('.rkx-mtab').forEach(t => t.onclick = () => { tab = t.dataset.t; render(); });
-    w.querySelectorAll('.rkx-mrow').forEach(r => r.onclick = () => rkOpenExt(r.dataset.url));
-  };
-  w.onclick = (e) => { if (e.target === w) w.remove(); };
-  render();
+  w.innerHTML = '<div class="rkx-modal">' +
+    '<div class="rkx-modal-h"><b>节日表</b><span class="rkx-modal-x">✕</span></div>' +
+    '<div class="rkx-mtabs">' +
+      '<span class="rkx-mtab on" data-t="all">全部</span>' +
+      '<span class="rkx-mtab" data-t="soon">即将到来</span>' +
+      '<span class="rkx-mtab" data-t="past">已结束</span></div>' +
+    '<div class="rkx-mlist"></div></div>';
   document.body.appendChild(w);
+  const tabsEl = w.querySelector('.rkx-mtabs');
+  const listEl = w.querySelector('.rkx-mlist');
+  try { iosBind(tabsEl, { active: '.on' }); } catch(e){}
+  const renderList = () => {
+    const list = all.filter(x => tab === 'all' ? true : tab === 'soon' ? !x.past : x.past);
+    listEl.innerHTML = list.length ? list.map(x =>
+      '<div class="rkx-mrow" data-url="' + esc(x.url || '') + '">' +
+      '<i class="rkx-dot ' + (x.kind === 'sale' ? (x.cls === 'w' ? 'w' : x.cls === 's' ? 's' : 'a') : 'u') + '"></i>' +
+      '<span class="rkx-mname">Steam ' + esc(x.name) + '</span>' +
+      '<span class="rkx-mdate">' + rkSaleFmt(x.s) + ' – ' + rkSaleFmt(x.e) + '</span>' +
+      rkStatusPill(x) + '</div>').join('') : '<div class="rkx-mempty">没有符合条件的节日</div>';
+    listEl.classList.remove('rkx-fade'); void listEl.offsetWidth; listEl.classList.add('rkx-fade');
+    listEl.querySelectorAll('.rkx-mrow').forEach(r => r.onclick = () => rkOpenExt(r.dataset.url));
+  };
+  tabsEl.querySelectorAll('.rkx-mtab').forEach(t => {
+    t.onclick = () => {
+      if (tab === t.dataset.t) return;
+      tab = t.dataset.t;
+      tabsEl.querySelectorAll('.rkx-mtab').forEach(x => x.classList.toggle('on', x === t));
+      renderList();
+    };
+  });
+  const xb = w.querySelector('.rkx-modal-x'); if (xb) xb.onclick = () => w.remove();
+  w.onclick = (e) => { if (e.target === w) w.remove(); };
+  renderList();
 }
 
 /* ── Epic 喜加一 ── */
@@ -8018,7 +8055,7 @@ function rkEpicCard(it, mode){
   const isUp = mode === 'up';
   const tag = isPast ? '已结束' : isUp ? '即将开始' : '限时免费';
   const sub = isPast ? ('结束于 ' + rkEpicTime(it.end)) : isUp ? (rkEpicTime(it.start) + ' 开始') : ('截止 ' + rkEpicTime(it.end) + ' · ' + rkEpicLeft(it.end));
-  const btn = isPast ? '已结束' : isUp ? '提醒我' : '领取';
+  const btn = isPast ? '已结束' : isUp ? '未开始' : '领取';
   return '<div class="rkx-gcard' + (isUp ? ' up' : '') + (isPast ? ' past' : '') + '" data-url="' + esc(it.url || '') + '">' +
     '<div class="rkx-gpic">' + (img ? '<img src="' + esc(img) + '" loading="lazy" alt="">' : '') +
       '<span class="rkx-gtag">' + tag + '</span></div>' +
@@ -8034,25 +8071,39 @@ function openEpicAll(){
   let tab = 'all';
   const w = document.createElement('div');
   w.className = 'rkx-mask';
-  const render = () => {
+  w.innerHTML = '<div class="rkx-modal rkx-modal--epic">' +
+    '<div class="rkx-modal-h"><b>喜加一</b><span class="rkx-modal-x">✕</span></div>' +
+    '<div class="rkx-mtabs">' +
+      '<span class="rkx-mtab on" data-t="all">全部</span>' +
+      '<span class="rkx-mtab" data-t="cur">可领取</span>' +
+      '<span class="rkx-mtab" data-t="up">即将开始</span>' +
+      '<span class="rkx-mtab" data-t="past">往期</span></div>' +
+    '<div class="rkx-glist"></div></div>';
+  document.body.appendChild(w);
+  const tabsEl = w.querySelector('.rkx-mtabs');
+  const listEl = w.querySelector('.rkx-glist');
+  try { iosBind(tabsEl, { active: '.on' }); } catch(e){}
+  const renderList = () => {
     const lists = { all: ep.cur.concat(ep.up, past), cur: ep.cur, up: ep.up, past };
     const items = lists[tab] || [];
-    w.innerHTML = '<div class="rkx-modal rkx-modal--epic">' +
-      '<div class="rkx-modal-h"><b>喜加一</b><span class="rkx-modal-x">✕</span></div>' +
-      '<div class="rkx-mtabs">' +
-        '<span class="rkx-mtab' + (tab === 'all' ? ' on' : '') + '" data-t="all">全部</span>' +
-        '<span class="rkx-mtab' + (tab === 'cur' ? ' on' : '') + '" data-t="cur">可领取</span>' +
-        '<span class="rkx-mtab' + (tab === 'up' ? ' on' : '') + '" data-t="up">即将开始</span>' +
-        '<span class="rkx-mtab' + (tab === 'past' ? ' on' : '') + '" data-t="past">往期</span></div>' +
-      '<div class="rkx-glist">' + (items.length ? items.map(x => rkEpicCard(x, x._mode || 'cur')).join('') : '<div class="rkx-mempty">暂无</div>') + '</div></div>';
-    const xb = w.querySelector('.rkx-modal-x'); if (xb) xb.onclick = () => w.remove();
-    w.querySelectorAll('.rkx-mtab').forEach(t => t.onclick = () => { tab = t.dataset.t; render(); });
-    w.querySelectorAll('.rkx-gcard').forEach(c => c.onclick = () => rkOpenExt(c.dataset.url));
+    listEl.innerHTML = items.length ? items.map(x => rkEpicCard(x, x._mode || 'cur')).join('')
+      : '<div class="rkx-mempty">暂无</div>';
+    listEl.classList.remove('rkx-fade'); void listEl.offsetWidth; listEl.classList.add('rkx-fade');
+    listEl.querySelectorAll('.rkx-gcard').forEach(c => c.onclick = () => rkOpenExt(c.dataset.url));
   };
+  tabsEl.querySelectorAll('.rkx-mtab').forEach(t => {
+    t.onclick = () => {
+      if (tab === t.dataset.t) return;
+      tab = t.dataset.t;
+      tabsEl.querySelectorAll('.rkx-mtab').forEach(x => x.classList.toggle('on', x === t));
+      renderList();
+    };
+  });
+  const xb = w.querySelector('.rkx-modal-x'); if (xb) xb.onclick = () => w.remove();
   w.onclick = (e) => { if (e.target === w) w.remove(); };
-  render();
-  document.body.appendChild(w);
+  renderList();
 }
+
 async function fillEpicFree(el){
   if (!el) return;
   el.innerHTML = '<div class="rkx-ph"><b>喜加一</b></div><div class="rkx-ggrid"><div class="rkx-plus-loading">加载中…</div></div>';
