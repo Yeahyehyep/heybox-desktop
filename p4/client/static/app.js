@@ -7963,7 +7963,10 @@ async function renderRankPage(box){
       if (!sortable || rkSort === b.dataset.k) return;
       rkSort = b.dataset.k;
       sortsEl.querySelectorAll('.rkx-sort').forEach(x => x.classList.toggle('on', x.dataset.k === rkSort));
-      setTimeout(() => { try { (box.__rkxReload || (() => renderRankPage(box)))(); } catch(e){} }, 170);
+      clearTimeout(box.__rkxReloadTimer);
+      box.__rkxReloadTimer = setTimeout(() => {
+        try { (box.__rkxReload || (() => renderRankPage(box)))(); } catch(e){}
+      }, 160);
     };
   });
 
@@ -7997,7 +8000,6 @@ async function renderRankPage(box){
       const ci = Number(track.dataset.ci);
       const c = fdefs[ci];
       if (!c) return;
-      try { iosBind(track, { active: '.on' }); } catch(e){}
       track.querySelectorAll('.rkx-seg').forEach(b => {
         b.onclick = (ev) => {
           ev.stopPropagation();
@@ -8017,7 +8019,11 @@ async function renderRankPage(box){
             const kk = x.dataset.k;
             x.classList.toggle('on', kk === '__all__' ? !sel2.length : sel2.includes(String(kk)));
           });
-          setTimeout(() => { try { (box.__rkxReload || (() => renderRankPage(box)))(); } catch(e){} }, 170);
+          /* V303 · 连点合并：60ms 内的多次点击只发最后一次 reload */
+          clearTimeout(box.__rkxReloadTimer);
+          box.__rkxReloadTimer = setTimeout(() => {
+            try { (box.__rkxReload || (() => renderRankPage(box)))(); } catch(e){}
+          }, 60);
         };
       });
     });
@@ -8050,16 +8056,17 @@ async function renderRankPage(box){
 
   /* V301 · 切换排序/筛选时不再整页重建（旧做法：innerHTML 清空 → 筛选条缩回去 + 页面闪白）。
      现在只刷新领奖台/列表区，筛选条与标签原地不动，滑块动画也能完整播完。 */
+  let rkReloadSeq = 0;
   box.__rkxReload = async () => {
+    const mySeq = ++rkReloadSeq;
+    top3El.classList.add('rkx-is-out');
+    listEl.classList.add('rkx-is-out');
     try {
-      /* V302 · 切换过渡：旧内容淡到 0.3（保持高度不塌）+ 新内容淡入上移，不再白闪/跳动 */
-      const hKeep = listEl.offsetHeight;
-      if (hKeep) listEl.style.minHeight = hKeep + 'px';
-      listEl.style.opacity = '0.3';
-      top3El.style.opacity = '0.55';
       const d = await get(qs(0, PAGE), 20000).catch(() => null);
+      /* 快速连点：只让最后一次请求落地，旧的直接丢弃（避免旧结果覆盖新结果） */
+      if (mySeq !== rkReloadSeq) return;
       if (!box.isConnected || !d){
-        listEl.style.opacity = ''; top3El.style.opacity = ''; listEl.style.minHeight = '';
+        top3El.classList.remove('rkx-is-out'); listEl.classList.remove('rkx-is-out');
         return;
       }
       seen = new Set();
@@ -8069,18 +8076,27 @@ async function renderRankPage(box){
       top3El.innerHTML = top.map((x, i) => rkHeroCard(x, i + 1)).join('');
       listEl.innerHTML = rest.length ? rest.map((x, i) => rkRow(x, i + 4)).join('')
         : (list.length ? '<div class="rkx-empty">后面没有了</div>' : '<div class="rkx-empty">没有符合条件的游戏</div>');
+      /* 逐张错峰淡入（高级感过渡） */
+      [...top3El.children, ...listEl.children].forEach((el, i) => {
+        try { el.style.animationDelay = Math.min(i * 16, 260) + 'ms'; } catch(e){}
+      });
       rkBindItems(box);
       rkOffset = arr(d && d.list).length;
       rkDone = !arr(d && d.list).length;
       moreEl.textContent = rkDone ? '' : '继续下滑看更多';
-      [top3El, listEl].forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
       requestAnimationFrame(() => {
-        listEl.style.opacity = '';
-        top3El.style.opacity = '';
-        listEl.style.minHeight = '';
+        /* 重新触发逐张动画（插入时父容器还是隐藏的，动画可能已跑完） */
+        [...top3El.children, ...listEl.children].forEach(el => {
+          try { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } catch(e){}
+        });
+        top3El.classList.remove('rkx-is-out');
+        listEl.classList.remove('rkx-is-out');
       });
       if (!list.length && !rkDone) setTimeout(() => loadMore(), 60);
-    } catch(e){ listEl.style.opacity = ''; top3El.style.opacity = ''; listEl.style.minHeight = ''; }
+    } catch(e){
+      top3El.classList.remove('rkx-is-out');
+      listEl.classList.remove('rkx-is-out');
+    }
   };
 
   /* iOS 滑动块 */
