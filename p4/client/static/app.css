@@ -48751,3 +48751,14 @@ html.v2 .content-head.searching #headTabs{
   .dlyx-hero{ grid-template-columns: 1fr }
   .dlyx-big p{ max-width: 100% }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   V323 · 每日速递：日期放大带更新时间；刷新进频道行；去副标题/页脚/全部频道
+   ═══════════════════════════════════════════════════════════════ */
+.dlyx-date{ font-size: 14px !important; color: #5a6577 !important; font-weight: 700 }
+.dlyx-chanrow{ display: flex; align-items: center; gap: 12px; margin: 0 0 12px }
+.dlyx-chanrow .dlyx-chan{ margin: 0 }
+.dlyx-chanrow .dlyx-refresh{ margin-left: auto }
+.dlyx-sub{ display: none !important }
+.dlyx-foot{ display: none !important }

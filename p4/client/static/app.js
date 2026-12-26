@@ -7645,9 +7645,9 @@ function dlyWhen(it){
   return Math.round(h / 24) + ' 天前';
 }
 function dlyBtnLabel(it){
-  if (it.kind === 'freebie') return '领取 →';
-  if (it.kind === 'deal') return '看详情 →';
-  return '看原文 →';
+  if (it.kind === 'freebie') return '领取';
+  if (it.kind === 'deal') return '看详情';
+  return '看原文';
 }
 function dlyOpen(it){
   if (!it) return;
@@ -7681,31 +7681,20 @@ async function renderDailyPage(box){
   dlyChan = 'pick';
   box.innerHTML =
     '<div class="dlyx">' +
-      '<header class="dlyx-head">' +
-        '<div class="dlyx-hl"><h1 class="dlyx-title">每日速递</h1><span class="dlyx-date" id="dlyxDate"></span></div>' +
-        '<button class="dlyx-refresh" id="dlyxRefresh"><span>⟳</span><em>刷新</em></button>' +
-      '</header>' +
-      '<p class="dlyx-sub" id="dlyxSub">每天 3 分钟，看完今天值得做的事 · 正在整理…</p>' +
+      '<header class="dlyx-head"><h1 class="dlyx-title">每日速递</h1><span class="dlyx-date" id="dlyxDate"></span></header>' +
       '<div id="dlyxBody"><div class="dlyx-skel"></div></div>' +
-      '<footer class="dlyx-foot">每 30 分钟更新 · 数据来自 小黑盒 / Epic / Steam / 公开接口</footer>' +
     '</div>';
-
   const bodyEl = box.querySelector('#dlyxBody');
-  const subEl = box.querySelector('#dlyxSub');
   const dateEl = box.querySelector('#dlyxDate');
-  const btn = box.querySelector('#dlyxRefresh');
 
   const draw = (d) => {
     dlyData = d;
     const items = arr(d.items);
-    const cnt = d.counts || {};
     const now = new Date();
     const t = d.generated_at ? new Date(d.generated_at * 1000) : now;
     const hhmm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
     const wd = ['周日','周一','周二','周三','周四','周五','周六'][now.getDay()];
-    dateEl.textContent = (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + wd;
-    subEl.innerHTML = '每天 3 分钟，看完今天值得做的事 · <b>' + (cnt.total != null ? cnt.total : items.length) + '</b> 条可执行 · 更新于 ' + hhmm;
-    if (d.msg) subEl.innerHTML += ' · <span class="dlyx-warn">' + esc(d.msg) + '</span>';
+    dateEl.textContent = (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + wd + ' · 更新于 ' + hhmm;
 
     if (!items.length){
       bodyEl.innerHTML = '<div class="dlyx-empty">今天还没有筛出可执行的内容，过一会儿再刷新</div>';
@@ -7714,7 +7703,6 @@ async function renderDailyPage(box){
 
     const hero = items.find(x => x.kind === 'freebie') || items[0];
     const quicks = items.filter(x => x.id !== hero.id).slice(0, 4);
-    const hk = DLY_KIND_CLASS[hero.kind] || 'info';
 
     const heroHtml =
       '<section class="dlyx-hero">' +
@@ -7736,9 +7724,12 @@ async function renderDailyPage(box){
         '</div>' +
       '</section>';
 
-    const chans = [['pick','今日精选'],['freebie','真福利'],['deal','好价'],['news','新闻资讯'],['all','全部']];
-    const chanHtml = '<div class="dlyx-chan">' + chans.map(([k, n]) =>
-      '<span class="dlyx-c' + (k === dlyChan ? ' on' : '') + '" data-c="' + k + '">' + n + '</span>').join('') + '</div>';
+    const chans = [['pick','今日精选'],['freebie','真福利'],['deal','好价'],['news','新闻资讯']];
+    const chanHtml = '<div class="dlyx-chanrow">' +
+      '<div class="dlyx-chan">' + chans.map(([k, n]) =>
+        '<span class="dlyx-c' + (k === dlyChan ? ' on' : '') + '" data-c="' + k + '">' + n + '</span>').join('') + '</div>' +
+      '<button class="dlyx-refresh" id="dlyxRefresh"><span>⟳</span><em>刷新</em></button>' +
+    '</div>';
 
     bodyEl.innerHTML = heroHtml + chanHtml + '<div class="dlyx-list" id="dlyxList"></div>';
 
@@ -7749,10 +7740,8 @@ async function renderDailyPage(box){
     const fillList = () => {
       let list = arr(dlyData && dlyData.items);
       if (dlyChan === 'pick') list = list.slice(0, 16);
-      else if (dlyChan !== 'all') {
-        if (dlyChan === 'news') list = list.filter(x => x.kind === 'news' || x.kind === 'info');
-        else list = list.filter(x => x.kind === dlyChan);
-      }
+      else if (dlyChan === 'news') list = list.filter(x => x.kind === 'news' || x.kind === 'info');
+      else list = list.filter(x => x.kind === dlyChan);
       list = list.filter(x => x.id !== hero.id);
       listEl.innerHTML = list.length ? list.map(dlyRowHTML).join('') : '<div class="dlyx-mempty">这个频道今天还没有内容</div>';
       const byId = {};
@@ -7774,20 +7763,21 @@ async function renderDailyPage(box){
       const it = items.find(x => x.id === el.dataset.id);
       if (it) el.onclick = () => dlyOpen(it);
     });
+    const rb = bodyEl.querySelector('#dlyxRefresh');
+    if (rb) rb.onclick = () => load(true);
   };
 
   const load = async (force) => {
-    if (btn) btn.disabled = true;
+    bodyEl.classList.add('loading');
     try {
       const d = await get('/api/daily' + (force ? '?force=1' : ''), 240000);
       draw(d);
     } catch (e){
       bodyEl.innerHTML = '<div class="dlyx-empty">加载失败：' + esc(e.message) + '</div>';
     }
-    if (btn) btn.disabled = false;
+    bodyEl.classList.remove('loading');
   };
 
-  if (btn) btn.onclick = () => load(true);
   await load(false);
 }
 

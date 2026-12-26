@@ -547,12 +547,13 @@ _DAILY_LOCK = threading.Lock()
 DAILY_TTL = 1800           # 缓存 30 分钟
 DAILY_MIN_GAP = 60         # 手动刷新冷却
 
-_DAILY_KW = ["免费领", "喜加一", "限时免费", "免费入库", "兑换码", "激活码",
-             "史低", "好价", "折扣", "开抢", "优惠券", "抽奖", "内测",
-             "邀请码", "网盘", "AI 额度", "白嫖", "会员", "测试资格", "公测"]
+_DAILY_KW = ["免费领", "免费送", "喜加一", "喜+1", "限时免费", "免费入库", "限免", "白嫖", "0元",
+             "兑换码", "激活码", "cdk", "礼包码", "史低", "好价", "折扣", "特卖", "优惠券", "领券",
+             "立减", "开抢", "秒杀", "降价", "抽奖", "开奖", "内测", "测试资格", "公测", "预约",
+             "邀请码", "网盘", "AI 额度", "token", "会员", "教程", "公开课", "试用", "demo", "送"]
 
-_KIND_FREE = ("免费", "喜加一", "白嫖", "限免", "限时免费", "免费领", "免费入库",
-              "0 元", "0元", "送码", "激活码", "兑换码", "cdk", "礼包码")
+_KIND_FREE = ("免费", "喜加一", "喜+1", "喜＋1", "白嫖", "限免", "限时免费", "免费领", "免费入库",
+              "0 元", "0元", "送码", "送", "激活码", "兑换码", "cdk", "礼包码")
 _KIND_LOTTERY = ("抽奖", "开奖", "抽 3", "抽3", "抽十个", "roll")
 _KIND_DEAL = ("史低", "折扣", "好价", "特卖", "促销", "打折", "低至", "优惠券",
               "优惠", "开抢", "预售", "秒杀", "降价", "特惠")
@@ -578,7 +579,7 @@ _CAT_RULES = [
 ]
 
 _DAILY_DEAD = ("已结束", "已领完", "领不到了", "活动结束", "已过期", "失效了", "已下架")
-_DAILY_ASK = ("求码", "求链接", "还有吗", "怎么领", "能不能领", "有人领到吗")
+_DAILY_ASK = ("求码", "求链接", "还有吗", "怎么领", "能不能领", "有人领到吗", "怎么开", "推荐吗", "求助", "怎么弄")
 
 
 def _daily_cat(text):
@@ -681,12 +682,11 @@ _STEAM_FESTS = [
 
 
 def _daily_build():
+    """只抓小黑盒：24h 内搜索关键词 -> 规则分类 -> 去重 -> 打分（不再抓 Epic / Steam）"""
     c = client_for("daily")
     now = int(time.time())
     items = []
     seen = {}
-
-    # ── 1. 小黑盒帖子（关键词扫 24h 内）──────────────────────────
     for kw in _DAILY_KW:
         try:
             d = api(c, "/bbs/app/api/general/search/v1",
@@ -712,51 +712,40 @@ def _daily_build():
             title = re.sub(r"</?em>", "", L.get("title") or "").strip()
             if len(title) < 6 or title in ("更", "更新", "水"):
                 continue
+            desc = re.sub(r"</?em>", "", L.get("description") or "").strip()[:200]
             seen[k] = {
-                "id": k, "title": title[:70],
-                "desc": re.sub(r"</?em>", "", L.get("description") or "")[:120],
+                "id": k, "title": title[:70], "desc": desc,
                 "ts": ts, "h": round((now - ts) / 3600, 1),
                 "like": int(L.get("link_award_num") or 0),
                 "cmt": int(L.get("comment_num") or 0),
                 "kw": {kw},
             }
-        time.sleep(0.35)
+        time.sleep(0.45)
 
     def hot(x):
         return min(8, (x["like"] + x["cmt"] * 2) / 70) + max(0, 8 - x["h"] / 3) + len(x["kw"]) * 1.5
 
-    rows = sorted(seen.values(), key=lambda x: -hot(x))[:14]
+    rows = sorted(seen.values(), key=lambda x: -hot(x))[:24]
     sigs = set()
     for r in rows:
-        body = ""
-        try:
-            d = api(c, "/bbs/app/link/tree", {"link_id": r["id"], "page": "1", "limit": "1"}, 3600)
-            L = ((d.get("result") or {}).get("link")) or {}
-            body = _daily_text(L.get("text") or L.get("description") or "")
-            dts = int(L.get("create_at") or 0)
-            if dts:
-                r["ts"] = dts
-                r["h"] = round((now - dts) / 3600, 1)
-        except Exception:
-            pass
-        time.sleep(0.3)
         if r["h"] > 24:
             continue
-        text = r["title"] + " " + body
+        text = r["title"] + " " + r["desc"]
         if any(w in text for w in _DAILY_DEAD) or any(w in r["title"] for w in _DAILY_ASK):
             continue
         sig = re.sub(r"[\s\[\]【】《》!！?？,，.。:：]", "", r["title"])[:10]
         if sig and sig in sigs:
             continue
         sigs.add(sig)
-        urls, codes = _daily_links_codes(body)
+        # 相关性：标题必须命中关键词（否则多半是正文里顺带提了一句的无关帖）
+        if not any(w.lower() in r["title"].lower() for w in _DAILY_KW):
+            continue
+        urls, codes = _daily_links_codes(r["desc"])
         kind = _daily_kind(r["title"])
         if kind == "info":
             kind = _daily_kind(text)
-        # 证据校验：标 freebie 必须有可执行线索（链接 / 码 / 明确领取词）
         if kind == "freebie" and not (urls or codes or any(w in text for w in ("免费", "送", "抽奖", "白嫖", "喜加一", "限时免费", "免费入库"))):
             kind = "info"
-        # 降噪：标题不命中任何关键词、又没有链接/兑换码的免费/好价，基本是误匹配
         if kind in ("freebie", "deal") and not urls and not codes and not any(w.lower() in r["title"].lower() for w in _DAILY_KW):
             continue
         cat = _daily_cat(text)
@@ -767,7 +756,8 @@ def _daily_build():
             quality += 1
         if kind == "freebie" and not urls and not codes:
             quality -= 1
-        quality += 1 if len(r["kw"]) >= 3 else 0
+        if len(r["kw"]) >= 3:
+            quality += 1
         quality = max(1, min(5, quality))
         score = round(quality * 10 + max(0, 15 - r["h"]) + len(r["kw"]) * 1.5, 1)
         items.append({
@@ -779,7 +769,7 @@ def _daily_build():
             "quality": quality,
             "score": score,
             "title": r["title"],
-            "summary": (body or r["desc"] or "")[:120],
+            "summary": (r["desc"] or "")[:120],
             "source": "小黑盒",
             "url": urls[0] if urls else "",
             "post_id": r["id"],
@@ -791,81 +781,10 @@ def _daily_build():
             "reason": "小黑盒帖子 · 命中关键词 %d 个 · 24h 内" % len(r["kw"]),
         })
 
-    # ── 2. Epic 限免（官方接口）────────────────────────────────
-    try:
-        ef = _epic_free_games()
-        for bucket, cur in (("current", True), ("upcoming", False)):
-            for it in (ef.get(bucket) or []):
-                end = it.get("end") or ""
-                end_ts = _iso_to_ts(end)
-                items.append({
-                    "id": "epic-" + (it.get("slug") or it.get("title") or "x"),
-                    "kind": "freebie",
-                    "category": "game",
-                    "obtain": "free",
-                    "friction": [],
-                    "quality": 5,
-                    "score": 60 if cur else 45,
-                    "title": ("Epic 喜加一：" if cur else "Epic 即将限免：") + (it.get("title") or ""),
-                    "summary": (("本周限免，领取后永久入库。" if cur else "即将开始限免。") +
-                                ("截止 " + datetime.datetime.fromtimestamp(end_ts).strftime("%m月%d日 %H:%M") if end_ts else "")),
-                    "source": "Epic Games",
-                    "url": it.get("url") or "",
-                    "post_id": "",
-                    "links": [it.get("url")] if it.get("url") else [],
-                    "codes": [],
-                    "published_at": _iso_to_ts(it.get("start") or "") or now,
-                    "expires_at": end_ts,
-                    "evidence": ["官方接口 /api/epicfree", it.get("url") or ""],
-                    "reason": "Epic 官方接口 · 可直接领取" if cur else "Epic 官方接口 · 即将开始",
-                    "image": it.get("image") or "",
-                })
-    except Exception:
-        pass
-
-    # ── 3. Steam 节日（当前进行中 / 即将开始）──────────────────
-    try:
-        for (st, en, name, url) in _STEAM_FESTS:
-            s_ts = _iso_to_ts(st + "T00:00:00+08:00")
-            e_ts = _iso_to_ts(en + "T00:00:00+08:00")
-            if e_ts and now < e_ts:
-                live = now >= s_ts
-                items.append({
-                    "id": "steam-" + name,
-                    "kind": "deal",
-                    "category": "game",
-                    "obtain": "paid",
-                    "friction": [],
-                    "quality": 4,
-                    "score": 50 if live else 35,
-                    "title": ("%s 进行中" % name) if live else ("%s 即将开始" % name),
-                    "summary": "%s – %s · Steam 官方活动" % (st[5:].replace("-", "月", 1) + "日", en[5:].replace("-", "月", 1) + "日"),
-                    "source": "Steam",
-                    "url": url,
-                    "post_id": "",
-                    "links": [url],
-                    "codes": [],
-                    "published_at": s_ts or now,
-                    "expires_at": e_ts or 0,
-                    "evidence": [url],
-                    "reason": "Steam 官方节日排期",
-                })
-    except Exception:
-        pass
-
-    # 去重（ur / 标题前 10 字）并按分数排序
-    final, used = [], set()
-    for it in sorted(items, key=lambda x: -x["score"]):
-        key = re.sub(r"[\s\[\]【】《》!！?？,，.。:：·|]", "", it["title"])[:12]
-        if key in used:
-            continue
-        used.add(key)
-        final.append(it)
-
+    final = sorted(items, key=lambda x: -x["score"])
     counts = {"total": len(final), "freebie": 0, "deal": 0, "news": 0, "info": 0}
     for it in final:
         counts[it["kind"]] = counts.get(it["kind"], 0) + 1
-
     d = datetime.datetime.fromtimestamp(now)
     wd = "一二三四五六日"[d.weekday()]
     return {
