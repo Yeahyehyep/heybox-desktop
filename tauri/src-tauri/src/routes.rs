@@ -620,7 +620,7 @@ pub async fn handle(st: &AppState, route: &str, q: &HashMap<String, String>, bod
                 ("q".into(), qq),
                 ("search_type".into(), g(q, "type", "link")),
                 ("offset".into(), g(q, "offset", "0")),
-                ("limit".into(), "30".into()),
+                ("limit".into(), "50".into()),
                 ("is_pull_down".into(), "0".into()),
                 ("dw".into(), "600".into()),
             ];

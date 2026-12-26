@@ -47934,3 +47934,11 @@ html.v2 .content-head.searching #headTabs{
 #followBar .chorus-item{ animation: none !important; }
 /* 帖子卡片入场 cardIn（translateY(14px) + 淡入）→ 每次切页重渲染都重放 → 卡片“动一下” */
 .post-card{ animation: none !important; }
+
+
+/* V295 · 搜索结果分页：底部加载更多提示 */
+.sr-more-tip{
+  text-align: center; font-size: 11px; color: var(--text-3, #9aa3b2);
+  padding: 14px 0 6px; min-height: 18px; cursor: default;
+}
+.sr-more-tip:not(:empty){ cursor: pointer; }

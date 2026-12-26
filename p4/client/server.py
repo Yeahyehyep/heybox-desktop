@@ -2523,7 +2523,7 @@ def handle_api(c, route, q):
         if not qq:
             return {"status": "empty", "items": []}
         p = {"q": qq, "search_type": g("type", "link"), "offset": g("offset", "0"),
-             "limit": "30", "is_pull_down": "0", "dw": "600"}
+             "limit": "50", "is_pull_down": "0", "dw": "600"}
         if g("topic_id"):
             p["topic_id"] = g("topic_id")
         if g("filter_tag"):

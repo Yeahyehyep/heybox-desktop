@@ -6863,6 +6863,10 @@ async function renderSearchPage(type, box){
     bindSearchFilters(stage, type);
     bindSearchResults(stage, type);
     bindSearchBack(stage, type);
+    /* V295 · 搜索分页：回到首屏 → 重置偏移量 + 接上滚动加载 */
+    sOff = arr(d && d.items).length;
+    sMoreDone = false; sMoreBusy = false;
+    bindSearchMore(stage, type);
   }catch(e){
     stage.innerHTML = '<div class="notice">搜索失败：' + esc(e.message) + '</div>';
     bindSearchBack(stage, type);
@@ -7007,6 +7011,10 @@ async function refreshSearchResults(stage, type){
     requestAnimationFrame(() => { nw.style.opacity = '1'; });
   }
   bindSearchResults(stage, type);
+  /* V295 · 排序/时间/类型变了 → 重置分页状态并重新接滚动加载 */
+  sOff = arr(d && d.items).length;
+  sMoreDone = false; sMoreBusy = false;
+  bindSearchMore(stage, type);
 }
 
 /* V275 · 切类型：不重画整个搜索页（无闪），只改分段选中态 + 筛选行收起动画 + 换列表 */
@@ -7074,6 +7082,107 @@ function bindSearchBack(stage, type){
       }, 180);
     }
   };
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   V295 · 搜索结果分页：原来只拉 offset=0（帖子 10 条）且没有滚动加载 → 往下滑永远只有这一页。
+   现在：滚到底部（提前 400px）自动请求下一页（offset += 上一页 items 数），追加卡片 +  masonry 分列 + 去重。
+   ═══════════════════════════════════════════════════════════════ */
+let sMoreBusy = false;
+let sMoreDone = false;
+let sMoreIO = null;
+
+function sSearchURL(offset){
+  return '/api/search?q=' + encodeURIComponent(sQ) + '&type=link&offset=' + offset +
+    (sSort && sSort !== 'default' ? '&sort=' + encodeURIComponent(sSort) : '') +
+    (sTime ? '&time=' + encodeURIComponent(sTime) : '');
+}
+
+async function loadMoreSearch(stage){
+  if (sMoreBusy || sMoreDone) return;
+  if (sType !== 'link') return;
+  const st = stage || document.querySelector('#stage');
+  const list = st && st.querySelector('.post-list');
+  if (!list) return;
+  sMoreBusy = true;
+  const tip = st.querySelector('.sr-more-tip');
+  if (tip) tip.textContent = '加载中…';
+  try {
+    const off = sOff || 0;
+    const d = await get(sSearchURL(off));
+    const items = arr(d && d.items);
+    const links = items.filter(i => i.type === 'link' && i.info && i.info.linkid).map(i => i.info);
+    sOff = off + items.length;
+    if (!items.length || !links.length){
+      sMoreDone = true;
+      if (tip) tip.textContent = '没有更多了';
+      return;
+    }
+    const have = new Set([...st.querySelectorAll('.post-card')].map(c => String(c.dataset.id)));
+    const fresh = links.filter(x => !have.has(String(x.linkid)));
+    if (!fresh.length){
+      /* 这页全是重复（搜索排序有随机性）→ 再往后翻一页，最多 3 次 */
+      sMoreBusy = false;
+      if (!sMoreRetry) sMoreRetry = 0;
+      if (sMoreRetry < 3){ sMoreRetry++; return loadMoreSearch(st); }
+      sMoreRetry = 0; sMoreDone = true;
+      if (tip) tip.textContent = '没有更多了';
+      return;
+    }
+    sMoreRetry = 0;
+    list.insertAdjacentHTML('beforeend', fresh.map((x, i) => card(x, i)).join(''));
+    try { if (typeof layoutMasonry === 'function') layoutMasonry(st); } catch(e){}
+    try { watchFavour(); } catch(e){}
+    try { bindVideos(st); } catch(e){}
+    if (tip) tip.textContent = '';
+    /* V295 · 追加完如果底部提示还在可视区（列表没被撑高多少），IntersectionObserver 不会再次触发 → 主动续加载 */
+    setTimeout(() => {
+      const tp = st.querySelector('.sr-more-tip');
+      if (!tp || sMoreDone || sMoreBusy) return;
+      const r = tp.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      if (r.top < vh + 500) loadMoreSearch(st);
+    }, 80);
+  } catch(e){
+    if (tip) tip.textContent = '加载失败，点击重试';
+    sMoreDone = false;
+  } finally {
+    sMoreBusy = false;
+  }
+}
+let sMoreRetry = 0;
+
+function bindSearchMore(stage, type){
+  if (sMoreIO){ try { sMoreIO.disconnect(); } catch(e){} sMoreIO = null; }
+  const oldTip = stage.querySelector('.sr-more-tip');
+  if (oldTip) oldTip.remove();
+  if (type !== 'link') return;
+  const list = stage.querySelector('.post-list');
+  if (!list) return;
+  const tip = document.createElement('div');
+  tip.className = 'sr-more-tip';
+  tip.textContent = '';
+  list.insertAdjacentElement('afterend', tip);
+  tip.onclick = () => {
+    if (sMoreBusy) return;
+    if (sMoreDone){ /* 已经到底也允许手动再试 */ sMoreDone = false; }
+    loadMoreSearch(stage);
+  };
+  if ('IntersectionObserver' in window){
+    sMoreIO = new IntersectionObserver((ents) => {
+      for (const en of ents){
+        if (en.isIntersecting){ if (!sMoreDone) loadMoreSearch(stage); }
+      }
+    }, { root: null, rootMargin: '500px 0px' });
+    sMoreIO.observe(tip);
+  } else {
+    /* 兜底：滚动监听 */
+    const sc = document.querySelector('.scroller') || document.scrollingElement;
+    if (sc){
+      const onS = () => { if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 500) loadMoreSearch(stage); };
+      sc.addEventListener('scroll', onS, { passive: true });
+    }
+  }
 }
 
 async function loadSearch(reset){
